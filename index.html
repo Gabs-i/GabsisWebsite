@@ -424,7 +424,6 @@
 
   /* ---------- Profile ---------- */
   var HP=window.HubProfile, COLORS=['#81b29a','#e07a5f','#3d405b','#f2b45a','#9a8fc9','#5aa7b8'];
-  function pcolor(n){var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return COLORS[h%COLORS.length];}
   function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function statusText(){
     if(!HP) return '';
@@ -439,8 +438,8 @@
   function renderProfile(){
     if(!HP) return;
     var cur=HP.name();
-    $('#plist').innerHTML=HP.list().map(function(n){
-      return '<button class="pbtn'+(n===cur?' on':'')+'" type="button" data-n="'+esc(n)+'"><span class="av" style="background:'+pcolor(n)+'">'+esc(n.charAt(0).toUpperCase())+'</span>'+esc(n)+(n===cur?'<small>playing now</small>':'')+'</button>';
+    $('#plist').innerHTML=HP.list().map(function(n,i){
+      return '<button class="pbtn'+(n===cur?' on':'')+'" type="button" data-n="'+esc(n)+'"><span class="av" style="background:'+COLORS[i%COLORS.length]+'">'+esc(n.charAt(0).toUpperCase())+'</span>'+esc(n)+(n===cur?'<small>playing now</small>':'')+'</button>';
     }).join('');
     $('#pstat').innerHTML=statusText();
     $('#pout').hidden=!cur;
