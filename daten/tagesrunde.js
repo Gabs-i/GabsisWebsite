@@ -264,41 +264,61 @@
     return R;
   }
 
-  function makeQuestion(it, rnd, only) {
-    var M = C.merkmale, id = idOf(it), kinds = [];
-    Object.keys(C.fragen).forEach(function (k) { if (only && !only(k)) return; if (M[k] && M[k][id] && (!Array.isArray(M[k][id]) || M[k][id].length)) kinds.push(k); });
-    if (!kinds.length) return null;
-    var kind = pick(kinds, rnd), right, others = [];
-    var val = M[kind][id];
-    if (Array.isArray(val)) {
-      right = pick(val, rnd);
-      var seen = {}; val.forEach(function (v) { seen[norm(v)] = 1; });
-      var near = [], far = [];
-      C.items.forEach(function (o) {
-        var v = M[kind][idOf(o)]; if (!v) return;
-        v.forEach(function (x) { if (!seen[norm(x)]) { (sameGroup(o, it) ? near : far).push(x); } });
-      });
-      others = [near, far];
-    } else {
-      right = val;
-      var nr = [], fr = [];
-      C.items.forEach(function (o) {
-        if (o === it) return;
-        var v = M[kind][idOf(o)]; if (!v) return;
-        if (kind === 'abk') (v.charAt(0) === id.charAt(0) || v.charAt(1) === id.charAt(1) ? nr : fr).push(v);
-        else (sameGroup(o, it) ? nr : fr).push(v);
-      });
-      others = [nr, fr];
-    }
-    var nR = norm(right), wrong = [];
-    others.forEach(function (p) {
-      shuffle(p, rnd).forEach(function (x) {
-        var n = norm(x);
-        if (wrong.length >= 3 || !n || n === nR || n.indexOf(nR) >= 0 || nR.indexOf(n) >= 0) return;
-        if (wrong.some(function (w) { return norm(w) === n; })) return;
-        wrong.push(x);
+  /* Antwort steckt schon im Namen (Nepal → „Nepalesische Rupie“, Kasachstan → „Kasachisch“, Texas → „Texas-Lupine“)? */
+  function words(s) { return norm(s).split(' ').filter(function (w) { return w.length >= 2; }); }
+  function obvious(it, ans) {
+    var names = [it.name, it.topo].concat(it.alias || []).filter(Boolean), aw = words(ans);
+    return names.some(function (nm) {
+      return words(nm).some(function (w) {
+        if (w.length < 3) return false;
+        return aw.some(function (a) {
+          var k = 0; while (k < w.length && k < a.length && w[k] === a[k]) k++;
+          if (k >= Math.min(4, w.length) || k >= 3 && k >= w.length - 3) return true;
+          /* Dänemark → Dänisch, Estland → Estnisch */
+          if (k >= 3 && /isch/.test(a)) return true;
+          /* Irland → Irisch: kurze Namen mit gleichem Anfang und Endung -isch */
+          return k >= 2 && w.length <= 6 && /isch/.test(a);
+        });
       });
     });
+  }
+  /* „Manat (Aserbaidschan)“ → „Manat“: Länder in Klammern verraten die Antwort */
+  function clean(v) {
+    return String(v).replace(/\s*\(([^)]*)\)\s*$/, function (m, x) {
+      var nx = norm(x);
+      return C.items.some(function (o) { return [o.name, o.topo].concat(o.alias || []).some(function (n) { return n && norm(n) === nx; }); }) ? '' : m;
+    });
+  }
+  function distKm(a, b) { var h = a && b && a.mitte && b.mitte ? hintPos(a.mitte, b.mitte) : null; return h ? h.km : 1e9; }
+  function makeQuestion(it, rnd, only) {
+    var M = C.merkmale, id = idOf(it), kinds = [], good = {};
+    Object.keys(C.fragen).forEach(function (k) {
+      if (only && !only(k)) return;
+      if (!M[k] || !M[k][id]) return;
+      var vals = [].concat(M[k][id]).filter(Boolean).map(clean).filter(function (v) { return !obvious(it, v); });
+      if (vals.length) { kinds.push(k); good[k] = vals; }
+    });
+    if (!kinds.length) return null;
+    var kind = pick(kinds, rnd), right = pick(good[kind], rnd);
+    var seen = {}; [].concat(M[kind][id]).forEach(function (v) { seen[norm(clean(v))] = 1; });
+    var nR = norm(right), cand = [];
+    /* falsche Antworten aus den nächstgelegenen Ländern/Staaten, damit man sie nicht über die Region ausschließen kann */
+    C.items.forEach(function (o) {
+      if (o === it) return;
+      var v = M[kind][idOf(o)]; if (!v) return;
+      var d = kind === 'abk' ? ((v.charAt(0) === id.charAt(0) || v.charAt(1) === id.charAt(1)) ? 0 : 1) * 1e6 + distKm(o, it) : distKm(o, it);
+      [].concat(v).forEach(function (x) {
+        x = clean(x); var n = norm(x);
+        if (!n || seen[n] || n === nR || n.indexOf(nR) >= 0 || nR.indexOf(n) >= 0) return;
+        cand.push({ x: x, n: n, d: d });
+      });
+    });
+    cand.sort(function (a, b) { return a.d - b.d; });
+    var uniq = [], has = {};
+    cand.forEach(function (c) { if (!has[c.n]) { has[c.n] = 1; uniq.push(c.x); } });
+    /* aus den 7 nächsten zufällig 3 nehmen, damit es nicht jeden Tag dieselben sind */
+    var wrong = shuffle(uniq.slice(0, 7), rnd).slice(0, 3);
+    if (wrong.length < 3) uniq.slice(7).forEach(function (x) { if (wrong.length < 3) wrong.push(x); });
     var opts = shuffle([right].concat(wrong), rnd);
     return { kind: kind, q: C.fragen[kind](it), opts: opts, right: opts.indexOf(right) };
   }
