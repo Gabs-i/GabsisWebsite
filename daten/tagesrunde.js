@@ -944,7 +944,7 @@
     if (PIC.indexOf(R.kind) >= 0) return picChoice(F, R, 3);
     V.game.querySelector('.tr-step').textContent = 'Runde 3 von 5 · Zusatzfrage';
     choice(F, R.opts.map(esc), R.right, 3, R.opts.every(function (o) { return o.length <= 22; }), function (r) {
-      feedback(F.fb, r, r === 'ok' ? 'Richtig!' : 'Richtig wäre: <b>' + esc(R.opts[R.right]) + '</b>.');
+      feedback(F.fb, r, r === 'ok' ? 'Richtig!' : r === 'near' ? 'Im zweiten Versuch richtig.' : 'Richtig wäre: <b>' + esc(R.opts[R.right]) + '</b>.');
     });
   }
 
@@ -955,7 +955,7 @@
     var F = frame(esc(R.q));
     if (PIC.indexOf(R.kind) >= 0) return picChoice(F, R, 4);
     choice(F, R.opts.map(esc), R.right, 4, R.opts.every(function (o) { return o.length <= 22; }), function (r) {
-      feedback(F.fb, r, r === 'ok' ? 'Richtig!' : 'Richtig wäre: <b>' + esc(R.opts[R.right]) + '</b>.');
+      feedback(F.fb, r, r === 'ok' ? 'Richtig!' : r === 'near' ? 'Im zweiten Versuch richtig.' : 'Richtig wäre: <b>' + esc(R.opts[R.right]) + '</b>.');
     });
   }
 
@@ -963,7 +963,7 @@
   function picChoice(F, R, slot) {
     var LUPE = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 7.5v6M7.5 10.5h6"/></svg>';
     var bs = choice(F, R.opts.map(function (o) { return '<span class="pic"><i class="tr-zoom hidden" role="button" aria-label="Foto vergrößern">' + LUPE + '</i></span>' + esc(o); }), R.right, slot, true, function (r) {
-      feedback(F.fb, r, r === 'ok' ? 'Richtig!' : 'Richtig wäre: <b>' + esc(R.opts[R.right]) + '</b>.');
+      feedback(F.fb, r, r === 'ok' ? 'Richtig!' : r === 'near' ? 'Im zweiten Versuch richtig.' : 'Richtig wäre: <b>' + esc(R.opts[R.right]) + '</b>.');
     });
     var any = false, credit = el('div', 'tr-credit hidden', 'Fotos: <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia / Wikimedia Commons</a>');
     F.body.appendChild(credit);
@@ -979,18 +979,31 @@
     });
   }
 
+  /* Auswahl aus 4: nach einem Fehler gibt es einen zweiten Versuch (dann halber Punkt) */
   function choice(F, opts, right, slot, two, after) {
     var box = el('div', 'tr-opts' + (two ? ' two' : '')); F.body.appendChild(box);
     var P = G.part['r' + slot] || (G.part['r' + slot] = { pick: null });
+    P.wrong = P.wrong || (P.pick != null && P.pick !== right ? [P.pick] : []);
     var bs = opts.map(function (o, i) {
-      var b = el('button', 'tr-opt', o); b.onclick = function () { if (G.res[slot] != null) return; P.pick = i; G.res[slot] = i === right ? 'ok' : 'far'; paint(); };
+      var b = el('button', 'tr-opt', o);
+      b.onclick = function () {
+        if (G.res[slot] != null || P.wrong.indexOf(i) >= 0) return;
+        P.pick = i;
+        if (i === right) G.res[slot] = P.wrong.length ? 'near' : 'ok';
+        else { P.wrong.push(i); if (P.wrong.length >= 2) G.res[slot] = 'far'; }
+        paint();
+      };
       box.appendChild(b); return b;
     });
-    var gv = G.res[slot] == null ? giveRow(F, function () { if (G.res[slot] != null) return; P.pick = null; G.res[slot] = 'far'; paint(); }) : null;
+    var gv = G.res[slot] == null ? giveRow(F, function () { if (G.res[slot] != null) return; G.res[slot] = 'far'; paint(); }) : null;
     function paint() {
-      if (G.res[slot] == null) return;
+      P.wrong.forEach(function (i) { bs[i].disabled = true; bs[i].classList.add('bad'); });
+      if (G.res[slot] == null) {
+        if (P.wrong.length) feedback(F.fb, 'far', 'Falsch – noch ein Versuch.');
+        save(); refreshHead(); return;
+      }
       if (gv) gv.remove();
-      bs.forEach(function (b, i) { b.disabled = true; if (i === right) b.classList.add('good'); else if (i === P.pick) b.classList.add('bad'); else b.classList.add('dim'); });
+      bs.forEach(function (b, i) { b.disabled = true; if (i === right) b.classList.add('good'); else if (P.wrong.indexOf(i) < 0) b.classList.add('dim'); });
       after(G.res[slot]); doneStep(F);
     }
     paint();

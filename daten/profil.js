@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var URL = window.HUB_SYNC_URL || '';
-  var INTERNAL = /^(hubProfil$|hubMeta$|hubSnap:|hubProfiles$|hubSyncAt$|trWikiImg$|appTipClosed$)/;
+  var INTERNAL = /^(hubProfil$|hubMeta$|hubSnap:|hubProfiles$|hubSyncAt$|trWikiImg$|appTipClosed$|appTip2Closed$)/;
   var ls = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
