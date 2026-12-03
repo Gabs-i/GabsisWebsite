@@ -264,6 +264,8 @@
     return R;
   }
 
+  /* US-Abkürzungen: von Hand ausgesuchte Verwechsler, echte (Montana → MO, MN, MA) und erfundene (MH) */
+  var ABK_FAKE = {AL: 'AB AM AK AR', AK: 'AL AS AZ KA', AZ: 'AR AI AN IZ', AR: 'AK AS AN KS', CA: 'CL CF CO CI', CO: 'CL CR CA CD', CT: 'CN CC CO CI', DE: 'DL DW DA DR', FL: 'FD FA FR FO', GA: 'GE GR GO GI', HI: 'HA HW HY HE', ID: 'IH IA IO DA', IL: 'IS IN IO LL', IN: 'ID IA II ND', IA: 'IO IW ID IN', KS: 'KA KN KZ KY', KY: 'KE KN KT KC', LA: 'LO LS LU LN', ME: 'MA MN MI MY', MD: 'MY MA ML MR', MA: 'MS MC MT MH', MI: 'MC MG MH MN', MN: 'MI MS MO MT', MS: 'MI MP MA MY', MO: 'MS MI MU MR', MT: 'MO MN MA MH', NE: 'NB NR NK NA', NV: 'NE NA ND VD', NH: 'NW NM HP NS', NJ: 'NY JS NR NW', NM: 'NX MX NE NH', NY: 'NK YK NW NJ', NC: 'SC ND NR CR', ND: 'NK SD NC DK', OH: 'OI OO HI OA', OK: 'OA OL OM KL', OR: 'OE OG ON RN', PA: 'PE PN PS PV', RI: 'RH RD RL IS', SC: 'NC SD SR SL', SD: 'ND SK DK SC', TN: 'TE TS TX TC', TX: 'TS TE TN TA', UT: 'UA UH UN TU', VT: 'VE VM VR VA', VA: 'VI VG WV VN', WA: 'WS WN DC WT', WV: 'VW WA WG VA', WI: 'WS WC WN WV', WY: 'WM WO WG YO', PR: 'PU RO PO PT', GU: 'GA GM GN UM', VI: 'VA VR VS IV', AS: 'SA AM SM AA', MP: 'NM MI NA MR', DC: 'WA DI CO WD'};
   /* Antwort steckt schon im Namen (Nepal → „Nepalesische Rupie“, Kasachstan → „Kasachisch“, Texas → „Texas-Lupine“)? */
   function words(s) { return norm(s).split(' ').filter(function (w) { return w.length >= 2; }); }
   function obvious(it, ans) {
@@ -289,31 +291,65 @@
       return C.items.some(function (o) { return [o.name, o.topo].concat(o.alias || []).some(function (n) { return n && norm(n) === nx; }); }) ? '' : m;
     });
   }
+  /* Währung ohne Land: „Nepalesische Rupie“ → „Rupie“, „Sri-Lanka-Rupie“ → „Rupie“, „Schweizer Franken“ → „Franken“ */
+  function countryWord(w) {
+    return C.items.some(function (o) {
+      return [o.name, o.topo].concat(o.alias || []).some(function (nm) {
+        return nm && words(nm).some(function (cw) {
+          if (cw.length < 2) return false;
+          if (cw === w) return true;
+          var k = 0; while (k < cw.length && k < w.length && cw[k] === w[k]) k++;
+          return k >= Math.min(4, cw.length) || k >= 3 && /isch|er$/.test(w);
+        });
+      });
+    });
+  }
+  function currency(v) {
+    v = clean(v);
+    var toks = v.split(' '), out = [];
+    toks.forEach(function (t, i) {
+      var last = i === toks.length - 1 || /^\(/.test(toks[i + 1] || '') && i === toks.length - 2;
+      var parts = t.split('-');
+      var keep = parts.filter(function (pt, j) {
+        if (last && j === parts.length - 1) return true;        /* das eigentliche Wort (Rupie, Dollar …) bleibt */
+        if (/^neue[rs]?$/i.test(pt)) return false;
+        return !countryWord(norm(pt));
+      });
+      if (keep.length) out.push(keep.join('-'));
+    });
+    return out.join(' ').replace(/^\s+|\s+$/g, '') || v;
+  }
+  var plain = function (kind, v) { return kind === 'waehrung' ? currency(v) : clean(v); };
   function distKm(a, b) { var h = a && b && a.mitte && b.mitte ? hintPos(a.mitte, b.mitte) : null; return h ? h.km : 1e9; }
   function makeQuestion(it, rnd, only) {
     var M = C.merkmale, id = idOf(it), kinds = [], good = {};
     Object.keys(C.fragen).forEach(function (k) {
       if (only && !only(k)) return;
       if (!M[k] || !M[k][id]) return;
-      var vals = [].concat(M[k][id]).filter(Boolean).map(clean).filter(function (v) { return !obvious(it, v); });
+      var vals = [].concat(M[k][id]).filter(Boolean).map(function (v) { return plain(k, v); }).filter(function (v) {
+        if (k === 'waehrung' && /dollar|euro/i.test(v)) return false;   /* nur noch „Dollar“ oder „Euro“ wäre zu einfach */
+        return !obvious(it, v);
+      });
       if (vals.length) { kinds.push(k); good[k] = vals; }
     });
     if (!kinds.length) return null;
     var kind = pick(kinds, rnd), right = pick(good[kind], rnd);
-    var seen = {}; [].concat(M[kind][id]).forEach(function (v) { seen[norm(clean(v))] = 1; });
-    var nR = norm(right), cand = [];
+    var seen = {}; [].concat(M[kind][id]).forEach(function (v) { seen[norm(plain(kind, v))] = 1; });
+    var nR = norm(right), cand = [], wantDollar = 0;
     /* falsche Antworten aus den nächstgelegenen Ländern/Staaten, damit man sie nicht über die Region ausschließen kann */
     C.items.forEach(function (o) {
       if (o === it) return;
       var v = M[kind][idOf(o)]; if (!v) return;
       var d = kind === 'abk' ? ((v.charAt(0) === id.charAt(0) || v.charAt(1) === id.charAt(1)) ? 0 : 1) * 1e6 + distKm(o, it) : distKm(o, it);
       [].concat(v).forEach(function (x) {
-        x = clean(x); var n = norm(x);
+        x = plain(kind, x); var n = norm(x);
+        if (kind === 'waehrung' && /dollar|euro/i.test(x) && wantDollar++ > 0) return;
         if (!n || seen[n] || n === nR || n.indexOf(nR) >= 0 || nR.indexOf(n) >= 0) return;
         cand.push({ x: x, n: n, d: d });
       });
     });
     cand.sort(function (a, b) { return a.d - b.d; });
+    if (kind === 'abk' && ABK_FAKE[id]) cand = ABK_FAKE[id].split(' ').map(function (x, i) { return { x: x, n: norm(x), d: i }; }).filter(function (c) { return c.n !== nR; });
     var uniq = [], has = {};
     cand.forEach(function (c) { if (!has[c.n]) { has[c.n] = 1; uniq.push(c.x); } });
     /* aus den 7 nächsten zufällig 3 nehmen, damit es nicht jeden Tag dieselben sind */
