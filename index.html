@@ -513,8 +513,8 @@
 <script>
 (function(){
   var tip=document.getElementById('appTip'), x=document.getElementById('tipClose');
-  try{ if(localStorage.getItem('appTip2Closed')==='1') tip.classList.add('gone'); }catch(e){}
-  if(x) x.addEventListener('click',function(){ tip.classList.add('gone'); try{localStorage.setItem('appTip2Closed','1');}catch(e){} });
+  try{ if(localStorage.getItem('appTip3Closed')==='1') tip.classList.add('gone'); }catch(e){}
+  if(x) x.addEventListener('click',function(){ tip.classList.add('gone'); try{localStorage.setItem('appTip3Closed','1');}catch(e){} });
   var btn=document.getElementById('installBtn'), ev=null;
   if(!btn) return;
   window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();ev=e;btn.hidden=false;});
