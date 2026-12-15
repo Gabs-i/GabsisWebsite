@@ -1160,6 +1160,10 @@
     /* für das freie Umriss-Spiel: Hinweis „1.230 km ↗️“ vom getippten zum gesuchten Land */
     zeichne: zeichne,
     fein: fein,
+    /* für Piechartle: Fotos von Wikipedia und Großansicht */
+    wikiThumb: wikiThumb,
+    hatBild: function (name) { return !!WIKI[name]; },
+    lightbox: lightbox,
     hinweis: function (guessName, targetId) { var a = byName(guessName), h = a && hint(a, IDX[targetId]); return h ? h.text : ''; },
     _debug: { todayKey: todayKey, dailyItem: function (k) { return dailyItem(k); }, play: function (id, step) { G = newGame('free', IDX[id], null); G.step = step || 0; setView('free'); renderStep(); return G; }, state: function () { return G; }, makeRound: function (id, k) { return makeRound(IDX[id], k ? mulberry32(hashStr(C.key + ':' + k)) : Math.random, k); } }
   };
