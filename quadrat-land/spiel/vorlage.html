@@ -48,6 +48,14 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
 #lebenB{background:var(--rot)}#hungerB{background:var(--gold)}
 #name,#meldung{text-align:center;font-weight:700;text-shadow:0 2px 0 #000,0 0 6px #000;min-height:1.45em;transition:opacity .3s;opacity:0}#meldung{color:#ffd98a}
 #f3{position:absolute;left:12px;top:12px;white-space:pre;background:rgba(14,18,13,.7);padding:8px 12px;font:14px/1.5 Consolas,Menlo,monospace;display:none}
+#dunkel{position:absolute;inset:0;background:#05070a;opacity:0;transition:opacity .9s}
+#chat{position:absolute;left:12px;bottom:96px;width:min(440px,calc(100vw - 24px));display:flex;flex-direction:column;gap:6px;font-size:15px}
+#chatListe{max-height:min(310px,46vh);overflow:hidden;display:flex;flex-direction:column}#chatListe::before{content:"";margin-top:auto}
+#chatListe div{flex:none;background:rgba(14,18,13,.6);padding:2px 10px;overflow-wrap:anywhere;transition:opacity .4s}#chatListe .falsch{color:#ffb09c}#chatListe .alt{opacity:0}
+#chatEingabe{visibility:hidden}#chat.offen{pointer-events:auto}#chat.offen #chatEingabe{visibility:visible}#chat.offen #chatListe{overflow:auto}#chat.offen #chatListe div{opacity:1}
+.grade{gap:8px}.grade button{padding:8px 2px;font-size:14px}.feld{display:flex;flex-direction:column;gap:8px;font-weight:700}
+#statistik{background:rgba(14,18,13,.62);z-index:6}#statistik .tafel{width:min(620px,100%)}.weit{display:flex;justify-content:space-between;font-weight:700;background:var(--feld);padding:8px 12px}
+#sListe{max-height:min(46vh,420px);overflow-y:scroll;display:flex;flex-direction:column;gap:3px}.szeile{flex:none;display:grid;grid-template-columns:22px 1fr 92px 92px 92px;gap:8px;align-items:center;background:var(--feld);padding:4px 10px;font-size:15px}.szahl{text-align:right}#sKopf{background:none;color:var(--leise);font-size:13px;overflow-y:scroll;scrollbar-color:transparent transparent}
 #rot{position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(180,20,10,.75));display:none}
 .fach{width:48px;height:48px;background:#363f33;box-shadow:inset 0 0 0 2px #232a21;position:relative}
 .symbol{position:absolute;inset:4px;background:var(--symbole) 0 0/var(--symbolmass);image-rendering:pixelated;visibility:hidden}
@@ -71,12 +79,13 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
 <body>
 <canvas id="bild"></canvas>
 <div id="hud">
-  <div id="rot"></div><div id="kreuz"></div><div id="f3"></div>
+  <div id="dunkel"></div><div id="rot"></div><div id="kreuz"></div><div id="f3"></div>
   <div id="unten">
     <div id="meldung"></div><div id="name"></div>
     <div id="werte"><div class="wert">Leben<div class="balken"><div id="lebenB"></div></div></div><div class="wert">Hunger<div class="balken"><div id="hungerB"></div></div></div></div>
     <div id="leiste"></div>
   </div>
+  <div id="chat"><div id="chatListe"></div><input type="text" id="chatEingabe" maxlength="200" autocomplete="off" spellcheck="false" aria-label="Chat" placeholder="Nachricht oder /hilfe"></div>
 </div>
 <div id="fenster"></div>
 
@@ -86,7 +95,7 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
     <div id="welten"></div>
     <button id="bNeu">Neue Welt erstellen</button>
     <label class="sicht"><span>Sichtweite: <b class="sichtzahl"></b> Chunks</span><input type="range" class="sichtregler" min="4" max="16" step="1"></label>
-    <dl class="tasten"><dt>W A S D, Maus</dt><dd>Bewegen, umsehen</dd><dt>Leertaste</dt><dd>Springen, schwimmen; im Kreativmodus zweimal: fliegen (C: sinken)</dd><dt>Umschalt</dt><dd>Sprinten</dd><dt>Linke / rechte Maustaste</dt><dd>Abbauen, angreifen / setzen, benutzen, essen</dd><dt>E</dt><dd>Inventar</dd><dt>1–9, Mausrad</dt><dd>Schnellleiste</dd><dt>Esc / F3</dt><dd>Pause / Leistungsanzeige</dd></dl>
+    <dl class="tasten"><dt>W A S D, Maus</dt><dd>Bewegen, umsehen</dd><dt>Leertaste</dt><dd>Springen, schwimmen; im Kreativmodus zweimal: fliegen (C: sinken)</dd><dt>Umschalt</dt><dd>Sprinten</dd><dt>Linke / rechte Maustaste</dt><dd>Abbauen, angreifen / setzen, benutzen, essen</dd><dt>E</dt><dd>Inventar</dd><dt>1–9, Mausrad</dt><dd>Schnellleiste</dd><dt>T</dt><dd>Chat, Befehle mit /hilfe</dd><dt>F2</dt><dd>Screenshot</dd><dt>Esc / F3</dt><dd>Pause / Leistungsanzeige</dd></dl>
   </div>
 </div>
 <form id="neu" class="seite">
@@ -95,6 +104,7 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
     <label>Name<input type="text" id="nName" maxlength="40" autocomplete="off"></label>
     <label>Seed (optional)<input type="text" id="nSeed" maxlength="60" autocomplete="off"></label>
     <div class="wahl"><button type="button" id="nUeber" aria-pressed="true">Überlebensmodus</button><button type="button" id="nKreativ" aria-pressed="false">Kreativmodus</button></div>
+    <div class="feld">Schwierigkeit<div class="wahl grade" id="nGrad"></div></div>
     <div class="reihe"><button type="submit">Erstellen</button><button type="button" class="ruhig" id="nZurueck">Abbrechen</button></div>
   </div>
 </form>
@@ -107,9 +117,15 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
     <button id="pWeiter">Weiterspielen</button>
     <button id="pSichern" class="ruhig">Speichern</button>
     <label class="sicht"><span>Sichtweite: <b class="sichtzahl"></b> Chunks</span><input type="range" class="sichtregler" min="4" max="16" step="1"></label>
+    <div class="feld">Schwierigkeit<div class="wahl grade" id="pGrad"></div></div>
+    <button id="pStatistik" class="ruhig">Statistik</button>
     <button id="pMenue" class="ruhig">Speichern und zum Hauptmenü</button>
   </div>
 </div>
+<div id="statistik" class="seite"><div class="tafel"><h2>Statistik</h2>
+  <div class="weit"><span>Gereist</span><span id="sMeter"></span></div>
+  <div><div class="szeile" id="sKopf"><span></span><span></span><span class="szahl">Abgebaut</span><span class="szahl">Gesetzt</span><span class="szahl">Hergestellt</span></div><div id="sListe"></div><div id="sLeer" class="leise">Noch nichts abgebaut, gesetzt oder hergestellt.</div></div>
+  <button id="sZurueck" class="ruhig">Zurück</button></div></div>
 <div id="tot" class="seite"><div class="tafel"><h2>Du bist gestorben</h2><button id="tWeiter">Am Startpunkt weiterspielen</button></div></div>
 <div id="fehler"></div>
 <script>/*SPIEL*/</script>

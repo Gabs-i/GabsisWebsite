@@ -143,10 +143,9 @@ const MALER = {
   kies: k => steine(k, [[126, 122, 118], [146, 141, 134], [110, 107, 106], [158, 148, 136], [134, 124, 116]], [84, 80, 77], 44, 0.8),
   lehm: k => { k.grund([[150, 126, 112], [160, 136, 121], [168, 145, 129]], 4, 0.18); k.alle((x, y) => { if ((y + Math.round(Math.sin(x * 0.4))) % 9 === 0) k.hell(x, y, 0.94); }); },
   schnee: k => k.grund([[226, 234, 242], [236, 242, 247], [243, 247, 250], [249, 251, 253]], 5, 0.4),
-  eis: k => {
-    const n = k.rausch(4);
-    k.alle((x, y) => { const v = n(x, y); k.px(x, y, [150 + v * 40, 190 + v * 30, 226 + v * 18], 205); });
-    for (let i = 0; i < 5; i++) { let x = k.r() * 32, y = k.r() * 32; const dx = k.r() - 0.5, dy = k.r() - 0.5, l = Math.hypot(dx, dy) || 1; for (let j = 0; j < 14; j++) { k.px(x | 0, y | 0, [222, 238, 250], 225); x += dx / l + (k.r() - 0.5) * 0.7; y += dy / l + (k.r() - 0.5) * 0.7; } }
+  eis: k => {                                        // undurchsichtig wie das Packeis, nur heller
+    k.grund([[172, 206, 234], [182, 214, 240], [192, 221, 245]], 4, 0.25);
+    for (let i = 0; i < 5; i++) { let x = k.r() * 32, y = k.r() * 32; const w = k.r() * 6.28; for (let j = 0; j < 14; j++) { k.px(x | 0, y | 0, [222, 238, 251]); k.hell((x | 0) + 1, (y | 0) + 1, 0.95); x += Math.cos(w) + (k.r() - 0.5) * 0.7; y += Math.sin(w) + (k.r() - 0.5) * 0.7; } }
   },
   wasser: k => { const n = k.rausch(4), m = k.rausch(8); k.alle((x, y) => { const v = n(x, y) * 0.6 + m(x, y) * 0.4, w = Math.abs(v - 0.5) < 0.035 ? 26 : 0; k.px(x, y, [42 + v * 24 + w, 98 + v * 30 + w, 140 + v * 34 + w], 172); }); },
   kernfels: k => { steine(k, [[44, 42, 48], [58, 55, 62], [35, 33, 39], [70, 66, 74]], [22, 21, 26], 20, 1.2); },
@@ -276,6 +275,24 @@ function koerner(k, farben, anzahl) { for (let i = 0; i < anzahl; i++) { const x
 function rippen(k, farben, zahl) { k.alle((x, y) => { const v = Math.cos(Math.atan2(y - 15.5, x - 15.5) * zahl); k.px(x, y, farben[Math.min(2, (v * 0.5 + 0.5) * 3 | 0)]); k.hell(x, y, (v < -0.8 ? 0.8 : 1) * (0.94 + k.r() * 0.12)); }); }
 function laengs(k, farben, breite, furche) { k.alle((x, y) => { const q = x % breite, v = Math.sin((q + 0.5) / breite * Math.PI); k.px(x, y, farben[Math.min(2, v * 3 | 0)]); k.hell(x, y, (q === 0 ? furche : 1) * (y < 2 || y > 29 ? 0.88 : 1) * (0.94 + k.r() * 0.12)); }); }
 function flecken(k, farben, anzahl, r) { for (let i = 0; i < anzahl; i++) { const x = (i * 13 + k.r() * 6) | 0, y = (i * 11 % 32 + k.r() * 6) | 0, rr = r + k.r() * 1.2, c = farben[i % farben.length]; for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (Math.hypot(a, b) < rr) { k.px(x + a, y + b, c); k.hell(x + a, y + b, a + b > rr * 0.9 ? 0.9 : 1); } } }
+// Bett: Decke, Kissen und Holzrahmen; Oberseite in vier Richtungen, bei 0 liegt das Kopfende oben im Bild
+function decke(k, x, y, quer, laengs) { k.px(x, y, laengs % 10 < 2 ? [226, 214, 184] : [44, 112, 118]); k.hell(x, y, (quer % 6 === 0 ? 0.92 : 1) * (0.95 + k.r() * 0.08)); }
+function rahmen(k, x, y) { k.px(x, y, [134, 92, 54]); k.hell(x, y, 0.88 + k.r() * 0.18); }
+function laken(k, x, y) { k.px(x, y, [232, 228, 218]); k.hell(x, y, 0.96 + k.r() * 0.05); }
+function bettOben(k, kopf, r) {
+  k.alle((x, y) => {
+    const q = r === 0 ? x : r === 1 ? 31 - y : r === 2 ? 31 - x : y, l = r === 0 ? y : r === 1 ? x : r === 2 ? 31 - y : 31 - x;
+    if (q < 2 || q > 29 || (kopf ? l < 2 : l > 29)) { rahmen(k, x, y); return; }
+    if (!kopf) { decke(k, x, y, q, l + 4); return; }
+    if (l >= 18) { decke(k, x, y, q, l - 18 + 4); if (l === 18) k.hell(x, y, 0.8); return; }
+    laken(k, x, y);
+    if (q > 4 && q < 27 && l > 3 && l < 15) { k.px(x, y, [250, 248, 242]); const rand = q === 5 || q === 26 || l === 4 || l === 14; k.hell(x, y, rand ? 0.84 : 0.97 + 0.03 * Math.sin(q * 0.5)); }
+  });
+}
+for (let r = 0; r < 4; r++) { MALER['bett_fuss' + r] = k => bettOben(k, false, r); MALER['bett_kopf' + r] = k => bettOben(k, true, r); }
+MALER.bett_seite_fuss = k => k.alle((x, y) => { if (y < 24) decke(k, x, y, x, 5); else rahmen(k, x, y); if (y === 24) k.hell(x, y, 0.7); });
+MALER.bett_seite_kopf = k => k.alle((x, y) => { if (y < 24) laken(k, x, y); else rahmen(k, x, y); if (y === 24) k.hell(x, y, 0.7); });
+MALER.bett_ende = k => k.alle((x, y) => { rahmen(k, x, y); if (x % 8 === 0 || y === 14 || y === 15) k.hell(x, y, 0.76); });
 for (let i = 0; i < 6; i++) MALER['riss' + i] = k => {     // Abbau-Risse: durchsichtig mit dunklen Linien, je Stufe mehr
   k.alle((x, y) => k.px(x, y, [0, 0, 0], 0));
   for (let a = 0; a < 3 + i * 2; a++) {

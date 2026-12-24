@@ -1,7 +1,9 @@
 // Weltgenerierung: rein aus dem Seed, jede Spalte unabhängig berechenbar.
 import * as D from './daten.js';
 
-export const WIESE = 0, WALD = 1, BERGE = 2, WUESTE = 3, SCHNEEGEBIET = 4;
+export const WIESE = 0, WALD = 1, BERGE = 2, WUESTE = 3, SCHNEEGEBIET = 4, SEE = 5;
+// Fassung 1: bis Dezember 2026. Fassung 2: Seen als Biom, große Höhlen. Welten behalten ihre Fassung, damit Bauwerke nicht überflutet werden.
+export const FASSUNG = 2;
 
 export function seedZahl(text) {
   let h = 2166136261;
@@ -61,16 +63,16 @@ const R = 4;               // Rand um den Chunk, für Hang, Höhlenschutz und B�
 const W = 16 + 2 * R;
 
 export class Generator {
-  constructor(seed) {
-    this.seed = seed >>> 0;
+  constructor(seed, fassung = FASSUNG) {
+    this.seed = seed >>> 0; this.neu = fassung >= 2;
     this.n = [];
-    for (let i = 0; i < 12; i++) this.n.push(new Rauschen(hash(this.seed, i, 101, 57)));
+    for (let i = 0; i < 14; i++) this.n.push(new Rauschen(hash(this.seed, i, 101, 57)));
     this.h = 0; this.biom = 0; this.temp = 0; this.berg = 0;       // Ergebnis von spalte()
     this.hh = new Int16Array(W * W);
     this.bb = new Uint8Array(W * W);
     this.pilze = new Int32Array(9 * 5); this.pilzZahl = 0;          // x, Boden, z, Stielhöhe, Block
     this.tt = new Float32Array(W * W);
-    this.g1 = new Float32Array(5 * 5 * 33); this.g2 = new Float32Array(5 * 5 * 33); this.g3 = new Float32Array(5 * 5 * 33);
+    this.g1 = new Float32Array(5 * 5 * 33); this.g2 = new Float32Array(5 * 5 * 33); this.g3 = new Float32Array(5 * 5 * 33); this.g4 = new Float32Array(5 * 5 * 33);
   }
 
   // Höhe (oberster fester Block) und Biom einer Spalte
@@ -92,6 +94,11 @@ export class Generator {
     // Seen
     const see = stufe(0.36, 0.56, n[7].z2(x / 230, z / 230)) * (1 - berg);
     if (see > 0) h = mix(h, 36 + 2 * n[2].z2(x / 30, z / 30), see);
+    let gross = 0;
+    if (this.neu) {                                  // Seenlandschaft: weite Becken mit einzelnen Inseln
+      gross = stufe(0.31, 0.5, n[12].z2(x / 430, z / 430) + 0.1 * n[12].z2(x / 85 + 60, z / 85)) * (1 - berg);
+      if (gross > 0) h = mix(h, 35.5 + 3 * n[2].z2(x / 34 + 80, z / 34) + 17 * stufe(0.42, 0.72, n[12].z2(x / 52 + 20, z / 52 + 20)), gross);
+    }
     h = Math.round(h);
     h = h < 30 ? 30 : h > 118 ? 118 : h;
 
@@ -99,7 +106,7 @@ export class Generator {
     const temp = n[8].z2(x / 760, z / 760) + 0.1 * n[8].z2(x / 170 + 9, z / 170) + streu - Math.max(0, h - 68) * 0.0125;
     const feucht = n[9].z2(x / 420, z / 420) + 0.22 * n[9].z2(x / 100 + 5, z / 100) + streu;
     this.h = h; this.temp = temp; this.berg = berg;
-    this.biom = temp < -0.27 ? SCHNEEGEBIET : berg > 0.3 && h > 62 ? BERGE : temp > 0.17 && feucht < 0.12 ? WUESTE : feucht > 0.02 ? WALD : WIESE;
+    this.biom = temp < -0.27 ? SCHNEEGEBIET : gross > 0.3 || (this.neu && see > 0.35) ? SEE : berg > 0.3 && h > 62 ? BERGE : temp > 0.17 && feucht < 0.12 ? WUESTE : feucht > 0.02 ? WALD : WIESE;
     return h;
   }
 
@@ -116,6 +123,7 @@ export class Generator {
       this.g1[i] = n[10].z3(x / 46, y / 30, z / 46);
       this.g2[i] = n[11].z3(x / 46, y / 30, z / 46);
       this.g3[i] = n[10].z3(x / 78 + 50, y / 34, z / 78 + 50);
+      if (this.neu) this.g4[i] = n[13].z3(x / 58, y / 34, z / 58) + 0.12 * n[13].z3(x / 17 + 40, y / 15, z / 17);
     }
     for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
       const i = (z + R) * W + x + R, h = hh[i], biom = bb[i], wx = ox + x, wz = oz + z, col = z << 4 | x;
@@ -156,6 +164,8 @@ export class Generator {
             const a = tri(this.g1, gi, tx, ty, tz), c = tri(this.g2, gi, tx, ty, tz);
             const d = y < 40 ? tri(this.g3, gi, tx, ty, tz) : 0;
             if (a * a + c * c < 0.0075 || d > 0.52) b = D.LUFT;
+            // große Hallen: nach unten und zur Oberfläche hin enger
+            else if (this.neu && y > 4 && y < h - 8) { const rand = Math.min(y - 4, h - 8 - y); if (tri(this.g4, gi, tx, ty, tz) > 0.34 + (rand < 8 ? (8 - rand) * 0.05 : 0)) b = D.LUFT; }
           }
         }
         out[y << 8 | col] = b;
@@ -276,7 +286,7 @@ export class Generator {
       for (let p = 0; p < this.pilzZahl; p++) if (Math.abs(this.pilze[p * 5] - x) < 6 && Math.abs(this.pilze[p * 5 + 2] - z) < 6) frei = false;
       if (!frei) continue;
       const dichte = n[5].z2(x / 60 + 90, z / 60);
-      const chance = biom === WALD ? 0.62 + dichte * 0.5 : biom === WIESE ? 0.025 + Math.max(0, dichte - 0.3) * 0.4 : biom === BERGE ? 0.22 + dichte * 0.4 : 0.16 + dichte * 0.45;
+      const chance = biom === WALD ? 0.62 + dichte * 0.5 : biom === WIESE ? 0.025 + Math.max(0, dichte - 0.3) * 0.4 : biom === BERGE ? 0.22 + dichte * 0.4 : biom === SEE ? 0.12 + dichte * 0.4 : 0.16 + dichte * 0.45;
       if (zufall(s, zx, 3, zz) > chance) continue;
       const r = hash(s, zx, 4, zz);
       const art = zufall(s, zx, 5, zz);

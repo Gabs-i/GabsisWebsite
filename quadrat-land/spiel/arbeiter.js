@@ -5,7 +5,7 @@ import { vernetzen } from './netz.js';
 let gen = null;
 onmessage = e => {
   const m = e.data;
-  if (m.t === 'seed') gen = new Generator(m.seed);
+  if (m.t === 'seed') gen = new Generator(m.seed, m.fassung);
   else if (m.t === 'gen') {
     gen.chunk(m.cx, m.cz, new Uint8Array(m.buf));
     postMessage(m, [m.buf]);

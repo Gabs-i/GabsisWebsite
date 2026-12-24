@@ -49,10 +49,10 @@ export class Welt {
     while (b < this.sd.length && this.sd[b] <= r + 2) b++;
     this.nNetz = a; this.nGen = b; this.offen = true; this.sichtNeu = true;
   }
-  oeffne(seed, aenderungen) {
+  oeffne(seed, aenderungen, fassung) {
     this.schliesse();
     this.aenderungen = aenderungen; this.sitzung++;
-    for (const a of this.arbeiter) a.postMessage({ t: 'seed', seed });
+    for (const a of this.arbeiter) a.postMessage({ t: 'seed', seed, fassung });
     this.offen = true; this.mx = 1e9;
   }
   schliesse() {

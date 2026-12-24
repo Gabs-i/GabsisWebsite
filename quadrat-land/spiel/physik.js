@@ -6,8 +6,18 @@ const E = 1e-4;
 
 export function frei(welt, x0, y0, z0, x1, y1, z1) {
   for (let y = Math.floor(y0); y <= Math.floor(y1); y++) for (let z = Math.floor(z0); z <= Math.floor(z1); z++) for (let x = Math.floor(x0); x <= Math.floor(x1); x++)
-    if (D.FEST[welt.roh(x, y, z)]) return false;
+    if (sperrt(welt.roh(x, y, z), y, y0)) return false;
   return true;
+}
+const sperrt = (b, y, y0) => D.FEST[b] === 1 && y0 < y + D.HOEHE[b];   // Betten sind niedriger als ein ganzer Block
+// Höchste Oberseite unter den Füßen, auf der der Körper beim Fallen nach n landet
+function landung(welt, k, n) {
+  const b = k.b; let hoch = -1e9;
+  for (let y = Math.floor(n - E), bis = Math.floor(k.y + E); y <= bis; y++) for (let z = Math.floor(k.z - b + E); z <= Math.floor(k.z + b - E); z++) for (let x = Math.floor(k.x - b + E); x <= Math.floor(k.x + b - E); x++) {
+    const q = welt.roh(x, y, z), o = y + D.HOEHE[q];
+    if (D.FEST[q] && o > hoch && o <= k.y + 2 * E) hoch = o;
+  }
+  return hoch > -1e9 ? hoch : Math.floor(n - E) + 1;
 }
 
 // Körper k: x,y,z (Mitte der Füße), vx,vy,vz, b (halbe Breite), h (Höhe)
@@ -33,15 +43,16 @@ export function bewege(welt, k, dt) {
     else { k.y = Math.floor(s) - h - E; k.vy = 0; }
   } else {
     const n = k.y + d;
-    if (frei(welt, k.x - b + E, n - E, k.z - b + E, k.x + b - E, n - E, k.z + b - E)) k.y = n;
-    else { k.y = Math.floor(n - E) + 1; k.vy = 0; k.amBoden = true; }
+    if (frei(welt, k.x - b + E, n - E, k.z - b + E, k.x + b - E, d < -0.5 ? k.y : n - E, k.z + b - E)) k.y = n;
+    else { k.y = landung(welt, k, n); k.vy = 0; k.amBoden = true; }
   }
 }
 
 // Sichtbarer Kasten der Fackel in Blockkoordinaten, je Lage
 const FK = [[0.4, 0, 0.4, 0.2, 0.63, 0.2], [0, 0.18, 0.38, 0.33, 0.64, 0.24], [0.67, 0.18, 0.38, 0.33, 0.64, 0.24], [0.38, 0.18, 0, 0.24, 0.64, 0.33], [0.38, 0.18, 0.67, 0.24, 0.64, 0.33]];
 export function lageBei(welt, x, y, z) { return fackelLage(welt.roh(x, y - 1, z), welt.roh(x + 1, y, z), welt.roh(x - 1, y, z), welt.roh(x, y, z + 1), welt.roh(x, y, z - 1)); }
-export function kasten(welt, x, y, z) { return FK[Math.max(0, lageBei(welt, x, y, z))]; }
+const BK = [0, 0, 0, 1, D.BETTHOEHE, 1];
+export function kasten(welt, x, y, z) { return D.istBett(welt.block(x, y, z)) ? BK : FK[Math.max(0, lageBei(welt, x, y, z))]; }
 
 export const treffer = { da: false, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, block: 0, weit: 0 };
 
@@ -65,7 +76,7 @@ export function strahl(welt, ox, oy, oz, dx, dy, dz, reichweite) {
     const b = welt.block(x, y, z);
     if (b !== D.LUFT && b !== D.WASSER) {
       let ja = welt.bereit(x, z);
-      if (ja && b === D.FACKEL) {
+      if (ja && (b === D.FACKEL || D.istBett(b))) {
         const f = kasten(welt, x, y, z), w = strahlKasten(ox, oy, oz, dx, dy, dz, x + f[0], y + f[1], z + f[2], x + f[0] + f[3], y + f[1] + f[4], z + f[2] + f[5]);
         ja = w >= 0 && w <= reichweite; if (ja) weit = w;
       }

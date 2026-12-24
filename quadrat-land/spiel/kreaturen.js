@@ -1,8 +1,8 @@
 // Tiere und Gegner: Modelle aus Quadern, Verhalten, Erscheinen und Verschwinden.
 import * as D from './daten.js';
 import { FELL } from './texturen.js';
-import { bewege, strahlKasten } from './physik.js';
-import { WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET } from './welt-gen.js';
+import { bewege, strahlKasten, frei } from './physik.js';
+import { WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE } from './welt-gen.js';
 
 // Maße in 1/16 Block, Blickrichtung -z. Knochen: 0 Rumpf, 1 Kopf, 2-5 Beine, 6 Schwanz, 7/8 Flügel
 class Bau {
@@ -89,27 +89,28 @@ function modelle() {
   return m;
 }
 
-const art = (name, leben, tempo, b, h, fleisch, biome, mehr) => Object.assign({ name, leben, tempo, b, h, fleisch, biome, boese: false, schaden: 0, aeser: false }, mehr);
+const art = (name, leben, tempo, b, h, fleisch, biome, mehr) => Object.assign({ name, leben, tempo, b, h, fleisch, biome, boese: false, schaden: 0, aeser: false, rudel: 1 }, mehr);
 export const ARTEN = [
-  art('Hirsch', 10, 1.7, 0.42, 1.8, 2, [WALD, BERGE, SCHNEEGEBIET], { aeser: true }),
-  art('Hase', 4, 2.2, 0.18, 0.5, 1, [WIESE, WALD, SCHNEEGEBIET, WUESTE], { huepft: true }),
-  art('Wildschwein', 12, 1.5, 0.4, 0.95, 3, [WALD], { aeser: true }),
-  art('Schaf', 8, 1.2, 0.42, 1.15, 2, [WIESE, BERGE], { aeser: true }),
-  art('Kuh', 12, 1.1, 0.45, 1.35, 3, [WIESE], { aeser: true }),
-  art('Huhn', 4, 1.3, 0.2, 0.75, 1, [WIESE], { aeser: true, fluegel: true }),
-  art('Fuchs', 6, 2.1, 0.25, 0.75, 1, [WALD, WIESE, SCHNEEGEBIET, WUESTE], {}),
-  art('Dachs', 7, 1.2, 0.28, 0.55, 1, [WALD, BERGE], {}),
-  art('Ente', 4, 1.1, 0.2, 0.6, 1, [], { schwimmt: true, fluegel: true }),
-  art('Wolf', 14, 5, 0.36, 1.1, 0, [WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET], { boese: true, schaden: 3, reichweite: 1.5, takt: 0.9 }),
-  art('Bär', 30, 3.7, 0.5, 1.45, 0, [WIESE, WALD, BERGE, SCHNEEGEBIET], { boese: true, schaden: 6, reichweite: 1.9, takt: 1.5 }),
+  art('Hirsch', 10, 1.7, 0.42, 1.8, 2, [WALD, BERGE, SCHNEEGEBIET, SEE], { aeser: true, rudel: 4 }),
+  art('Hase', 4, 2.2, 0.18, 0.5, 1, [WIESE, WALD, SCHNEEGEBIET, WUESTE, SEE], { huepft: true, rudel: 4 }),
+  art('Wildschwein', 12, 1.5, 0.4, 0.95, 3, [WALD], { aeser: true, rudel: 4 }),
+  art('Schaf', 8, 1.2, 0.42, 1.15, 2, [WIESE, BERGE, SCHNEEGEBIET], { aeser: true, rudel: 5, wolle: 1 }),
+  art('Kuh', 12, 1.1, 0.45, 1.35, 3, [WIESE, SEE], { aeser: true, rudel: 4 }),
+  art('Huhn', 4, 1.3, 0.2, 0.75, 1, [WIESE], { aeser: true, fluegel: true, rudel: 5 }),
+  art('Fuchs', 6, 2.1, 0.25, 0.75, 1, [WALD, WIESE, SCHNEEGEBIET, WUESTE, SEE], { rudel: 2 }),
+  art('Dachs', 7, 1.2, 0.28, 0.55, 1, [WALD, BERGE], { rudel: 2 }),
+  art('Ente', 4, 1.1, 0.2, 0.6, 1, [], { schwimmt: true, fluegel: true, rudel: 6 }),
+  art('Wolf', 14, 5, 0.36, 1.1, 0, [WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE], { boese: true, schaden: 3, reichweite: 1.5, takt: 0.9 }),
+  art('Bär', 30, 3.7, 0.5, 1.45, 0, [WIESE, WALD, BERGE, SCHNEEGEBIET, SEE], { boese: true, schaden: 6, reichweite: 1.9, takt: 1.5 }),
 ];
 export const ENTE = 8, WOLF = 9, BAER = 10;
-const MAX_TIERE = 18, MAX_GEGNER = 6, MAX = MAX_TIERE + MAX_GEGNER;
+// Wilde Tiere und Gegner entstehen und verschwinden von selbst; dazu kommen Plätze für Tiere aus Spawn-Eiern
+const MAX_TIERE = 70, MAX_GEGNER = 10, MAX = MAX_TIERE + MAX_GEGNER + 60, FERN = 100;
 
 class Wesen {
   constructor() {
     this.da = false; this.art = 0; this.x = this.y = this.z = 0; this.vx = this.vy = this.vz = 0; this.b = 0.3; this.h = 1; this.amBoden = false; this.stoss = false;
-    this.gier = 0; this.ziel = 0; this.leben = 1; this.uhr = 0; this.geht = 0; this.flucht = 0; this.phase = 0; this.schwung = 0; this.getroffen = 0; this.tot = 0; this.angriff = 0; this.ruf = 0; this.kopf = 0; this.kopfZiel = 0; this.hell = 240; this.blass = 0;
+    this.gier = 0; this.ziel = 0; this.leben = 1; this.uhr = 0; this.geht = 0; this.flucht = 0; this.phase = 0; this.schwung = 0; this.getroffen = 0; this.tot = 0; this.angriff = 0; this.ruf = 0; this.kopf = 0; this.kopfZiel = 0; this.hell = 240; this.blass = 0; this.bleibt = false;
   }
 }
 
@@ -119,11 +120,34 @@ export class Kreaturen {
     this.modelle = modelle().map(m => { const g = grafik.modell(m.ecken(), m.q.length * 6); g.achsen = m.achsen; return g; });
     this.liste = []; for (let i = 0; i < MAX; i++) this.liste.push(new Wesen());
     this.knochen = new Float32Array(160);
-    this.uhr = 0; this.erstes = 0;
+    this.uhr = 0; this.erstes = 0; this.gegner = 6; this.staerke = 1;
+    this.schlaf = [];                               // Tiere aus Spawn-Eiern, die gerade zu weit weg sind
     this.treffer = null; this.trefferWeit = 0;
   }
-  leeren() { for (const w of this.liste) w.da = false; this.uhr = 0; this.erstes = 60; }
-  zaehle(boese) { let n = 0; for (let i = 0; i < MAX; i++) { const w = this.liste[i]; if (w.da && ARTEN[w.art].boese === boese) n++; } return n; }
+  leeren() { for (const w of this.liste) { if (w.da && w.bleibt) this.lege(w); w.da = false; } this.uhr = 0; this.erstes = 160; }
+  lade(tiere) { for (const w of this.liste) w.da = false; this.schlaf = (tiere || []).filter(t => ARTEN[t.art]); this.leeren(); }
+  lege(w) { if (w.tot <= 0) this.schlaf.push({ art: w.art, x: w.x, y: w.y, z: w.z, leben: w.leben }); }
+  bewahrte() { const a = this.schlaf.slice(); for (const w of this.liste) if (w.da && w.bleibt && w.tot <= 0) a.push({ art: w.art, x: w.x, y: w.y, z: w.z, leben: w.leben }); return a; }
+  zaehle(boese) { let n = 0; for (let i = 0; i < MAX; i++) { const w = this.liste[i]; if (w.da && !w.bleibt && ARTEN[w.art].boese === boese) n++; } return n; }
+  platz() { for (let i = 0; i < MAX; i++) if (!this.liste[i].da) return this.liste[i]; return null; }
+  setze(w, k, x, y, z, bleibt) {
+    const d = ARTEN[k];
+    w.da = true; w.art = k; w.x = x; w.y = y; w.z = z; w.vx = w.vy = w.vz = 0; w.b = d.b; w.h = d.h; w.leben = d.leben; w.bleibt = bleibt;
+    w.gier = w.ziel = Math.random() * 6.28; w.uhr = Math.random() * 4; w.geht = 0; w.flucht = 0; w.phase = Math.random() * 6; w.schwung = 0; w.getroffen = 0; w.tot = 0; w.angriff = 0.5; w.ruf = 2 + Math.random() * 14; w.kopf = w.kopfZiel = 0; w.blass = 0;
+  }
+  // Passt eine Kreatur dieser Art an die Stelle? x, z = Mitte, y = Füße
+  passt(welt, k, x, y, z) { const d = ARTEN[k]; return frei(welt, x - d.b, y + 0.01, z - d.b, x + d.b, y + d.h, z + d.b); }
+  ausEi(welt, k, x, y, z) {
+    const w = this.platz(); if (w === null || !this.passt(welt, k, x, y, z)) return false;
+    this.setze(w, k, x, y, z, true); this.klang.ruf(k, x, y, z, false); return true;
+  }
+  wecke(welt, sp) {
+    for (let i = this.schlaf.length - 1; i >= 0; i--) {
+      const t = this.schlaf[i]; if (Math.hypot(t.x - sp.x, t.z - sp.z) > FERN - 12 || !welt.bereit(Math.floor(t.x), Math.floor(t.z)) || (ARTEN[t.art].boese && this.gegner === 0)) continue;
+      const w = this.platz(); if (w === null) return;
+      this.setze(w, t.art, t.x, t.y, t.z, true); w.leben = t.leben; this.schlaf.splice(i, 1);
+    }
+  }
 
   // Boden für eine Kreatur in Spalte x,z suchen: Rückgabe Fußhöhe oder -1; wasser = Oberfläche muss Wasser sein
   boden(welt, x, z, wasser) {
@@ -136,43 +160,46 @@ export class Kreaturen {
     }
     return -1;
   }
-  erscheine(welt, gen, sp, boese, nah, fern) {
-    let w = null; for (let i = 0; i < MAX; i++) if (!this.liste[i].da) { w = this.liste[i]; break; }
-    if (w === null) return;
-    const r = nah + Math.random() * (fern - nah), a = Math.random() * Math.PI * 2, x = Math.floor(sp.x + Math.cos(a) * r), z = Math.floor(sp.z + Math.sin(a) * r);
-    gen.spalte(x, z); const biom = gen.biom, see = gen.h < D.MEER - 1 && biom !== SCHNEEGEBIET;
+  erscheine(welt, gen, sp, boese, nah, fern, frisch) {
+    const r = nah + Math.random() * (fern - nah), eilt = Math.hypot(sp.vx, sp.vz) > 7;
+    // wer schnell unterwegs ist, trifft vor sich auf neue Tiere
+    const a = eilt ? Math.atan2(sp.vz, sp.vx) + (Math.random() - 0.5) * 2.4 : Math.random() * Math.PI * 2, mx = Math.floor(sp.x + Math.cos(a) * r), mz = Math.floor(sp.z + Math.sin(a) * r);
+    gen.spalte(mx, mz); const biom = gen.biom, see = gen.h < D.MEER - 1 && biom !== SCHNEEGEBIET;
     let k = -1;
     if (boese) k = biom === WUESTE || see || Math.random() < 0.65 ? WOLF : BAER;
     else if (see) k = ENTE;
     else { let n = 0; for (let i = 0; i < ENTE; i++) if (ARTEN[i].biome.includes(biom) && Math.random() * ++n < 1) k = i; }
     if (k < 0 || (boese && see)) return;
-    const d = ARTEN[k], y = this.boden(welt, x, z, k === ENTE);
-    if (y < 0 || Math.abs(y - sp.y) > 28) return;
-    for (let dy = 0; dy < Math.ceil(d.h); dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (D.FEST[welt.roh(x + dx, Math.floor(y) + dy, z + dz)]) return;
-    // nicht plötzlich im Blickfeld auftauchen
-    if (this.erstes <= 0 && r < 44 && this.grafik.imBild(x - 1 - this.grafik.kx, y - this.grafik.ky, z - 1 - this.grafik.kz, x + 2 - this.grafik.kx, y + 2 - this.grafik.ky, z + 2 - this.grafik.kz)) return;
-    w.da = true; w.art = k; w.x = x + 0.5; w.y = y; w.z = z + 0.5; w.vx = w.vy = w.vz = 0; w.b = d.b; w.h = d.h; w.leben = d.leben;
-    w.gier = w.ziel = Math.random() * 6.28; w.uhr = Math.random() * 4; w.geht = 0; w.flucht = 0; w.phase = Math.random() * 6; w.schwung = 0; w.getroffen = 0; w.tot = 0; w.angriff = 0.5; w.ruf = 3 + Math.random() * 20; w.kopf = w.kopfZiel = 0; w.blass = 0;
+    const g = this.grafik, zahl = 1 + Math.floor(Math.random() * ARTEN[k].rudel);
+    for (let i = 0; i < zahl; i++) {                // Rudel und Herden stehen beieinander
+      const x = mx + (i ? Math.floor(Math.random() * 11) - 5 : 0), z = mz + (i ? Math.floor(Math.random() * 11) - 5 : 0), y = this.boden(welt, x, z, k === ENTE);
+      if (y < 0 || Math.abs(y - sp.y) > 75 || !this.passt(welt, k, x + 0.5, y, z + 0.5)) continue;
+      // nicht plötzlich im Blickfeld auftauchen
+      if (!frisch && Math.hypot(x - sp.x, z - sp.z) < 50 && g.imBild(x - 1 - g.kx, y - g.ky, z - 1 - g.kz, x + 2 - g.kx, y + 2 - g.ky, z + 2 - g.kz)) continue;
+      const w = this.platz(); if (w === null) return;
+      this.setze(w, k, x + 0.5, y, z + 0.5, false);
+    }
   }
 
   aktualisiere(dt, welt, gen, sp, nacht, jagd) {
     this.uhr -= dt;
     if (this.uhr <= 0) {
-      this.uhr = 0.5;
-      if (this.erstes > 0) { this.erstes--; this.uhr = 0; if (this.zaehle(false) < MAX_TIERE - 6) this.erscheine(welt, gen, sp, false, 10, 60); }
+      this.uhr = 0.5; this.wecke(welt, sp);
+      const n = this.zaehle(false);
+      if (this.erstes > 0) { this.erstes--; this.uhr = 0; if (n < MAX_TIERE - 8) this.erscheine(welt, gen, sp, false, 10, 80, true); }
       else {
-        if (this.zaehle(false) < MAX_TIERE && Math.random() < 0.12) this.erscheine(welt, gen, sp, false, 28, 68);
-        if (nacht && this.zaehle(true) < MAX_GEGNER && Math.random() < 0.22) this.erscheine(welt, gen, sp, true, 22, 46);
+        if (n < MAX_TIERE - 5) for (let i = 0; i < 2; i++) this.erscheine(welt, gen, sp, false, 26, 84, false);
+        if (nacht && this.zaehle(true) < this.gegner && Math.random() < 0.037 * this.gegner) this.erscheine(welt, gen, sp, true, 22, 46, false);
       }
     }
     for (let i = 0; i < MAX; i++) { const w = this.liste[i]; if (w.da) this.schritt(w, dt, welt, sp, nacht, jagd); }
   }
   schritt(w, dt, welt, sp, nacht, jagd) {
     const d = ARTEN[w.art], dx = sp.x - w.x, dz = sp.z - w.z, weit = Math.hypot(dx, dz);
-    if (weit > 92 || !welt.bereit(Math.floor(w.x), Math.floor(w.z)) || w.y < -5) { w.da = false; return; }
+    if (weit > FERN || !welt.bereit(Math.floor(w.x), Math.floor(w.z)) || w.y < -5 || (d.boese && this.gegner === 0)) { if (w.bleibt && w.y >= -5) this.lege(w); w.da = false; return; }
     if (w.getroffen > 0) w.getroffen -= dt;
     if (w.tot > 0) { w.tot += dt; if (w.tot > 0.9) w.da = false; w.vx *= 0.9; w.vz *= 0.9; w.vy -= 24 * dt; bewege(welt, w, dt); return; }
-    if (d.boese && !nacht) { w.blass += dt; if (w.blass > 1.2) { w.da = false; return; } } else w.blass = 0;   // Gegner gibt es nur nachts
+    if (d.boese && !nacht && !w.bleibt) { w.blass += dt; if (w.blass > 1.2) { w.da = false; return; } } else w.blass = 0;   // Gegner gibt es nur nachts, außer aus Spawn-Eiern
 
     const ix = Math.floor(w.x), iz = Math.floor(w.z);
     w.hell = welt.lichtBei(ix, Math.floor(w.y + w.h * 0.7), iz);
@@ -183,11 +210,11 @@ export class Kreaturen {
     if (jagt) {
       w.ziel = Math.atan2(-dx, -dz); tempo = weit > d.b + 0.75 ? d.tempo : 0; w.kopfZiel = 0;
       w.angriff -= dt;
-      if (weit < d.reichweite && Math.abs(sp.y - w.y) < 1.8 && w.angriff <= 0) { w.angriff = d.takt; w.kopf = -0.7; sp.verletze(d.schaden, dx / (weit || 1), dz / (weit || 1)); this.klang.ruf(w.art, w.x, w.y, w.z, true); }
+      if (weit < d.reichweite && Math.abs(sp.y - w.y) < 1.8 && w.angriff <= 0) { w.angriff = d.takt; w.kopf = -0.7; sp.verletze(d.schaden * this.staerke, dx / (weit || 1), dz / (weit || 1)); this.klang.ruf(w.art, w.x, w.y, w.z, true); }
     } else if (w.flucht > 0) { w.flucht -= dt; tempo = d.tempo * 2.4; w.kopfZiel = 0; }
     else {
       if (w.uhr <= 0) {
-        w.geht = w.geht ? 0 : 1; w.uhr = w.geht ? 1.5 + Math.random() * 4 : 2 + Math.random() * 6; w.ziel = w.gier + (Math.random() - 0.5) * 3.4;
+        w.geht = w.geht ? 0 : 1; w.uhr = w.geht ? 2 + Math.random() * 5 : 1 + Math.random() * 5; w.ziel = w.gier + (Math.random() - 0.5) * 3.4;
         w.kopfZiel = !w.geht && d.aeser && Math.random() < 0.6 ? 1 : 0;
       }
       tempo = w.geht ? Math.min(d.tempo, 2) : 0;

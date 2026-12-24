@@ -14,13 +14,22 @@ const GEGENSTAENDE = {
   [D.KOHLE]: ['................', '................', '......KKKK......', '....KKKLKKK.....', '...KKLLKKKKK....', '..KKLLKKKKKKK...', '..KKKKKKKLKKK...', '..KKKKKKLLKKKK..', '..KLKKKKKKKKKK..', '..KLLKKKKKKKKK..', '...KKKKKKLKKK...', '...KKKKKLLKKK...', '....KKKKKKKK....', '......KKKK......', '................', '................'],
   [D.FLEISCH_ROH]: ['................', '................', '.....RRRRRR.....', '...RRRRRRRRRR...', '..RRRWWRRRRRRR..', '..RRWBBWRRRRRR..', '..RRWBBWRRWRRR..', '..RRRWWRRRWWRR..', '..RRRRRRRRRWRR..', '...RRRRWRRRRRW..', '...WRRRRWWRRW...', '....WWRRRRWW....', '......WWWW......', '................', '................', '................'],
 };
+GEGENSTAENDE[D.WOLLE] = ['................', '................', '.....OOOO.......', '...OOOPOOOOO....', '..OOPOOOOOPOO...', '..OOOOOPOOOOOO..', '.OPOOOPPPOOOPO..', '.OOOOPPOPPOOOO..', '.OOPOPOOOPOOPO..', '.OOOOPPOPPOOOO..', '..OPOOPPPOOPO...', '..OOOOOOOOOOO...', '...OOPOOOPOO....', '.....OOOOO......', '................', '................'];
+GEGENSTAENDE[D.BETT] = ['................', '................', '................', '................', '..........WWW...', '.S......WWWWWW..', '.SUU...WWWWWWWS.', '.SUUUUUXWWWWWWS.', '.SUUVUUUUXWWWWS.', '.SUUUVUUUUUXWWS.', '.SSUUUVUUUUUUSS.', '..SSSUUUVUUSSSS.', '..S..SSSUUSSS.S.', '..S....SSSS...S.', '.......S........', '................'];
+const EI = ['................', '......EEEE......', '.....EEEEEE.....', '....EEFEEEEE....', '....EFFEEEEE....', '...EEEFEEEFEE...', '...EEEEEEFFFE...', '...EFEEEEEFEE...', '..EFFFEEEEEEEE..', '..EEFEEEFEEEEE..', '..EEEEEFFFEEFE..', '..EEEEEEFEEFFE..', '...EEFEEEEEEE...', '....EEEEEEEE....', '......EEEE......', '................'];
+// Grundfarbe und Flecken je Tier, Reihenfolge wie D.TIERNAMEN
+const EIFARBEN = [[[142, 92, 54], [222, 200, 166]], [[186, 160, 126], [240, 230, 214]], [[84, 70, 58], [160, 120, 106]], [[238, 232, 220], [92, 80, 72]], [[240, 233, 222], [146, 82, 44]], [[196, 118, 60], [206, 48, 40]],
+  [[210, 108, 44], [246, 240, 230]], [[120, 118, 116], [36, 34, 36]], [[34, 106, 72], [228, 164, 58]], [[120, 118, 118], [244, 196, 62]], [[92, 62, 42], [158, 118, 84]]];
+for (let i = 0; i < D.TIERNAMEN.length; i++) GEGENSTAENDE[D.EI_AB + i] = EI;
 GEGENSTAENDE[D.FLEISCH_GEBRATEN] = GEGENSTAENDE[D.FLEISCH_ROH].map(z => z.replace(/W/g, 'H'));
 const BARREN = ['................', '................', '................', '................', '.....MMMMMMMMM..', '....MMMMMMMMMMM.', '...MMMMMMMMMMDD.', '..MMMMMMMMMMDDD.', '.MMMMMMMMMMDDDD.', '.DDDDDDDDDDDDD..', '.DDDDDDDDDDDD...', '.DDDDDDDDDDD....', '................', '................', '................', '................'];
 for (const b of [D.KUPFERBARREN, D.EISENBARREN, D.GOLDBARREN]) GEGENSTAENDE[b] = BARREN;
 
-const FARBE = { S: [140, 100, 60], K: [44, 43, 47], L: [92, 90, 98], B: [238, 230, 210] };
+const FARBE = { S: [140, 100, 60], K: [44, 43, 47], L: [92, 90, 98], B: [238, 230, 210], O: [238, 233, 222], P: [204, 196, 180], U: [44, 112, 118], V: [226, 214, 184], X: [206, 202, 192] };
 const STOFF = [null, [168, 126, 78], [138, 139, 141], [214, 217, 221], [176, 116, 236]];
 const farbeFuer = (z, id) => {
+  if (z === 'E' || z === 'F') return EIFARBEN[id - D.EI_AB][z === 'E' ? 0 : 1];
+  if (z === 'W' && id === D.BETT) return [248, 245, 238];
   if (z === 'R') return id === D.FLEISCH_GEBRATEN ? [138, 80, 42] : [206, 66, 62];
   if (z === 'W') return [240, 190, 180];
   if (z === 'H') return [186, 124, 70];
@@ -58,7 +67,7 @@ export function baueSymbole(kacheln) {
   alle.forEach((d, i) => {
     g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = false;
     if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }
-    else if (d.id <= D.ANZAHL_BLOECKE) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
+    else if (d.id <= D.ANZAHL_BLOECKE && d.id !== D.BETT) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
     else pixelbild(g, d.werkzeug ? WERKZEUGE[d.werkzeug.art] : GEGENSTAENDE[d.id], d.id, 0, 0);
     z.drawImage(klein, i % SPALTEN * G, Math.floor(i / SPALTEN) * G);
     lage[d.id] = `${i % SPALTEN / (SPALTEN - 1) * 100}% ${Math.floor(i / SPALTEN) / (c.height / G - 1) * 100}%`;

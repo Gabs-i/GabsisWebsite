@@ -117,7 +117,7 @@ function rechteck(dir, x, y, z, w, h, kachel, transparent, spiegel) {
       case 5: px = pu ? x : x + w; py = pv ? y + h : y; break;
     }
     let oy = 0;
-    if (spiegel && (dir === 2 || (dir !== 3 && pv))) { py -= 1; oy = 14; }  // Wasserspiegel liegt 2/16 tiefer
+    if (spiegel && (dir === 2 || (dir !== 3 && pv))) { py -= 1; oy = spiegel; }  // niedrigere Oberseite in 1/16: Wasserspiegel 14, Bett 9
     feld[o++] = px | pz << 5 | py << 10 | dir << 18 | eA[k] << 21 | eH[k] << 23 | eG[k] << 27;
     feld[o++] = kachel | oy << 12 | k << 20 | (transparent && kachel === D.KACHEL.wasser ? 1 << 22 : 0);
   }
@@ -125,11 +125,11 @@ function rechteck(dir, x, y, z, w, h, kachel, transparent, spiegel) {
 
 // Fackel: schmaler Quader, steht auf dem Boden oder lehnt an der ersten festen Wand
 export function fackelLage(unten, xp, xm, zp, zm) {
-  if (D.FEST[unten]) return 0;
-  if (D.FEST[xm]) return 1;
-  if (D.FEST[xp]) return 2;
-  if (D.FEST[zm]) return 3;
-  if (D.FEST[zp]) return 4;
+  if (D.HALT[unten]) return 0;
+  if (D.HALT[xm]) return 1;
+  if (D.HALT[xp]) return 2;
+  if (D.HALT[zm]) return 3;
+  if (D.HALT[zp]) return 4;
   return -1;
 }
 function fackel(x, y, z, i) {
@@ -160,7 +160,19 @@ function fackel(x, y, z, i) {
   }
 }
 
+// Bett: Richtungsbits 0..3 = Kopfende nach -z, -x, +z, +x; hier als Flächenrichtung
+const KOPFENDE = [5, 1, 4, 0];
+function bett(x, y, z, i, b) {
+  const kopf = KOPFENDE[b >> 6], innen = (b & 63) === D.BETT ? kopf : kopf ^ 1;
+  eH.fill(himmel[i]); eG.fill(glut[i]); eA.fill(3);
+  for (let dir = 0; dir < 6; dir++) if (dir !== innen && (dir === 2 || !D.DECKEND[reg[i + NACHBAR[dir]]])) rechteck(dir, x, y, z, 1, 1, KACHELTAB[b * 6 + dir], false, 9);
+}
+
 function kachelFuer(b, dir) {
+  if (D.istBett(b) && dir !== 3) {
+    const r = b >> 6, fuss = (b & 63) === D.BETT;
+    return dir === 2 ? D.KACHEL[(fuss ? 'bett_fuss' : 'bett_kopf') + r] : dir >> 1 === KOPFENDE[r] >> 1 ? D.KACHEL.bett_ende : D.KACHEL[fuss ? 'bett_seite_fuss' : 'bett_seite_kopf'];
+  }
   const def = D.BLOECKE[b & 63].k;
   if ((b & 63) >= D.PILZ_BRAUN && b & D.STIEL) return dir === 2 || dir === 3 ? D.KACHEL.pilz_unten : D.KACHEL.pilz_stiel;
   if (dir === 2) return def[0];
@@ -218,6 +230,7 @@ function abschnitt(s) {
       if (b === 0) continue;
       const art = b & 63;
       if (art === D.FACKEL) { fackel(x, s * 16 + y, z, i); continue; }
+      if (art === D.BETT || art === D.BETT_KOPF) { bett(x, s * 16 + y, z, i, b); continue; }
       const deckt = D.DECKEND[b];
       voll += deckt;
       for (let dir = 0; dir < 6; dir++) {
@@ -230,7 +243,7 @@ function abschnitt(s) {
           if (art === D.WASSER && reg[i + SY] !== b && (reg[i + SY] & 63) !== D.EIS) spiegel = 1;
         }
         const kachel = KACHELTAB[b * 6 + dir], gleich = ecken(i, dir);
-        if (!gleich) { rechteck(dir, x, s * 16 + y, z, 1, 1, kachel, !deckt, spiegel); continue; }
+        if (!gleich) { rechteck(dir, x, s * 16 + y, z, 1, 1, kachel, !deckt, spiegel * 14); continue; }
         // Maskenachsen: x-Seiten (z,y), y-Seiten (x,z), z-Seiten (x,y)
         let sch, u, v;
         if (dir < 2) { sch = x; u = z; v = y; } else if (dir < 4) { sch = y; u = x; v = z; } else { sch = z; u = x; v = y; }
@@ -260,7 +273,7 @@ function abschnitt(s) {
       eH.fill(w0 >> 8 & 15); eG.fill(w0 >> 12 & 15); eA.fill(w0 >> 16 & 3);
       let x, y, z;
       if (dir < 2) { x = sch; z = u; y = v; } else if (dir < 4) { y = sch; x = u; z = v; } else { z = sch; x = u; y = v; }
-      rechteck(dir, x, s * 16 + y, z, w, h, w0 & 255, (w0 >> 18 & 1) === 1, w0 >> 19 & 1);
+      rechteck(dir, x, s * 16 + y, z, w, h, w0 & 255, (w0 >> 18 & 1) === 1, (w0 >> 19 & 1) * 14);
       u += w - 1;
     }
   }

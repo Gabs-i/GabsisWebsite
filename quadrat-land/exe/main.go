@@ -6,10 +6,14 @@ package main
 
 import (
 	_ "embed"
+	"encoding/base64"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 
 	"github.com/wailsapp/go-webview2/pkg/edge"
@@ -113,6 +117,23 @@ func beenden() {
 	endet = true
 	setTimer.Call(fenster, uhrEnde, 4000, 0) // falls die Seite nicht mehr antwortet
 	ansicht.Eval("window.sichernVorEnde().finally(()=>chrome.webview.postMessage('ende'))")
+}
+
+// foto legt einen Screenshot unter Bilder\Quadrat-Land ab und meldet der Seite den Ort.
+func foto(daten string) {
+	ort := ""
+	bild, err := base64.StdEncoding.DecodeString(daten)
+	if err == nil && len(bild) > 8 && string(bild[1:4]) == "PNG" {
+		if bilder, err := windows.KnownFolderPath(windows.FOLDERID_Pictures, 0); err == nil {
+			ordner := filepath.Join(bilder, titel)
+			datei := filepath.Join(ordner, titel+" "+time.Now().Format("2006-01-02 15.04.05.000")+".png")
+			if os.MkdirAll(ordner, 0o755) == nil && os.WriteFile(datei, bild, 0o644) == nil {
+				ort = datei
+			}
+		}
+	}
+	text, _ := json.Marshal(ort)
+	ansicht.Eval("window.fotoFertig(" + string(text) + ")")
 }
 
 func ablauf(hwnd, msg, wp, lp uintptr) uintptr {
@@ -233,6 +254,8 @@ func main() {
 	c.MessageCallback = func(text string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
 		if text == "ende" && endet {
 			setTimer.Call(fenster, uhrEnde, 1, 0) // nicht mitten im Rückruf schließen
+		} else if daten, ja := strings.CutPrefix(text, "foto:"); ja && !endet {
+			foto(daten)
 		}
 	}
 	c.WebResourceRequestedCallback = func(anfrage *edge.ICoreWebView2WebResourceRequest, a *edge.ICoreWebView2WebResourceRequestedEventArgs) {

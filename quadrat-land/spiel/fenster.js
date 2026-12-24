@@ -18,6 +18,7 @@ export class Fenster {
     this.handId = 0; this.handN = 0; this.hand = new Fach(lage); this.hand.e.id = 'hand'; document.body.append(this.hand.e);
     this.tipp = neu(''); this.tipp.id = 'tipp'; document.body.append(this.tipp);
     this.faecher = []; this.rezepte = []; this.mx = this.my = 0;
+    this.beiHerstellung = () => {};                 // (Ding, Anzahl), für die Statistik
     addEventListener('mousemove', e => {
       if (!this.offen) return;
       this.mx = e.clientX; this.my = e.clientY;
@@ -88,7 +89,7 @@ export class Fenster {
   klick(q, taste, umschalt) {
     const { fach, i } = q, id = fach.id[i], n = fach.n[i];
     if (this.art === 'ofen' && fach === this.b.f && i === 2) {
-      if (!id) return; this.handZurueck(); fach.setze(2, id, this.inv.lege(id, n)); this.klang.spiele('klick', 0.35, 1); return;
+      if (!id) return; this.handZurueck(); const rest = this.inv.lege(id, n); fach.setze(2, id, rest); if (n > rest) this.beiHerstellung(id, n - rest); this.klang.spiele('klick', 0.35, 1); return;
     }
     if (umschalt && id) {
       this.handZurueck();
@@ -123,7 +124,7 @@ export class Fenster {
   baue(r, viele) {
     this.handZurueck();
     let n = 0; while (herstellen(this.inv, r)) { n++; if (!viele || n >= 99) break; }
-    if (n) this.klang.spiele('klick', 0.5, 1.25);
+    if (n) { this.klang.spiele('klick', 0.5, 1.25); this.beiHerstellung(r.id, n * r.anzahl); }
   }
   handZurueck() {
     if (!this.handId) return;
