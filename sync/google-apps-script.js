@@ -44,7 +44,22 @@ function sperre_(pw) {
 }
 
 /* Namen und Schlüssel: kurz und nichts, was Google als Formel lesen könnte */
-function erlaubt_(t, max) { return t.length > 0 && t.length <= max && !/^[=+\-@']/.test(t); }
+function erlaubt_(t, max) { return t.length > 0 && t.length <= max && !/^[=+\-@']/.test(t) && !VERBOTEN.test(t); }
+
+/* Nur echte Spielstände: Zahlen, Namen, Datumswerte, Emojis. Alles mit HTML-Zeichen wird abgelehnt.
+   Der Wert wird dafür entpackt, damit auch verschlüsselte Schreibweisen wie \u003c auffallen. */
+var VERBOTEN = /[<>"`\\\u0000]|javascript:/i;
+function sauber_(k, v) {
+  var o;
+  try { o = JSON.parse(v); } catch (e) { o = v; }
+  var ok = function (x, tief) {
+    if (typeof x === 'string') return !VERBOTEN.test(x);
+    if (x === null || typeof x !== 'object') return true;
+    if (tief > 20) return false;
+    return Object.keys(x).every(function (n) { return !VERBOTEN.test(n) && n !== '__proto__' && ok(x[n], tief + 1); });
+  };
+  return !VERBOTEN.test(k) && ok(o, 0);
+}
 
 /* Über die Adresse allein gibt es keine Daten mehr */
 function doGet() {
@@ -87,7 +102,7 @@ function speichern_(name, ch) {
     Object.keys(ch).forEach(function (k) {
       var c = ch[k] || {}, v = c.v == null ? '' : String(c.v), t = Number(c.t) || Date.now();
       var i = idx[k];
-      if (!erlaubt_(k, 200) || v.length > MAX_WERT || v.charAt(0) === '=' ||
+      if (!erlaubt_(k, 200) || v.length > MAX_WERT || v.charAt(0) === '=' || !sauber_(k, v) ||
           (i == null && z.length + neu.length >= MAX_ZEILEN)) { skipped.push(k); return; }
       if (i != null) {
         if ((Number(z[i][3]) || 0) <= t) s.getRange(i + 2, 3, 1, 2).setValues([[v, t]]);

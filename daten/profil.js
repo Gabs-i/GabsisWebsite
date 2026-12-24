@@ -23,6 +23,22 @@
   var gameKeys = function () { return ls.keys().filter(function (k) { return k && !INTERNAL.test(k); }); };
   function emit(st) { if (st) state.status = st; listeners.forEach(function (fn) { try { fn(state); } catch (e) {} }); }
 
+  /* Nur echte Spielstände (Zahlen, Namen, Datumswerte, Emojis) abgleichen. Alles mit HTML-Zeichen könnte
+     eingeschleuster Code sein und wird weder übernommen noch hochgeladen. Gleiche Regel wie im Google-Script. */
+  var BAD = /[<>"`\\\u0000]|javascript:/i;
+  function clean(k, v, re) {
+    re = re || BAD;
+    var ok = function (x, d) {
+      if (typeof x === 'string') return !re.test(x);
+      if (x === null || typeof x !== 'object') return true;
+      if (d > 20) return false;
+      return Object.keys(x).every(function (n) { return !re.test(n) && n !== '__proto__' && ok(x[n], d + 1); });
+    };
+    return !re.test(k) && ok(json(v, v), 0);
+  }
+  /* was früher schon mit HTML auf dieses Gerät gekommen ist, vor dem Spielen entfernen */
+  gameKeys().forEach(function (k) { if (!clean(k, ls.get(k), /</)) { ls.del(k); delete meta[k]; } });
+
   /* Verläufe mit Datum als Schlüssel ({"2026-11-29": …}) aus zwei Geräten vereinen */
   function isHist(o) { return o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length && Object.keys(o).every(function (k) { return /^\d{4}-\d{2}-\d{2}$/.test(k); }); }
   function mergeHist(a, b) {
@@ -56,7 +72,7 @@
   function schedule() { clearTimeout(timer); timer = setTimeout(push, 2500); }
 
   function push() {
-    var keys = Object.keys(pending);
+    var keys = Object.keys(pending).filter(function (k) { return clean(k, ls.get(k)); });
     if (!URL || !pw || !profile || !keys.length) return Promise.resolve();
     var ch = {};
     keys.forEach(function (k) { var v = ls.get(k); ch[k] = { v: v == null ? '' : v, t: meta[k] || Date.now() }; delete pending[k]; });
@@ -73,7 +89,12 @@
     return call({ action: 'load', name: profile })
       .then(function (j) {
         if (!j.data) throw new Error('load');       // altes Script ohne Passwortschutz
-        var srv = j.data;
+        var srv = {};
+        Object.keys(j.data).forEach(function (k) {
+          var s = j.data[k];
+          if (s && typeof s.v === 'string' && clean(k, s.v)) srv[k] = { v: s.v, t: Number(s.t) || 0 };
+          else if (ls.get(k) != null && !INTERNAL.test(k)) meta[k] = Date.now();   // guter Stand vom Gerät ersetzt den schlechten in der Tabelle
+        });
         Object.keys(srv).forEach(function (k) {
           if (INTERNAL.test(k)) return;
           var s = srv[k], lv = ls.get(k), lt = meta[k] || 0;
@@ -155,7 +176,7 @@
     else if (profile && URL && Date.now() - state.at > 60000) pull();
   });
   window.addEventListener('pagehide', function () {
-    var keys = Object.keys(pending); if (!URL || !pw || !profile || !keys.length || !navigator.sendBeacon) return;
+    var keys = Object.keys(pending).filter(function (k) { return clean(k, ls.get(k)); }); if (!URL || !pw || !profile || !keys.length || !navigator.sendBeacon) return;
     var ch = {}; keys.forEach(function (k) { var v = ls.get(k); ch[k] = { v: v == null ? '' : v, t: meta[k] || Date.now() }; });
     try { navigator.sendBeacon(URL, new Blob([JSON.stringify({ action: 'save', pw: pw, name: profile, changes: ch })], { type: 'text/plain' })); } catch (e) {}
   });
