@@ -1,0 +1,1 @@
+{ "name": "quadrat-land", "private": true, "type": "module", "scripts": { "bauen": "node bauen.mjs" }, "devDependencies": { "esbuild": "^0.25.0" } }

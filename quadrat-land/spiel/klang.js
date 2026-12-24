@@ -1,0 +1,112 @@
+// Alle Geräusche werden beim Start einmal berechnet und danach nur noch abgespielt.
+const RATE = 32000;
+
+function rauschen() { let s = 12345; return () => { s = Math.imul(s, 1664525) + 1013904223 | 0; return s / 2147483648; }; }
+const rnd = rauschen();
+
+// Kurzes Materialgeräusch: gefiltertes Rauschen aus mehreren Körnern plus Tonanteile
+function material({ dauer, tief, hoch, koerner, abkling, ton = 0, tonAnteil = 0, tonAbkling = 30 }) {
+  const n = Math.floor(dauer * RATE), a = new Float32Array(n);
+  const orte = []; for (let i = 0; i < koerner; i++) orte.push([i === 0 ? 0 : Math.abs(rnd()) * dauer * 0.6 * RATE, i === 0 ? 1 : 0.35 + Math.abs(rnd()) * 0.5]);
+  let l1 = 0, l2 = 0, h = 0; const kl = 1 - Math.exp(-6.283 * tief / RATE), kh = 1 - Math.exp(-6.283 * hoch / RATE);
+  for (let i = 0; i < n; i++) {
+    let e = 0; for (const [o, s] of orte) if (i >= o) e += s * Math.exp(-(i - o) / RATE * abkling);
+    l1 += (rnd() * e - l1) * kl; l2 += (l1 - l2) * kl; h += (l2 - h) * kh;
+    a[i] = l2 - h;
+    if (ton) for (let k = 1; k < 4; k++) a[i] += Math.sin(6.283 * ton * (k === 2 ? 2.76 : k === 3 ? 5.4 : 1) * i / RATE) * tonAnteil / k * Math.exp(-i / RATE * tonAbkling * k);
+  }
+  return fertig(a);
+}
+// Tierlaut: Stimmquelle mit Tonhöhenverlauf, Resonanzen und Rauschanteil. teile: [Dauer, Pause danach, [Tonhöhen], Lautstärke]
+function stimme({ teile, formanten, hauch = 0.1, rau = 0, zitter = 0, puls = 0.5 }) {
+  let n = 0; for (const t of teile) n += Math.floor((t[0] + t[1]) * RATE);
+  const roh = new Float32Array(n), aus = new Float32Array(n); let o = 0, ph = 0;
+  for (const [d, pause, toene, laut] of teile) {
+    const m = Math.floor(d * RATE);
+    for (let i = 0; i < m; i++) {
+      const t = i / m, p = t * (toene.length - 1), j = Math.min(toene.length - 2, Math.floor(p)), f = toene[j] + (toene[j + 1] - toene[j]) * (p - j);
+      ph += f * (1 + zitter * Math.sin(i / RATE * 6.283 * 7) + rau * rnd() * 0.5) / RATE; ph -= Math.floor(ph);
+      const q = ph < puls ? 1 - 2 * ph / puls : -1 + 2 * (ph - puls) / (1 - puls);
+      const e = Math.min(1, t * 9) * Math.min(1, (1 - t) * 5) * laut * (1 - rau * 0.5 * Math.abs(Math.sin(i / RATE * 6.283 * 31)));
+      roh[o + i] = (q * (1 - hauch) + rnd() * hauch) * e;
+    }
+    o += m + Math.floor(pause * RATE);
+  }
+  for (const [f, guete, g] of formanten) {
+    const w = 6.283 * f / RATE, al = Math.sin(w) / (2 * guete), a0 = 1 + al, b0 = al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < n; i++) { const x = roh[i], y = b0 * (x - x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; aus[i] += y * g; }
+  }
+  return fertig(aus);
+}
+function fertig(a) {
+  let m = 1e-6; for (const v of a) m = Math.max(m, Math.abs(v));
+  const n = a.length; for (let i = 0; i < n; i++) a[i] = a[i] / m * 0.9 * Math.min(1, (n - i) / 200);
+  return a;
+}
+
+const STOFFE = {
+  gras: { tief: 2600, hoch: 500, koerner: 5, abkling: 55 }, erde: { tief: 1100, hoch: 120, koerner: 4, abkling: 48 }, sand: { tief: 4200, hoch: 1300, koerner: 7, abkling: 42 },
+  stein: { tief: 3000, hoch: 380, koerner: 2, abkling: 75, ton: 320, tonAnteil: 0.05, tonAbkling: 60 }, holz: { tief: 1300, hoch: 160, koerner: 2, abkling: 70, ton: 190, tonAnteil: 0.13, tonAbkling: 45 },
+  laub: { tief: 5200, hoch: 1700, koerner: 8, abkling: 46 }, schnee: { tief: 1900, hoch: 600, koerner: 9, abkling: 60 }, glas: { tief: 7000, hoch: 2400, koerner: 4, abkling: 60, ton: 2100, tonAnteil: 0.1, tonAbkling: 28 },
+  metall: { tief: 4000, hoch: 700, koerner: 2, abkling: 60, ton: 760, tonAnteil: 0.12, tonAbkling: 16 }, wasser: { tief: 900, hoch: 200, koerner: 9, abkling: 22 },
+};
+// Reihenfolge wie ARTEN in kreaturen.js
+const RUFE = [
+  { teile: [[0.75, 0, [150, 210, 190, 120], 1]], formanten: [[480, 4, 1], [1050, 5, 0.5]], rau: 0.5, hauch: 0.25 },                                            // Hirsch: röhrt
+  { teile: [[0.07, 0.05, [1250, 1500], 0.7], [0.09, 0, [1400, 1150], 1]], formanten: [[1500, 3, 1], [2900, 4, 0.5]], hauch: 0.3 },                            // Hase: fiept
+  { teile: [[0.13, 0.05, [95, 130, 85], 1], [0.1, 0.04, [105, 80], 0.8], [0.17, 0, [115, 140, 75], 1]], formanten: [[420, 3, 1], [1300, 4, 0.6]], rau: 0.8, hauch: 0.35 }, // Wildschwein: grunzt
+  { teile: [[0.7, 0, [330, 350, 340, 300], 1]], formanten: [[720, 5, 1], [1500, 6, 0.8], [2500, 6, 0.3]], zitter: 0.09, hauch: 0.08, puls: 0.3 },               // Schaf
+  { teile: [[1.25, 0, [105, 140, 150, 145, 95], 1]], formanten: [[300, 4, 1], [720, 5, 0.6], [1900, 6, 0.1]], hauch: 0.06 },                                    // Kuh
+  { teile: [[0.07, 0.08, [420, 520], 0.6], [0.07, 0.1, [430, 540], 0.7], [0.25, 0, [480, 760, 560], 1]], formanten: [[1000, 4, 1], [2300, 5, 0.7]], hauch: 0.12, puls: 0.25 }, // Huhn
+  { teile: [[0.13, 0.09, [520, 760, 480], 1], [0.13, 0.1, [540, 780, 470], 0.9], [0.18, 0, [560, 820, 420], 1]], formanten: [[1100, 3, 1], [2200, 4, 0.5]], rau: 0.45, hauch: 0.25 }, // Fuchs: bellt heiser
+  { teile: [[0.09, 0.05, [230, 170], 0.8], [0.09, 0.05, [240, 170], 1], [0.12, 0, [250, 150], 0.9]], formanten: [[650, 3, 1], [1700, 4, 0.5]], rau: 0.7, hauch: 0.35 },          // Dachs: keckert
+  { teile: [[0.15, 0.08, [270, 250], 1], [0.13, 0.08, [265, 240], 0.85], [0.12, 0, [255, 230], 0.7]], formanten: [[1150, 6, 1], [2000, 6, 0.8]], hauch: 0.1, puls: 0.14 },         // Ente
+  { teile: [[0.6, 0, [92, 105, 98, 84], 1]], formanten: [[380, 3, 1], [900, 4, 0.7], [2100, 5, 0.3]], rau: 1, hauch: 0.35 },                                     // Wolf: knurrt
+  { teile: [[0.95, 0, [62, 88, 80, 52], 1]], formanten: [[260, 3, 1], [620, 4, 0.8], [1500, 5, 0.25]], rau: 0.9, hauch: 0.35 },                                  // Bär: brummt
+];
+
+export class Klang {
+  constructor() { this.ctx = null; this.puffer = new Map(); this.ox = this.oy = this.oz = 0; this.rx = 1; this.rz = 0; this.stimmen = 0; }
+  // erst nach einer Eingabe erlaubt
+  start() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const K = window.AudioContext; if (!K) return;
+    this.ctx = new K();
+    this.ziel = this.ctx.createGain(); this.ziel.gain.value = 0.55;
+    const k = this.ctx.createDynamicsCompressor(); this.ziel.connect(k); k.connect(this.ctx.destination);
+    const lege = (name, d) => { const b = this.ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); this.puffer.set(name, b); };
+    for (const s in STOFFE) for (let i = 0; i < 3; i++) {
+      lege('schritt_' + s + i, material({ ...STOFFE[s], dauer: 0.16, abkling: STOFFE[s].abkling * 1.4, tonAnteil: (STOFFE[s].tonAnteil || 0) * 0.35 }));
+      lege('bruch_' + s + i, material({ ...STOFFE[s], dauer: s === 'glas' || s === 'metall' ? 0.45 : 0.32, koerner: STOFFE[s].koerner + 4, abkling: STOFFE[s].abkling * 0.6 }));
+      lege('setz_' + s + i, material({ ...STOFFE[s], dauer: 0.2, abkling: STOFFE[s].abkling * 0.95 }));
+    }
+    RUFE.forEach((r, i) => { lege('ruf' + i, stimme(r)); lege('wehe' + i, stimme({ ...r, teile: r.teile.slice(0, 1).map(([d, , t, l]) => [Math.min(0.28, d), 0, t.map(f => f * 1.35), l]), rau: Math.min(1, (r.rau || 0) + 0.3) })); });
+    lege('essen', material({ dauer: 0.42, tief: 2100, hoch: 420, koerner: 9, abkling: 65 }));
+    lege('schmerz', material({ dauer: 0.24, tief: 700, hoch: 90, koerner: 1, abkling: 22, ton: 130, tonAnteil: 0.25, tonAbkling: 20 }));
+    lege('hieb', material({ dauer: 0.16, tief: 1500, hoch: 350, koerner: 1, abkling: 34 }));
+    lege('platsch', material({ dauer: 0.6, tief: 1700, hoch: 260, koerner: 14, abkling: 14 }));
+    lege('klick', material({ dauer: 0.05, tief: 2400, hoch: 500, koerner: 1, abkling: 130, ton: 620, tonAnteil: 0.2, tonAbkling: 90 }));
+    lege('truhe', material({ dauer: 0.35, tief: 1100, hoch: 150, koerner: 4, abkling: 38, ton: 150, tonAnteil: 0.12, tonAbkling: 24 }));
+  }
+  halt() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
+  weiter() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  hoerer(x, y, z, gier) { this.ox = x; this.oy = y; this.oz = z; this.rx = Math.cos(gier); this.rz = -Math.sin(gier); }
+  spiele(name, laut, tempo) { this.sende(name, laut, tempo, 0); }
+  sende(name, laut, tempo, seite) {
+    const b = this.puffer.get(name); if (!b || !this.ctx || this.ctx.state !== 'running' || this.stimmen > 20) return;
+    const q = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
+    q.buffer = b; q.playbackRate.value = tempo; g.gain.value = laut; p.pan.value = seite;
+    q.connect(g); g.connect(p); p.connect(this.ziel); this.stimmen++;
+    q.onended = () => { this.stimmen--; p.disconnect(); }; q.start();
+  }
+  bei(name, x, y, z, laut) {
+    const dx = x - this.ox, dy = y - this.oy, dz = z - this.oz, w = Math.sqrt(dx * dx + dy * dy + dz * dz), s = w > 0.5 ? (dx * this.rx + dz * this.rz) / w : 0;
+    const l = laut / (1 + w * w * 0.02); if (l > 0.015) this.sende(name, l, 0.92 + Math.random() * 0.16, s * 0.7);
+  }
+  stoff(art, stoff, x, y, z, laut) { this.bei(NAMEN[art][stoff][Math.random() * 3 | 0], x, y, z, laut); }
+  ruf(i, x, y, z, wehe) { this.bei((wehe ? WEHE : RUF)[i], x, y, z, wehe ? 0.8 : 0.6); }
+}
+// Namen vorab bauen, damit beim Abspielen keine Zeichenketten entstehen
+const NAMEN = {}; for (const a of ['schritt', 'bruch', 'setz']) { NAMEN[a] = {}; for (const s in STOFFE) NAMEN[a][s] = [0, 1, 2].map(i => a + '_' + s + i); }
+const RUF = RUFE.map((_, i) => 'ruf' + i), WEHE = RUFE.map((_, i) => 'wehe' + i);

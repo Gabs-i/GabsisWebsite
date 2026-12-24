@@ -1,0 +1,73 @@
+// Symbole für Inventar und Schnellleiste: Blöcke als kleine Würfel, Gegenstände als Pixelbilder.
+import * as D from './daten.js';
+import { T } from './texturen.js';
+
+const G = 64, SPALTEN = 10;
+const WERKZEUGE = [
+  ['................', '.....MMMMMM.....', '....MMMMMMMMM...', '.........MMMMM..', '..........SMMM..', '.........SS.MMM.', '........SS...MM.', '.......SS....MM.', '......SS.....MM.', '.....SS......M..', '....SS..........', '...SS...........', '..SS............', '.SS.............', '.S..............', '................'],
+  ['................', '.....MMM........', '....MMMMM..SS...', '...MMMMMMMSS....', '...MMMMMMSSM....', '...MMMMMSSMM....', '....MMMSSMMM....', '.....MSSMMM.....', '......SS.MM.....', '.....SS.........', '....SS..........', '...SS...........', '..SS............', '.SS.............', '.S..............', '................'],
+  ['................', '..........MMM...', '.........MMMMM..', '........MMMMMM..', '........MMMMMM..', '........MMMMM...', '........SMMM....', '.......SS.......', '......SS........', '.....SS.........', '....SS..........', '...SS...........', '..SS............', '.SSS............', '.SS.............', '................'],
+  ['.............MM.', '............MMM.', '...........MMM..', '..........MMM...', '.........MMM....', '........MMM.....', '.......MMM......', '..D...MMM.......', '..DD.MMM........', '...DDMM.........', '...SDDD.........', '..SS.DDD........', '.SS....D........', '.S..............', '................', '................'],
+];
+const GEGENSTAENDE = {
+  [D.STOCK]: ['................', '...........SS...', '..........SSS...', '.........SSS....', '.........SS.....', '........SS......', '.......SSS......', '.......SS.......', '......SS........', '.....SSS........', '.....SS.........', '....SS..........', '...SSS..........', '...SS...........', '................', '................'],
+  [D.KOHLE]: ['................', '................', '......KKKK......', '....KKKLKKK.....', '...KKLLKKKKK....', '..KKLLKKKKKKK...', '..KKKKKKKLKKK...', '..KKKKKKLLKKKK..', '..KLKKKKKKKKKK..', '..KLLKKKKKKKKK..', '...KKKKKKLKKK...', '...KKKKKLLKKK...', '....KKKKKKKK....', '......KKKK......', '................', '................'],
+  [D.FLEISCH_ROH]: ['................', '................', '.....RRRRRR.....', '...RRRRRRRRRR...', '..RRRWWRRRRRRR..', '..RRWBBWRRRRRR..', '..RRWBBWRRWRRR..', '..RRRWWRRRWWRR..', '..RRRRRRRRRWRR..', '...RRRRWRRRRRW..', '...WRRRRWWRRW...', '....WWRRRRWW....', '......WWWW......', '................', '................', '................'],
+};
+GEGENSTAENDE[D.FLEISCH_GEBRATEN] = GEGENSTAENDE[D.FLEISCH_ROH].map(z => z.replace(/W/g, 'H'));
+const BARREN = ['................', '................', '................', '................', '.....MMMMMMMMM..', '....MMMMMMMMMMM.', '...MMMMMMMMMMDD.', '..MMMMMMMMMMDDD.', '.MMMMMMMMMMDDDD.', '.DDDDDDDDDDDDD..', '.DDDDDDDDDDDD...', '.DDDDDDDDDDD....', '................', '................', '................', '................'];
+for (const b of [D.KUPFERBARREN, D.EISENBARREN, D.GOLDBARREN]) GEGENSTAENDE[b] = BARREN;
+
+const FARBE = { S: [140, 100, 60], K: [44, 43, 47], L: [92, 90, 98], B: [238, 230, 210] };
+const STOFF = [null, [168, 126, 78], [138, 139, 141], [214, 217, 221], [176, 116, 236]];
+const farbeFuer = (z, id) => {
+  if (z === 'R') return id === D.FLEISCH_GEBRATEN ? [138, 80, 42] : [206, 66, 62];
+  if (z === 'W') return [240, 190, 180];
+  if (z === 'H') return [186, 124, 70];
+  if (z === 'M' || z === 'D') {
+    const w = D.DINGE[id].werkzeug, f = w ? STOFF[w.stufe] : id === D.KUPFERBARREN ? [214, 126, 84] : id === D.EISENBARREN ? [214, 217, 221] : [246, 202, 74];
+    return z === 'D' ? f.map(v => v * 0.68) : f;
+  }
+  return FARBE[z];
+};
+
+function pixelbild(g, bild, id, x0, y0) {
+  const da = (x, y) => y >= 0 && y < 16 && x >= 0 && x < 16 && bild[y][x] !== '.';
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    if (!da(x, y)) { if (da(x - 1, y) || da(x + 1, y) || da(x, y - 1) || da(x, y + 1)) { g.fillStyle = 'rgba(22,18,16,.85)'; g.fillRect(x0 + x * 4, y0 + y * 4, 4, 4); } continue; }
+    const f = farbeFuer(bild[y][x], id), l = (!da(x - 1, y) || !da(x, y - 1) ? 1.16 : !da(x + 1, y) || !da(x, y + 1) ? 0.8 : 1) * (0.96 + (x * 7 + y * 13) % 5 * 0.02);
+    g.fillStyle = `rgb(${f.map(v => Math.min(255, v * l) | 0)})`; g.fillRect(x0 + x * 4, y0 + y * 4, 4, 4);
+  }
+}
+function wuerfel(g, tafeln, k, x0, y0) {
+  const zeige = (kachel, a, b, c, d, e, f, dunkel) => {
+    g.setTransform(a, b, c, d, x0 + e, y0 + f); g.drawImage(tafeln[kachel], 0, 0);
+    if (dunkel) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(0,0,0,${dunkel})`; g.fillRect(0, 0, T, T); g.globalCompositeOperation = 'source-over'; }
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  };
+  const s = 26 / T, h = 13 / T, v = 30 / T;
+  zeige(k[0], s, h, -s, h, 32, 4, 0);
+  zeige(k.length > 3 ? k[3] : k[2], s, h, 0, v, 6, 17, 0.18);
+  zeige(k[2], s, -h, 0, v, 32, 30, 0.36);
+}
+
+export function baueSymbole(kacheln) {
+  const tafeln = D.KACHELN.map((_, i) => { const c = document.createElement('canvas'); c.width = c.height = T; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(kacheln.slice(i * T * T * 4, (i + 1) * T * T * 4)), T), 0, 0); return c; });
+  const alle = D.DINGE.filter(Boolean), c = document.createElement('canvas'); c.width = SPALTEN * G; c.height = Math.ceil(alle.length / SPALTEN) * G;
+  const lage = [], klein = document.createElement('canvas'); klein.width = klein.height = G; const g = klein.getContext('2d'), z = c.getContext('2d');
+  alle.forEach((d, i) => {
+    g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = false;
+    if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }
+    else if (d.id <= D.ANZAHL_BLOECKE) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
+    else pixelbild(g, d.werkzeug ? WERKZEUGE[d.werkzeug.art] : GEGENSTAENDE[d.id], d.id, 0, 0);
+    z.drawImage(klein, i % SPALTEN * G, Math.floor(i / SPALTEN) * G);
+    lage[d.id] = `${i % SPALTEN / (SPALTEN - 1) * 100}% ${Math.floor(i / SPALTEN) / (c.height / G - 1) * 100}%`;
+  });
+  document.documentElement.style.setProperty('--symbole', `url(${c.toDataURL()})`);
+  document.documentElement.style.setProperty('--symbolmass', `${SPALTEN * 100}% ${c.height / G * 100}%`);
+  // Bodenstreifen für das Hauptmenü aus den eigenen Texturen
+  const b = document.createElement('canvas'); b.width = 64 * 12; b.height = 64 * 4; const h = b.getContext('2d'); h.imageSmoothingEnabled = false;
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 12; x++) { const n = (x * 5 + y * 7 + x * y) % 11; h.drawImage(tafeln[y === 0 ? D.KACHEL.gras_seite : y === 1 ? D.KACHEL.erde : n === 0 ? D.KACHEL.kohleerz : n === 3 && y === 3 ? D.KACHEL.golderz : n === 6 && y === 3 ? D.KACHEL.kristallerz : D.KACHEL.stein], x * 64, y * 64, 64, 64); }
+  document.documentElement.style.setProperty('--boden', `url(${b.toDataURL()})`);
+  return lage;
+}

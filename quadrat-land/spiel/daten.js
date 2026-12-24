@@ -1,0 +1,147 @@
+// Blöcke, Gegenstände, Rezepte. Einzige Quelle für alles, was es im Spiel gibt.
+
+export const CH = 128;            // Chunkhöhe
+export const MEER = 46;           // oberste Wasserschicht
+export const STAPEL = 99;
+
+export const LUFT = 0, GRAS = 1, ERDE = 2, STEIN = 3, SAND = 4, KIES = 5, LEHM = 6, SCHNEE = 7, EIS = 8,
+  WASSER = 9, KERNFELS = 10, EICHENSTAMM = 11, EICHENLAUB = 12, EICHENBRETTER = 13, BIRKENSTAMM = 14,
+  BIRKENLAUB = 15, BIRKENBRETTER = 16, TANNENSTAMM = 17, TANNENNADELN = 18, TANNENBRETTER = 19,
+  KOHLEERZ = 20, KUPFERERZ = 21, EISENERZ = 22, GOLDERZ = 23, KRISTALLERZ = 24, BRUCHSTEIN = 25,
+  STEINZIEGEL = 26, LEHMZIEGEL = 27, SANDSTEIN = 28, GLAS = 29, KUPFERBLOCK = 30, EISENBLOCK = 31,
+  GOLDBLOCK = 32, WERKBANK = 33, OFEN = 34, TRUHE = 35, FACKEL = 36;
+
+export const STOCK = 64, KOHLE = 65, KUPFERBARREN = 66, EISENBARREN = 67, GOLDBARREN = 68,
+  FLEISCH_ROH = 69, FLEISCH_GEBRATEN = 70, WERKZEUG_AB = 80;
+
+// Werkzeugarten
+export const HACKE = 0, AXT = 1, SCHAUFEL = 2, SCHWERT = 3;
+
+// Texturschichten; Reihenfolge = Schicht im Texture-Array
+export const KACHELN = ['gras_oben', 'gras_seite', 'erde', 'stein', 'sand', 'kies', 'lehm', 'schnee', 'eis',
+  'wasser', 'kernfels', 'eiche_rinde', 'eiche_schnitt', 'eiche_laub', 'eiche_bretter', 'birke_rinde', 'birke_schnitt',
+  'birke_laub', 'birke_bretter', 'tanne_rinde', 'tanne_schnitt', 'tanne_nadeln', 'tanne_bretter', 'kohleerz', 'kupfererz',
+  'eisenerz', 'golderz', 'kristallerz', 'bruchstein', 'steinziegel', 'lehmziegel', 'sandstein', 'sandstein_oben', 'glas',
+  'kupferblock', 'eisenblock', 'goldblock', 'werkbank_oben', 'werkbank_seite', 'ofen_vorn', 'ofen_seite', 'ofen_oben',
+  'truhe_vorn', 'truhe_seite', 'truhe_oben', 'fackel', 'riss0', 'riss1', 'riss2', 'riss3', 'riss4', 'riss5'];
+const K = {};
+KACHELN.forEach((n, i) => { K[n] = i; });
+export const KACHEL = K;
+
+// name, Kacheln [oben, unten, Seite, (vorn)], härte (s mit Hand), Werkzeugart (-1 egal), Mindeststufe (0 = Hand), Klang, Beute
+const def = [];
+function block(id, name, k, haerte, art, stufe, klang, beute) {
+  def[id] = { id, name, k: k.map(n => K[n]), haerte, art, stufe, klang, beute: beute === undefined ? id : beute };
+}
+const a = n => [n, n, n];
+block(GRAS, 'Gras', ['gras_oben', 'erde', 'gras_seite'], 0.9, SCHAUFEL, 0, 'gras', ERDE);
+block(ERDE, 'Erde', a('erde'), 0.8, SCHAUFEL, 0, 'erde');
+block(STEIN, 'Stein', a('stein'), 6, HACKE, 1, 'stein', BRUCHSTEIN);
+block(SAND, 'Sand', a('sand'), 0.8, SCHAUFEL, 0, 'sand');
+block(KIES, 'Kies', a('kies'), 0.9, SCHAUFEL, 0, 'sand');
+block(LEHM, 'Lehm', a('lehm'), 0.9, SCHAUFEL, 0, 'erde');
+block(SCHNEE, 'Schnee', a('schnee'), 0.6, SCHAUFEL, 0, 'schnee');
+block(EIS, 'Eis', a('eis'), 0.9, HACKE, 0, 'glas');
+block(WASSER, 'Wasser', a('wasser'), Infinity, -1, 0, 'wasser');
+block(KERNFELS, 'Kernfels', a('kernfels'), Infinity, -1, 0, 'stein');
+block(EICHENSTAMM, 'Eichenstamm', ['eiche_schnitt', 'eiche_schnitt', 'eiche_rinde'], 2.8, AXT, 0, 'holz');
+block(EICHENLAUB, 'Eichenlaub', a('eiche_laub'), 0.35, -1, 0, 'laub');
+block(EICHENBRETTER, 'Eichenbretter', a('eiche_bretter'), 2.4, AXT, 0, 'holz');
+block(BIRKENSTAMM, 'Birkenstamm', ['birke_schnitt', 'birke_schnitt', 'birke_rinde'], 2.8, AXT, 0, 'holz');
+block(BIRKENLAUB, 'Birkenlaub', a('birke_laub'), 0.35, -1, 0, 'laub');
+block(BIRKENBRETTER, 'Birkenbretter', a('birke_bretter'), 2.4, AXT, 0, 'holz');
+block(TANNENSTAMM, 'Tannenstamm', ['tanne_schnitt', 'tanne_schnitt', 'tanne_rinde'], 2.8, AXT, 0, 'holz');
+block(TANNENNADELN, 'Tannennadeln', a('tanne_nadeln'), 0.35, -1, 0, 'laub');
+block(TANNENBRETTER, 'Tannenbretter', a('tanne_bretter'), 2.4, AXT, 0, 'holz');
+block(KOHLEERZ, 'Kohleerz', a('kohleerz'), 8, HACKE, 1, 'stein', KOHLE);
+block(KUPFERERZ, 'Kupfererz', a('kupfererz'), 8, HACKE, 2, 'stein');
+block(EISENERZ, 'Eisenerz', a('eisenerz'), 8, HACKE, 2, 'stein');
+block(GOLDERZ, 'Golderz', a('golderz'), 9, HACKE, 3, 'stein');
+block(KRISTALLERZ, 'Kristallerz', a('kristallerz'), 10, HACKE, 3, 'glas');
+block(BRUCHSTEIN, 'Bruchstein', a('bruchstein'), 6.5, HACKE, 1, 'stein');
+block(STEINZIEGEL, 'Steinziegel', a('steinziegel'), 6.5, HACKE, 1, 'stein');
+block(LEHMZIEGEL, 'Lehmziegel', a('lehmziegel'), 6.5, HACKE, 1, 'stein');
+block(SANDSTEIN, 'Sandstein', ['sandstein_oben', 'sandstein_oben', 'sandstein'], 4, HACKE, 1, 'stein');
+block(GLAS, 'Glas', a('glas'), 0.5, -1, 0, 'glas');
+block(KUPFERBLOCK, 'Kupferblock', a('kupferblock'), 9, HACKE, 2, 'metall');
+block(EISENBLOCK, 'Eisenblock', a('eisenblock'), 10, HACKE, 2, 'metall');
+block(GOLDBLOCK, 'Goldblock', a('goldblock'), 9, HACKE, 3, 'metall');
+block(WERKBANK, 'Werkbank', ['werkbank_oben', 'eiche_bretter', 'werkbank_seite'], 2.6, AXT, 0, 'holz');
+block(OFEN, 'Ofen', ['ofen_oben', 'ofen_oben', 'ofen_seite', 'ofen_vorn'], 6.5, HACKE, 1, 'stein');
+block(TRUHE, 'Truhe', ['truhe_oben', 'truhe_oben', 'truhe_seite', 'truhe_vorn'], 2.6, AXT, 0, 'holz');
+block(FACKEL, 'Fackel', a('fackel'), 0.1, -1, 0, 'holz');
+export const BLOECKE = def;
+export const ANZAHL_BLOECKE = 36;
+
+// Bits 6/7 eines Blockbytes tragen die Blickrichtung (nur Ofen und Truhe). Die Tabellen sind deshalb 256 lang.
+export const ART_MASKE = 63;
+const tab = f => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++) t[i] = f(i & 63) ? 1 : 0; return t; };
+const existiert = b => b >= 1 && b <= ANZAHL_BLOECKE;
+export const FEST = tab(b => existiert(b) && b !== WASSER && b !== FACKEL);
+// verdeckt die Fläche des Nachbarblocks vollständig
+export const DECKEND = tab(b => existiert(b) && b !== WASSER && b !== FACKEL && b !== GLAS && b !== EIS);
+export const DURCHSICHTIG = tab(b => b === WASSER || b === GLAS || b === EIS);
+// Lichtdämpfung: 0 frei, 1 etwas, 255 lichtdicht
+export const DAEMPFUNG = new Uint8Array(256);
+for (let i = 0; i < 256; i++) {
+  const b = i & 63;
+  DAEMPFUNG[i] = b === EICHENLAUB || b === BIRKENLAUB || b === TANNENNADELN || b === WASSER || b === EIS ? 1 : DECKEND[i] ? 255 : 0;
+}
+export const FACKEL_LICHT = 14;
+
+// Werkzeuge: Stufe 1 Holz, 2 Stein, 3 Eisen, 4 Kristall
+export const STUFEN = [null,
+  { name: 'Holz', tempo: 3, schaden: 1 },
+  { name: 'Stein', tempo: 5, schaden: 2 },
+  { name: 'Eisen', tempo: 7.5, schaden: 3 },
+  { name: 'Kristall', tempo: 11, schaden: 4 }];
+const ARTNAMEN = ['spitzhacke', 'axt', 'schaufel', 'schwert'];
+
+export const DINGE = [];
+for (const b of def) if (b) DINGE[b.id] = { id: b.id, name: b.name, stapel: STAPEL };
+const ding = (id, name, mehr) => { DINGE[id] = Object.assign({ id, name, stapel: STAPEL }, mehr); };
+ding(STOCK, 'Stock');
+ding(KOHLE, 'Kohle');
+ding(KUPFERBARREN, 'Kupferbarren');
+ding(EISENBARREN, 'Eisenbarren');
+ding(GOLDBARREN, 'Goldbarren');
+ding(FLEISCH_ROH, 'Rohes Fleisch', { nahrung: 3 });
+ding(FLEISCH_GEBRATEN, 'Gebratenes Fleisch', { nahrung: 8 });
+export const werkzeug = (stufe, art) => WERKZEUG_AB + (stufe - 1) * 4 + art;
+for (let s = 1; s <= 4; s++) for (let art = 0; art < 4; art++) {
+  ding(werkzeug(s, art), STUFEN[s].name + ARTNAMEN[art], { stapel: 1, werkzeug: { stufe: s, art } });
+}
+
+// Rezepte. bank = Werkbank nötig. Zutat: [Ding oder Liste gleichwertiger Dinge, Anzahl]
+const BRETTER = [EICHENBRETTER, BIRKENBRETTER, TANNENBRETTER];
+const BRETTER_NAME = 'Bretter';
+export const REZEPTE = [];
+const rezept = (id, anzahl, bank, ...zutaten) => REZEPTE.push({ id, anzahl, bank, zutaten: zutaten.map(([w, n]) => ({
+  was: Array.isArray(w) ? w : [w], n, name: Array.isArray(w) ? BRETTER_NAME : DINGE[w].name })) });
+rezept(EICHENBRETTER, 4, false, [EICHENSTAMM, 1]);
+rezept(BIRKENBRETTER, 4, false, [BIRKENSTAMM, 1]);
+rezept(TANNENBRETTER, 4, false, [TANNENSTAMM, 1]);
+rezept(STOCK, 4, false, [BRETTER, 2]);
+rezept(WERKBANK, 1, false, [BRETTER, 4]);
+rezept(FACKEL, 4, false, [KOHLE, 1], [STOCK, 1]);
+rezept(OFEN, 1, true, [BRUCHSTEIN, 8]);
+rezept(TRUHE, 1, true, [BRETTER, 8]);
+rezept(STEINZIEGEL, 4, true, [STEIN, 4]);
+rezept(SANDSTEIN, 1, true, [SAND, 4]);
+rezept(KUPFERBLOCK, 1, true, [KUPFERBARREN, 9]);
+rezept(EISENBLOCK, 1, true, [EISENBARREN, 9]);
+rezept(GOLDBLOCK, 1, true, [GOLDBARREN, 9]);
+[BRETTER, BRUCHSTEIN, EISENBARREN, KRISTALLERZ].forEach((stoff, i) => {
+  rezept(werkzeug(i + 1, HACKE), 1, true, [stoff, 3], [STOCK, 2]);
+  rezept(werkzeug(i + 1, AXT), 1, true, [stoff, 3], [STOCK, 2]);
+  rezept(werkzeug(i + 1, SCHAUFEL), 1, true, [stoff, 1], [STOCK, 2]);
+  rezept(werkzeug(i + 1, SCHWERT), 1, true, [stoff, 2], [STOCK, 1]);
+});
+
+// Ofen
+export const SCHMELZEN = new Map([[KUPFERERZ, KUPFERBARREN], [EISENERZ, EISENBARREN], [GOLDERZ, GOLDBARREN],
+  [FLEISCH_ROH, FLEISCH_GEBRATEN], [SAND, GLAS], [LEHM, LEHMZIEGEL], [BRUCHSTEIN, STEIN]]);
+export const SCHMELZZEIT = 8;                                 // Sekunden je Stück
+export const BRENNSTOFF = new Map([[KOHLE, 64], [KRISTALLERZ, 320]]); // Brenndauer in Sekunden
+
+export const TAGESLAENGE = 1200;  // 20 Minuten

@@ -1,0 +1,251 @@
+// Weltgenerierung: rein aus dem Seed, jede Spalte unabhängig berechenbar.
+import * as D from './daten.js';
+
+export const WIESE = 0, WALD = 1, BERGE = 2, WUESTE = 3, SCHNEEGEBIET = 4;
+
+export function seedZahl(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15;
+  return h >>> 0;
+}
+
+function hash(s, x, y, z) {
+  let h = s ^ Math.imul(x, 0x27d4eb2d) ^ Math.imul(y, 0x165667b1) ^ Math.imul(z, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+const zufall = (s, x, y, z) => hash(s, x, y, z) / 4294967296;
+
+const stufe = (a, b, x) => { let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+const mix = (a, b, t) => a + (b - a) * t;
+
+class Rauschen {
+  constructor(seed) {
+    const p = new Uint8Array(512);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    for (let i = 255; i > 0; i--) { const j = hash(seed, i, 7, 13) % (i + 1); const t = p[i]; p[i] = p[j]; p[j] = t; }
+    for (let i = 0; i < 256; i++) p[256 + i] = p[i];
+    this.p = p;
+  }
+  z2(x, y) {
+    const p = this.p, xf = Math.floor(x), yf = Math.floor(y), X = xf & 255, Y = yf & 255;
+    x -= xf; y -= yf;
+    const u = x * x * x * (x * (x * 6 - 15) + 10), v = y * y * y * (y * (y * 6 - 15) + 10);
+    const A = p[X] + Y, B = p[X + 1] + Y;
+    return mix(mix(g2(p[A], x, y), g2(p[B], x - 1, y), u), mix(g2(p[A + 1], x, y - 1), g2(p[B + 1], x - 1, y - 1), u), v);
+  }
+  z3(x, y, z) {
+    const p = this.p, xf = Math.floor(x), yf = Math.floor(y), zf = Math.floor(z), X = xf & 255, Y = yf & 255, Z = zf & 255;
+    x -= xf; y -= yf; z -= zf;
+    const u = x * x * x * (x * (x * 6 - 15) + 10), v = y * y * y * (y * (y * 6 - 15) + 10), w = z * z * z * (z * (z * 6 - 15) + 10);
+    const A = p[X] + Y, AA = p[A] + Z, AB = p[A + 1] + Z, B = p[X + 1] + Y, BA = p[B] + Z, BB = p[B + 1] + Z;
+    return mix(
+      mix(mix(g3(p[AA], x, y, z), g3(p[BA], x - 1, y, z), u), mix(g3(p[AB], x, y - 1, z), g3(p[BB], x - 1, y - 1, z), u), v),
+      mix(mix(g3(p[AA + 1], x, y, z - 1), g3(p[BA + 1], x - 1, y, z - 1), u), mix(g3(p[AB + 1], x, y - 1, z - 1), g3(p[BB + 1], x - 1, y - 1, z - 1), u), v), w);
+  }
+}
+const GX = new Float64Array(16), GY = new Float64Array(16);
+for (let i = 0; i < 16; i++) { GX[i] = Math.cos(i * Math.PI / 8) * 1.5; GY[i] = Math.sin(i * Math.PI / 8) * 1.5; }
+function g2(h, x, y) { h &= 15; return GX[h] * x + GY[h] * y; }
+function g3(h, x, y, z) {
+  h &= 15; const u = h < 8 ? x : y, v = h < 4 ? y : h === 12 || h === 14 ? x : z;
+  return ((h & 1) ? -u : u) + ((h & 2) ? -v : v);
+}
+
+const R = 4;               // Rand um den Chunk, für Hang, Höhlenschutz und Bäume
+const W = 16 + 2 * R;
+
+export class Generator {
+  constructor(seed) {
+    this.seed = seed >>> 0;
+    this.n = [];
+    for (let i = 0; i < 12; i++) this.n.push(new Rauschen(hash(this.seed, i, 101, 57)));
+    this.h = 0; this.biom = 0; this.temp = 0; this.berg = 0;       // Ergebnis von spalte()
+    this.hh = new Int16Array(W * W);
+    this.bb = new Uint8Array(W * W);
+    this.tt = new Float32Array(W * W);
+    this.g1 = new Float32Array(5 * 5 * 33); this.g2 = new Float32Array(5 * 5 * 33); this.g3 = new Float32Array(5 * 5 * 33);
+  }
+
+  // Höhe (oberster fester Block) und Biom einer Spalte
+  spalte(x, z) {
+    const n = this.n;
+    const berg = stufe(0.12, 0.5, n[0].z2(x / 620, z / 620) + 0.12 * n[1].z2(x / 150, z / 150));
+    let h = 54 + 5 * n[1].z2(x / 170, z / 170) + 3.2 * n[2].z2(x / 62, z / 62) + 1.1 * n[2].z2(x / 21 + 40, z / 21);
+    if (berg > 0) {
+      const a = 1 - Math.abs(n[3].z2(x / 190, z / 190)) * 1.7;
+      const b = 1 - Math.abs(n[4].z2(x / 74, z / 74)) * 1.7;
+      const grat = a * a * 0.72 + b * a * 0.34 + 0.06 * n[2].z2(x / 17, z / 17);
+      h += berg * (8 + 52 * Math.max(0, grat));
+    }
+    // Flüsse: schmale Bänder um die Nulllinie, in den Bergen als Tal
+    const wx = 26 * n[5].z2(x / 110, z / 110), wz = 26 * n[5].z2(x / 110 + 70, z / 110 + 30);
+    const fluss = Math.abs(n[6].z2((x + wx) / 480, (z + wz) / 480));
+    const tal = 0.09 + 0.13 * berg;
+    if (fluss < tal) h = mix(Math.min(h, 41.5), h, stufe(0.012, tal, fluss));
+    // Seen
+    const see = stufe(0.36, 0.56, n[7].z2(x / 230, z / 230)) * (1 - berg);
+    if (see > 0) h = mix(h, 36 + 2 * n[2].z2(x / 30, z / 30), see);
+    h = Math.round(h);
+    h = h < 30 ? 30 : h > 118 ? 118 : h;
+
+    const streu = 0.02 * n[2].z2(x / 9, z / 9);
+    const temp = n[8].z2(x / 760, z / 760) + 0.1 * n[8].z2(x / 170 + 9, z / 170) + streu - Math.max(0, h - 66) * 0.0085;
+    const feucht = n[9].z2(x / 420, z / 420) + 0.22 * n[9].z2(x / 100 + 5, z / 100) + streu;
+    this.h = h; this.temp = temp; this.berg = berg;
+    this.biom = temp < -0.24 ? SCHNEEGEBIET : berg > 0.3 && h > 62 ? BERGE : temp > 0.17 && feucht < 0.12 ? WUESTE : feucht > 0.02 ? WALD : WIESE;
+    return h;
+  }
+
+  chunk(cx, cz, out) {
+    const ox = cx * 16, oz = cz * 16, n = this.n, s = this.seed, hh = this.hh, bb = this.bb, tt = this.tt;
+    out.fill(0);
+    for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
+      const i = z * W + x;
+      hh[i] = this.spalte(ox + x - R, oz + z - R); bb[i] = this.biom; tt[i] = this.temp;
+    }
+    // Höhlenrauschen im groben Gitter
+    for (let gy = 0; gy < 33; gy++) for (let gz = 0; gz < 5; gz++) for (let gx = 0; gx < 5; gx++) {
+      const i = gy * 25 + gz * 5 + gx, x = ox + gx * 4, y = gy * 4, z = oz + gz * 4;
+      this.g1[i] = n[10].z3(x / 46, y / 30, z / 46);
+      this.g2[i] = n[11].z3(x / 46, y / 30, z / 46);
+      this.g3[i] = n[10].z3(x / 78 + 50, y / 34, z / 78 + 50);
+    }
+    for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+      const i = (z + R) * W + x + R, h = hh[i], biom = bb[i], wx = ox + x, wz = oz + z, col = z << 4 | x;
+      const hang = Math.max(Math.abs(hh[i - 1] - hh[i + 1]), Math.abs(hh[i - W] - hh[i + W]));
+      let tief = h;
+      for (let dz = -3; dz <= 3; dz += 3) for (let dx = -3; dx <= 3; dx += 3) { const q = hh[i + dz * W + dx]; if (q < tief) tief = q; }
+      const fleck = n[2].z2(wx / 13 + 200, wz / 13), oeffnung = n[1].z2(wx / 44 + 300, wz / 44);
+      // Oberfläche
+      let oben, unten, dicke = 4, sockel = 0;
+      if (h <= MEERRAND) {
+        oben = unten = h < MEERRAND - 1 ? (fleck > 0.28 ? D.LEHM : fleck < -0.3 ? D.KIES : D.SAND) : (biom === SCHNEEGEBIET ? D.KIES : D.SAND);
+        dicke = 3;
+      } else if (biom === WUESTE) { oben = unten = D.SAND; dicke = 5; sockel = 5; }
+      else if (biom === SCHNEEGEBIET) {
+        if (hang > 4) { oben = unten = D.STEIN; } else { oben = D.SCHNEE; unten = h > 80 ? D.STEIN : D.ERDE; }
+      } else if (biom === BERGE && (hang > 3 || h > 82)) { oben = unten = fleck > 0.42 ? D.KIES : D.STEIN; }
+      else { oben = D.GRAS; unten = D.ERDE; }
+
+      const fx = x >> 2, fz = z >> 2, tx = (x & 3) / 4, tz = (z & 3) / 4;
+      for (let y = 0; y <= h; y++) {
+        let b;
+        if (y === 0 || (y < 3 && zufall(s, wx, y, wz) < 0.5)) b = D.KERNFELS;
+        else {
+          b = y === h ? oben : y > h - dicke ? unten : y > h - dicke - sockel ? D.SANDSTEIN : D.STEIN;
+          // Höhlen: Abstand zu Gewässern halten, an die Oberfläche nur an Öffnungen
+          const frei = oeffnung > 0.34 ? h : h - 6;
+          if (y <= frei && (y > D.MEER + 1 ? true : y < tief - 4)) {
+            const gi = (y >> 2) * 25 + fz * 5 + fx, ty = (y & 3) / 4;
+            const a = tri(this.g1, gi, tx, ty, tz), c = tri(this.g2, gi, tx, ty, tz);
+            const d = y < 40 ? tri(this.g3, gi, tx, ty, tz) : 0;
+            if (a * a + c * c < 0.0075 || d > 0.52) b = D.LUFT;
+          }
+        }
+        out[y << 8 | col] = b;
+      }
+      for (let y = h + 1; y <= D.MEER; y++) out[y << 8 | col] = D.WASSER;
+      if (h < D.MEER && biom === SCHNEEGEBIET) out[D.MEER << 8 | col] = D.EIS;
+      // freigelegte Erde unter offenem Himmel begrünen
+      if (oben === D.GRAS && out[h << 8 | col] === D.LUFT) {
+        let y = h; while (y > D.MEER && out[y << 8 | col] === D.LUFT) y--;
+        if (out[y << 8 | col] === D.ERDE) out[y << 8 | col] = D.GRAS;
+      }
+    }
+    // Erzadern und Kieslinsen
+    this.adern(cx, cz, out, D.KIES, 3, 26, 6, 70, 1);
+    this.adern(cx, cz, out, D.KOHLEERZ, 15, 11, 5, 104, 2);
+    this.adern(cx, cz, out, D.KUPFERERZ, 9, 8, 5, 76, 3);
+    this.adern(cx, cz, out, D.EISENERZ, 10, 7, 4, 62, 4);
+    this.adern(cx, cz, out, D.GOLDERZ, 4, 6, 3, 32, 5);
+    this.adern(cx, cz, out, D.KRISTALLERZ, 3, 4, 3, 18, 6);
+    this.baeume(ox, oz, out);
+  }
+
+  adern(cx, cz, out, art, anzahl, groesse, y0, y1, kanal) {
+    const s = this.seed ^ Math.imul(kanal, 0x51ed270b);
+    for (let i = 0; i < anzahl; i++) {
+      let x = 2 + hash(s, cx, i * 4, cz) % 12, z = 2 + hash(s, cx, i * 4 + 1, cz) % 12, y = y0 + hash(s, cx, i * 4 + 2, cz) % (y1 - y0);
+      let r = hash(s, cx, i * 4 + 3, cz);
+      const m = groesse - (r % (groesse >> 1));
+      for (let j = 0; j < m; j++) {
+        const idx = y << 8 | z << 4 | x;
+        if (out[idx] === D.STEIN) out[idx] = art;
+        r = Math.imul(r ^ (r >>> 13), 0x5bd1e995) >>> 0;
+        const d = (r >>> 8) % 6;
+        if (d === 0 && x < 15) x++; else if (d === 1 && x > 0) x--; else if (d === 2 && z < 15) z++;
+        else if (d === 3 && z > 0) z--; else if (d === 4 && y < 120) y++; else if (d === 5 && y > 3) y--;
+      }
+    }
+  }
+
+  baeume(ox, oz, out) {
+    const Z = 5, s = this.seed ^ 0x3c6ef372, n = this.n;
+    const zx0 = Math.floor((ox - 3) / Z), zx1 = Math.floor((ox + 18) / Z), zz0 = Math.floor((oz - 3) / Z), zz1 = Math.floor((oz + 18) / Z);
+    for (let zz = zz0; zz <= zz1; zz++) for (let zx = zx0; zx <= zx1; zx++) {
+      const x = zx * Z + hash(s, zx, 1, zz) % 4, z = zz * Z + hash(s, zx, 2, zz) % 4;
+      const lx = x - ox, lz = z - oz;
+      if (lx < -3 || lx > 18 || lz < -3 || lz > 18) continue;
+      const i = (lz + R) * W + lx + R, h = this.hh[i], biom = this.bb[i], temp = this.tt[i];
+      if (h <= MEERRAND || h > 84 || biom === WUESTE) continue;
+      const hang = Math.max(Math.abs(this.hh[i - 1] - this.hh[i + 1]), Math.abs(this.hh[i - W] - this.hh[i + W]));
+      if (hang > 3 || n[1].z2(x / 44 + 300, z / 44) > 0.3) continue;
+      const dichte = n[5].z2(x / 60 + 90, z / 60);
+      const chance = biom === WALD ? 0.62 + dichte * 0.5 : biom === WIESE ? 0.025 + Math.max(0, dichte - 0.3) * 0.4 : biom === BERGE ? 0.22 + dichte * 0.4 : 0.16 + dichte * 0.45;
+      if (zufall(s, zx, 3, zz) > chance) continue;
+      const r = hash(s, zx, 4, zz);
+      const art = zufall(s, zx, 5, zz);
+      if (biom === SCHNEEGEBIET || biom === BERGE || (biom === WALD && temp + art * 0.12 < 0)) this.tanne(out, lx, h + 1, lz, r);
+      else if (n[7].z2(x / 90 + 400, z / 90) + art * 0.5 > 0.32) this.laubbaum(out, lx, h + 1, lz, r, D.BIRKENSTAMM, D.BIRKENLAUB, 5 + r % 3, false);
+      else this.laubbaum(out, lx, h + 1, lz, r, D.EICHENSTAMM, D.EICHENLAUB, 4 + r % 3, true);
+    }
+  }
+  setze(out, x, y, z, b, stamm) {
+    if (x < 0 || z < 0 || x > 15 || z > 15 || y > 126) return;
+    const i = y << 8 | z << 4 | x, alt = out[i];
+    if (alt === D.LUFT || (stamm && (alt === D.EICHENLAUB || alt === D.BIRKENLAUB || alt === D.TANNENNADELN))) out[i] = b;
+  }
+  laubbaum(out, x, y, z, r, stamm, laub, hoehe, breit) {
+    const m = y + hoehe - 1;                     // Mitte der Krone
+    const rx = breit ? 2.75 : 2.2, ry = breit ? 2.1 : 2.7;
+    for (let dy = -2; dy <= 3; dy++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+      const d = (dx * dx + dz * dz) / (rx * rx) + dy * dy / (ry * ry);
+      if (d > 1.12 || (d > 0.72 && (hash(r, dx, dy, dz) & 3) === 0)) continue;
+      this.setze(out, x + dx, m + dy, z + dz, laub, false);
+    }
+    for (let i = 0; i < hoehe; i++) this.setze(out, x, y + i, z, stamm, true);
+  }
+  tanne(out, x, y, z, r) {
+    const hoehe = 7 + r % 5;
+    let weite = 0;
+    for (let i = hoehe + 1; i >= 2; i--) {       // von der Spitze nach unten, Etagen
+      const k = hoehe + 1 - i;
+      weite = k === 0 ? 0 : k < 3 ? 1 : k % 2 === 1 ? (k > 6 ? 3 : 2) : (k > 6 ? 2 : 1);
+      for (let dz = -weite; dz <= weite; dz++) for (let dx = -weite; dx <= weite; dx++) {
+        if (weite > 0 && dx * dx + dz * dz > weite * weite + (weite > 1 ? 1 : 0)) continue;
+        this.setze(out, x + dx, y + i, z + dz, D.TANNENNADELN, false);
+      }
+    }
+    for (let i = 0; i < hoehe; i++) this.setze(out, x, y + i, z, D.TANNENSTAMM, true);
+  }
+
+  // Startpunkt: nächste trockene, flache Stelle in Wiese oder Wald
+  start() {
+    for (let r = 0; r < 160; r++) for (let k = 0; k < Math.max(1, r * 8); k++) {
+      const w = k / Math.max(1, r * 8) * Math.PI * 2, x = Math.round(Math.cos(w) * r * 12), z = Math.round(Math.sin(w) * r * 12);
+      const h = this.spalte(x, z);
+      if (h > D.MEER + 3 && h < 62 && (this.biom === WIESE || this.biom === WALD)) return { x, y: h + 1, z };
+    }
+    return { x: 0, y: this.spalte(0, 0) + 1, z: 0 };
+  }
+}
+const MEERRAND = D.MEER + 1;
+function tri(g, i, tx, ty, tz) {
+  const a = g[i] + (g[i + 1] - g[i]) * tx, b = g[i + 5] + (g[i + 6] - g[i + 5]) * tx;
+  const c = g[i + 25] + (g[i + 26] - g[i + 25]) * tx, d = g[i + 30] + (g[i + 31] - g[i + 30]) * tx;
+  const e = a + (b - a) * tz, f = c + (d - c) * tz;
+  return e + (f - e) * ty;
+}
