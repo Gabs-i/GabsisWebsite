@@ -132,7 +132,7 @@ export class Kreaturen {
       const b = welt.block(x, y, z);
       if (b === D.LUFT) continue;
       if (wasser) return b === D.WASSER ? y + 0.6 : -1;
-      return b === D.GRAS || b === D.SCHNEE || b === D.SAND || b === D.STEIN || b === D.ERDE || b === D.KIES ? y + 1 : -1;
+      return D.BODEN[b] ? y + 1 : -1;
     }
     return -1;
   }

@@ -54,6 +54,9 @@ function g3(h, x, y, z) {
   return ((h & 1) ? -u : u) + ((h & 2) ? -v : v);
 }
 
+// Gesteinsnester: Block, tiefste und höchste Mitte, Häufigkeit je Chunk (jeder Eintrag höchstens einmal)
+const NESTER = [D.GRANIT, 14, 58, 0.9, D.GRANIT, 40, 108, 0.7, D.DIORIT, 14, 58, 0.9, D.DIORIT, 40, 108, 0.7, D.ANDESIT, 14, 58, 0.9, D.ANDESIT, 40, 108, 0.7,
+  D.TUFFSTEIN, 4, 20, 0.9, D.BASALT, 6, 44, 0.45, D.BASALT, 50, 104, 0.2];
 const R = 4;               // Rand um den Chunk, für Hang, Höhlenschutz und Bäume
 const W = 16 + 2 * R;
 
@@ -65,6 +68,7 @@ export class Generator {
     this.h = 0; this.biom = 0; this.temp = 0; this.berg = 0;       // Ergebnis von spalte()
     this.hh = new Int16Array(W * W);
     this.bb = new Uint8Array(W * W);
+    this.pilze = new Int32Array(9 * 5); this.pilzZahl = 0;          // x, Boden, z, Stielhöhe, Block
     this.tt = new Float32Array(W * W);
     this.g1 = new Float32Array(5 * 5 * 33); this.g2 = new Float32Array(5 * 5 * 33); this.g3 = new Float32Array(5 * 5 * 33);
   }
@@ -120,15 +124,23 @@ export class Generator {
       for (let dz = -3; dz <= 3; dz += 3) for (let dx = -3; dx <= 3; dx += 3) { const q = hh[i + dz * W + dx]; if (q < tief) tief = q; }
       const fleck = n[2].z2(wx / 13 + 200, wz / 13), oeffnung = n[1].z2(wx / 44 + 300, wz / 44);
       // Oberfläche
+      const flur = n[4].z2(wx / 19 + 70, wz / 19), temp = tt[i];
       let oben, unten, dicke = 4, sockel = 0;
-      if (h <= MEERRAND) {
+      if (biom === WALD && h >= D.MEER - 2 && h <= MEERRAND && n[9].z2(wx / 70 + 33, wz / 70) > 0.08) { oben = unten = D.SCHLAMM; dicke = 3; }
+      else if (h <= MEERRAND) {
         oben = unten = h < MEERRAND - 1 ? (fleck > 0.28 ? D.LEHM : fleck < -0.3 ? D.KIES : D.SAND) : (biom === SCHNEEGEBIET ? D.KIES : D.SAND);
         dicke = 3;
       } else if (biom === WUESTE) { oben = unten = D.SAND; dicke = 5; sockel = 5; }
       else if (biom === SCHNEEGEBIET) {
         if (hang > 4) { oben = unten = D.STEIN; } else { oben = D.SCHNEE; unten = h > 80 ? D.STEIN : D.ERDE; }
       } else if (biom === BERGE && (hang > 3 || h > 80 + fleck * 16)) { oben = unten = fleck > 0.42 ? D.KIES : D.STEIN; }
-      else { oben = D.GRAS; unten = D.ERDE; }
+      else {
+        unten = D.ERDE;
+        oben = biom === WALD && flur > 0.3 ? D.MOOSBLOCK
+          : flur < -0.22 && (biom === BERGE || (biom === WALD && temp < 0.02)) ? D.PODSOL
+            : (biom === WIESE && flur > (temp > 0.1 ? 0.2 : 0.46)) || (biom === BERGE && flur > 0.36) ? D.GROBE_ERDE : D.GRAS;
+      }
+      const schiefer = 16 + fleck * 7;
 
       const fx = x >> 2, fz = z >> 2, tx = (x & 3) / 4, tz = (z & 3) / 4;
       for (let y = 0; y <= h; y++) {
@@ -136,6 +148,7 @@ export class Generator {
         if (y === 0 || (y < 3 && zufall(s, wx, y, wz) < 0.5)) b = D.KERNFELS;
         else {
           b = y === h ? oben : y > h - dicke ? unten : y > h - dicke - sockel ? D.SANDSTEIN : D.STEIN;
+          if (b === D.STEIN && y < 24 && y + zufall(s, wx, y + 200, wz) * 2 < schiefer) b = D.TIEFENSCHIEFER;
           // Höhlen: Abstand zu Gewässern halten, an die Oberfläche nur an Öffnungen
           const frei = oeffnung > 0.34 ? h : h - 6;
           if (y <= frei && (y > D.MEER + 1 ? true : y < tief - 4)) {
@@ -148,13 +161,17 @@ export class Generator {
         out[y << 8 | col] = b;
       }
       for (let y = h + 1; y <= D.MEER; y++) out[y << 8 | col] = D.WASSER;
-      if (h < D.MEER && biom === SCHNEEGEBIET) out[D.MEER << 8 | col] = D.EIS;
+      if (h < D.MEER && biom === SCHNEEGEBIET) {
+        if (flur > 0.12) for (let y = D.MEER; y > h && y > D.MEER - 3; y--) out[y << 8 | col] = D.PACKEIS;
+        else out[D.MEER << 8 | col] = D.EIS;
+      }
       // freigelegte Erde unter offenem Himmel begrünen
       if (oben === D.GRAS && out[h << 8 | col] === D.LUFT) {
         let y = h; while (y > D.MEER && out[y << 8 | col] === D.LUFT) y--;
         if (out[y << 8 | col] === D.ERDE) out[y << 8 | col] = D.GRAS;
       }
     }
+    this.gestein(cx, cz, out);
     // Erzadern und Kieslinsen
     this.adern(cx, cz, out, D.KIES, 3, 26, 6, 70, 1);
     this.adern(cx, cz, out, D.KOHLEERZ, 15, 11, 5, 104, 2);
@@ -162,7 +179,69 @@ export class Generator {
     this.adern(cx, cz, out, D.EISENERZ, 10, 7, 4, 62, 4);
     this.adern(cx, cz, out, D.GOLDERZ, 4, 6, 3, 32, 5);
     this.adern(cx, cz, out, D.KRISTALLERZ, 3, 4, 3, 18, 6);
+    this.pilzeSuchen(cx, cz);
     this.baeume(ox, oz, out);
+    for (let i = 0; i < this.pilzZahl; i++) this.riesenpilz(out, ox, oz, i * 5);
+    this.fruechte(cx, cz, out);
+  }
+
+  // Gesteinsnester, nahtlos über Chunkgrenzen; Basalt umschließt einen Kern aus Kalzit
+  gestein(cx, cz, out) {
+    const s = this.seed ^ 0x2f6b1d35;
+    for (let nz = cz - 1; nz <= cz + 1; nz++) for (let nx = cx - 1; nx <= cx + 1; nx++) for (let i = 0; i < NESTER.length; i += 4) {
+      if (zufall(s, nx, i, nz) > NESTER[i + 3]) continue;
+      const mx = (nx - cx) * 16 + hash(s, nx, i + 1, nz) % 16, mz = (nz - cz) * 16 + hash(s, nx, i + 2, nz) % 16;
+      const my = NESTER[i + 1] + hash(s, nx, i + 3, nz) % (NESTER[i + 2] - NESTER[i + 1]), r = 3 + zufall(s, nx, i + 100, nz) * 2.6, art = NESTER[i];
+      const x0 = Math.max(0, Math.ceil(mx - r)), x1 = Math.min(15, Math.floor(mx + r)), z0 = Math.max(0, Math.ceil(mz - r)), z1 = Math.min(15, Math.floor(mz + r));
+      if (x0 > x1 || z0 > z1) continue;
+      const y0 = Math.max(1, Math.ceil(my - r)), y1 = Math.floor(my + r), rr = r * r;
+      for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+        const idx = y << 8 | z << 4 | x, b = out[idx];
+        if (b !== D.STEIN && b !== D.TIEFENSCHIEFER) continue;
+        const dx = x - mx, dy = y - my, dz = z - mz, d = (dx * dx + dy * dy * 1.3 + dz * dz) / rr + zufall(s, cx * 16 + x, y, cz * 16 + z) * 0.22;
+        if (d < 1) out[idx] = art === D.BASALT && d < 0.42 ? D.KALZIT : art;
+      }
+    }
+  }
+
+  // Riesenpilze: höchstens einer je 16x16 Blöcke, nur in feuchtem Wald
+  pilzeSuchen(cx, cz) {
+    const s = this.seed ^ 0x6e2a90c7, p = this.pilze, n = this.n;
+    this.pilzZahl = 0;
+    for (let nz = cz - 1; nz <= cz + 1; nz++) for (let nx = cx - 1; nx <= cx + 1; nx++) {
+      if (zufall(s, nx, 1, nz) > 0.2) continue;
+      const x = nx * 16 + hash(s, nx, 2, nz) % 16, z = nz * 16 + hash(s, nx, 3, nz) % 16;
+      if (n[1].z2(x / 44 + 300, z / 44) > 0.3) continue;
+      const h = this.spalte(x, z);
+      if (this.biom !== WALD || h <= MEERRAND || h > 80 || n[9].z2(x / 420, z / 420) < 0.12) continue;
+      const i = this.pilzZahl++ * 5;
+      p[i] = x; p[i + 1] = h + 1; p[i + 2] = z; p[i + 3] = 5 + hash(s, nx, 4, nz) % 2; p[i + 4] = hash(s, nx, 5, nz) & 1 ? D.PILZ_ROT : D.PILZ_BRAUN;
+    }
+  }
+  riesenpilz(out, ox, oz, i) {
+    const p = this.pilze, x = p[i] - ox, y = p[i + 1], z = p[i + 2] - oz, hoehe = p[i + 3], art = p[i + 4];
+    if (x < -3 || x > 18 || z < -3 || z > 18) return;
+    for (let j = 0; j < hoehe; j++) this.setze(out, x, y + j, z, art | D.STIEL, true);
+    const o = y + hoehe;
+    for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+      const a = Math.abs(dx), b = Math.abs(dz), m = Math.max(a, b);
+      if (art === D.PILZ_BRAUN) { if (a + b < 6) this.setze(out, x + dx, o, z + dz, art, true); }       // flacher Hut
+      else if (m < 2) this.setze(out, x + dx, o, z + dz, art, true);                                     // gewölbter Hut
+      else if (m === 2 && a + b < 4) for (let j = 1; j < 4; j++) this.setze(out, x + dx, o - j, z + dz, art, true);
+    }
+  }
+
+  // Kürbisse auf Wiesen und im Wald, Melonen dort, wo es warm ist
+  fruechte(cx, cz, out) {
+    const s = this.seed ^ 0x19c5d3a1;
+    if (zufall(s, cx, 1, cz) > 0.11) return;
+    const mx = 3 + hash(s, cx, 2, cz) % 10, mz = 3 + hash(s, cx, 3, cz) % 10, i = (mz + R) * W + mx + R;
+    if (this.bb[i] !== WIESE && this.bb[i] !== WALD) return;
+    const art = this.tt[i] > 0.02 && hash(s, cx, 4, cz) % 3 ? D.MELONE : D.KUERBIS;
+    for (let j = 0; j < 7; j++) {
+      const x = mx - 3 + hash(s, cx, 10 + j, cz) % 7, z = mz - 3 + hash(s, cx, 30 + j, cz) % 7, h = this.hh[(z + R) * W + x + R], idx = h << 8 | z << 4 | x;
+      if (h > MEERRAND && (out[idx] === D.GRAS || out[idx] === D.MOOSBLOCK || out[idx] === D.GROBE_ERDE) && out[idx + 256] === D.LUFT) out[idx + 256] = art;
+    }
   }
 
   adern(cx, cz, out, art, anzahl, groesse, y0, y1, kanal) {
@@ -173,7 +252,7 @@ export class Generator {
       const m = groesse - (r % (groesse >> 1));
       for (let j = 0; j < m; j++) {
         const idx = y << 8 | z << 4 | x;
-        if (out[idx] === D.STEIN) out[idx] = art;
+        if (D.GESTEIN[out[idx]]) out[idx] = art;
         r = Math.imul(r ^ (r >>> 13), 0x5bd1e995) >>> 0;
         const d = (r >>> 8) % 6;
         if (d === 0 && x < 15) x++; else if (d === 1 && x > 0) x--; else if (d === 2 && z < 15) z++;
@@ -193,6 +272,9 @@ export class Generator {
       if (h <= MEERRAND || h > 84 || biom === WUESTE) continue;
       const hang = Math.max(Math.abs(this.hh[i - 1] - this.hh[i + 1]), Math.abs(this.hh[i - W] - this.hh[i + W]));
       if (hang > 3 || n[1].z2(x / 44 + 300, z / 44) > 0.3) continue;
+      let frei = true;
+      for (let p = 0; p < this.pilzZahl; p++) if (Math.abs(this.pilze[p * 5] - x) < 6 && Math.abs(this.pilze[p * 5 + 2] - z) < 6) frei = false;
+      if (!frei) continue;
       const dichte = n[5].z2(x / 60 + 90, z / 60);
       const chance = biom === WALD ? 0.62 + dichte * 0.5 : biom === WIESE ? 0.025 + Math.max(0, dichte - 0.3) * 0.4 : biom === BERGE ? 0.22 + dichte * 0.4 : 0.16 + dichte * 0.45;
       if (zufall(s, zx, 3, zz) > chance) continue;

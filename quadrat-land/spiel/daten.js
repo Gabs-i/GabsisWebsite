@@ -9,7 +9,9 @@ export const LUFT = 0, GRAS = 1, ERDE = 2, STEIN = 3, SAND = 4, KIES = 5, LEHM =
   BIRKENLAUB = 15, BIRKENBRETTER = 16, TANNENSTAMM = 17, TANNENNADELN = 18, TANNENBRETTER = 19,
   KOHLEERZ = 20, KUPFERERZ = 21, EISENERZ = 22, GOLDERZ = 23, KRISTALLERZ = 24, BRUCHSTEIN = 25,
   STEINZIEGEL = 26, LEHMZIEGEL = 27, SANDSTEIN = 28, GLAS = 29, KUPFERBLOCK = 30, EISENBLOCK = 31,
-  GOLDBLOCK = 32, WERKBANK = 33, OFEN = 34, TRUHE = 35, FACKEL = 36;
+  GOLDBLOCK = 32, WERKBANK = 33, OFEN = 34, TRUHE = 35, FACKEL = 36,
+  GRANIT = 37, DIORIT = 38, ANDESIT = 39, TIEFENSCHIEFER = 40, TUFFSTEIN = 41, KALZIT = 42, BASALT = 43, MOOSBLOCK = 44,
+  PODSOL = 45, GROBE_ERDE = 46, SCHLAMM = 47, PACKEIS = 48, KUERBIS = 49, MELONE = 50, PILZ_BRAUN = 51, PILZ_ROT = 52;
 
 export const STOCK = 64, KOHLE = 65, KUPFERBARREN = 66, EISENBARREN = 67, GOLDBARREN = 68,
   FLEISCH_ROH = 69, FLEISCH_GEBRATEN = 70, WERKZEUG_AB = 80;
@@ -23,7 +25,10 @@ export const KACHELN = ['gras_oben', 'gras_seite', 'erde', 'stein', 'sand', 'kie
   'birke_laub', 'birke_bretter', 'tanne_rinde', 'tanne_schnitt', 'tanne_nadeln', 'tanne_bretter', 'kohleerz', 'kupfererz',
   'eisenerz', 'golderz', 'kristallerz', 'bruchstein', 'steinziegel', 'lehmziegel', 'sandstein', 'sandstein_oben', 'glas',
   'kupferblock', 'eisenblock', 'goldblock', 'werkbank_oben', 'werkbank_seite', 'ofen_vorn', 'ofen_seite', 'ofen_oben',
-  'truhe_vorn', 'truhe_seite', 'truhe_oben', 'fackel', 'riss0', 'riss1', 'riss2', 'riss3', 'riss4', 'riss5'];
+  'truhe_vorn', 'truhe_seite', 'truhe_oben', 'fackel', 'riss0', 'riss1', 'riss2', 'riss3', 'riss4', 'riss5',
+  'granit', 'diorit', 'andesit', 'tiefenschiefer', 'tuffstein', 'kalzit', 'basalt_oben', 'basalt_seite', 'moos', 'podsol_oben',
+  'podsol_seite', 'grobe_erde', 'schlamm', 'packeis', 'kuerbis_oben', 'kuerbis_seite', 'melone_oben', 'melone_seite',
+  'pilz_braun', 'pilz_rot', 'pilz_unten', 'pilz_stiel'];
 const K = {};
 KACHELN.forEach((n, i) => { K[n] = i; });
 export const KACHEL = K;
@@ -70,10 +75,28 @@ block(WERKBANK, 'Werkbank', ['werkbank_oben', 'eiche_bretter', 'werkbank_seite']
 block(OFEN, 'Ofen', ['ofen_oben', 'ofen_oben', 'ofen_seite', 'ofen_vorn'], 6.5, HACKE, 1, 'stein');
 block(TRUHE, 'Truhe', ['truhe_oben', 'truhe_oben', 'truhe_seite', 'truhe_vorn'], 2.6, AXT, 0, 'holz');
 block(FACKEL, 'Fackel', a('fackel'), 0.1, -1, 0, 'holz');
+block(GRANIT, 'Granit', a('granit'), 6, HACKE, 1, 'stein');
+block(DIORIT, 'Diorit', a('diorit'), 6, HACKE, 1, 'stein');
+block(ANDESIT, 'Andesit', a('andesit'), 6, HACKE, 1, 'stein');
+block(TIEFENSCHIEFER, 'Tiefenschiefer', a('tiefenschiefer'), 8, HACKE, 1, 'stein');
+block(TUFFSTEIN, 'Tuffstein', a('tuffstein'), 5, HACKE, 1, 'stein');
+block(KALZIT, 'Kalzit', a('kalzit'), 4, HACKE, 1, 'stein');
+block(BASALT, 'Basalt', ['basalt_oben', 'basalt_oben', 'basalt_seite'], 6, HACKE, 1, 'stein');
+block(MOOSBLOCK, 'Moosblock', a('moos'), 0.5, SCHAUFEL, 0, 'gras');
+block(PODSOL, 'Podsol', ['podsol_oben', 'erde', 'podsol_seite'], 0.9, SCHAUFEL, 0, 'erde', ERDE);
+block(GROBE_ERDE, 'Grobe Erde', a('grobe_erde'), 0.8, SCHAUFEL, 0, 'erde');
+block(SCHLAMM, 'Schlamm', a('schlamm'), 0.8, SCHAUFEL, 0, 'erde');
+block(PACKEIS, 'Packeis', a('packeis'), 1, HACKE, 0, 'glas');
+block(KUERBIS, 'Kürbis', ['kuerbis_oben', 'kuerbis_oben', 'kuerbis_seite'], 1.6, AXT, 0, 'holz');
+block(MELONE, 'Melone', ['melone_oben', 'melone_oben', 'melone_seite'], 1.6, AXT, 0, 'holz');
+block(PILZ_BRAUN, 'Brauner Pilzblock', ['pilz_braun', 'pilz_unten', 'pilz_braun'], 0.6, AXT, 0, 'holz');
+block(PILZ_ROT, 'Roter Pilzblock', ['pilz_rot', 'pilz_unten', 'pilz_rot'], 0.6, AXT, 0, 'holz');
 export const BLOECKE = def;
-export const ANZAHL_BLOECKE = 36;
+export const ANZAHL_BLOECKE = 52;
 
-// Bits 6/7 eines Blockbytes tragen die Blickrichtung (nur Ofen und Truhe). Die Tabellen sind deshalb 256 lang.
+// Bits 6/7 eines Blockbytes tragen die Blickrichtung (Ofen und Truhe) oder den Zustand "Stiel" (Pilzblöcke, 1).
+// Die Tabellen sind deshalb 256 lang.
+export const STIEL = 64;
 export const ART_MASKE = 63;
 const tab = f => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++) t[i] = f(i & 63) ? 1 : 0; return t; };
 const existiert = b => b >= 1 && b <= ANZAHL_BLOECKE;
@@ -87,6 +110,10 @@ for (let i = 0; i < 256; i++) {
   const b = i & 63;
   DAEMPFUNG[i] = b === EICHENLAUB || b === BIRKENLAUB || b === TANNENNADELN || b === WASSER || b === EIS ? 1 : DECKEND[i] ? 255 : 0;
 }
+// Gestein, in dem Erzadern und andere Gesteine liegen können
+export const GESTEIN = tab(b => b === STEIN || (b >= GRANIT && b <= BASALT));
+// Boden, auf dem Kreaturen erscheinen
+export const BODEN = tab(b => (b >= GRAS && b <= KIES) || b === SCHNEE || (b >= GRANIT && b <= SCHLAMM));
 export const FACKEL_LICHT = 14;
 
 // Werkzeuge: Stufe 1 Holz, 2 Stein, 3 Eisen, 4 Kristall

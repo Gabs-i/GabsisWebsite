@@ -226,7 +226,56 @@ const MALER = {
   truhe_oben: k => { bretter(k, [[130, 86, 48], [143, 97, 56], [155, 108, 65]], [82, 52, 28]); k.alle((x, y) => { const q = Math.max(Math.abs(x - 15.5), Math.abs(y - 15.5)); if (q > 13) { k.px(x, y, [92, 60, 34]); k.hell(x, y, 0.92 + k.r() * 0.16); } if ((x >= 6 && x <= 8) || (x >= 23 && x <= 25)) k.px(x, y, x === 6 || x === 23 ? [122, 126, 130] : [98, 102, 106]); }); },
   // Fackel: genutzt wird der Streifen in der Mitte (4 breit, 20 hoch)
   fackel: k => k.alle((x, y) => { if (y < 18) k.px(x, y, y < 14 ? [255, 236, 150] : y < 16 ? [255, 196, 84] : [214, 116, 40]); else { k.px(x, y, x & 1 ? [122, 86, 52] : [142, 103, 64]); k.hell(x, y, 0.86 + k.r() * 0.28); } }),
+
+  granit: k => { k.grund([[136, 92, 76], [150, 104, 86], [162, 116, 97], [172, 128, 108]], 9, 0.6); koerner(k, [[190, 152, 134], [112, 76, 66], [204, 172, 156]], 70); },
+  diorit: k => { k.grund([[176, 176, 175], [190, 190, 189], [203, 203, 202], [214, 214, 213]], 9, 0.5); koerner(k, [[118, 119, 121], [140, 141, 143], [232, 232, 231]], 85); },
+  andesit: k => { k.grund([[118, 121, 116], [127, 130, 125], [136, 139, 133]], 6, 0.4); koerner(k, [[158, 161, 155], [98, 101, 98]], 60); },
+  tiefenschiefer: k => {                             // dunkle, liegende Lagen
+    const n = k.rausch(4);
+    k.alle((x, y) => { const v = Math.sin((y + n(x, y) * 7) * 1.25) * 0.5 + 0.5; k.px(x, y, [[62, 63, 70], [72, 73, 80], [82, 83, 90]][Math.min(2, v * 3 | 0)]); k.hell(x, y, 0.93 + k.r() * 0.14); });
+    for (let i = 0; i < 12; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0, l = 4 + k.r() * 8 | 0; for (let j = 0; j < l; j++) k.hell(x + j, y, 0.7); }
+  },
+  tuffstein: k => { k.grund([[96, 100, 90], [106, 110, 99], [116, 120, 108], [126, 129, 116]], 7, 0.8); for (let i = 0; i < 26; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0; k.px(x, y, [72, 75, 68]); k.px(x + 1, y, [80, 83, 75]); k.hell(x, y + 1, 1.12); } },
+  kalzit: k => {
+    k.grund([[222, 224, 220], [230, 232, 228], [238, 239, 236]], 5, 0.35);
+    for (let i = 0; i < 8; i++) { let x = k.r() * 32, y = k.r() * 32; const l = 6 + k.r() * 9; for (let j = 0; j < l; j++) { k.px(x | 0, y | 0, [200, 205, 203]); k.hell(x | 0, (y | 0) + 1, 1.04); x += 0.8; y += 0.5 + (k.r() - 0.5) * 1.3; } }
+  },
+  basalt_oben: k => steine(k, [[84, 85, 92], [74, 75, 82], [94, 95, 101]], [46, 46, 52], 9, 1.3),
+  basalt_seite: k => {                               // stehende Säulen
+    const breite = [6, 5, 7, 6, 8]; let x0 = 0;
+    breite.forEach((b, i) => { for (let x = x0; x < x0 + b; x++) for (let y = 0; y < T; y++) { const q = x - x0; k.px(x, y, q === b - 1 ? [44, 44, 50] : [[80, 81, 88], [72, 73, 80], [88, 89, 95]][i % 3]); k.hell(x, y, (q === 0 ? 1.18 : q === b - 2 ? 0.86 : 1) * (0.92 + k.r() * 0.16)); } const y = 3 + i * 11 % 27; for (let x = x0; x < x0 + b - 1; x++) k.hell(x, y, 0.62); x0 += b; });
+  },
+  moos: k => { k.grund([[70, 92, 34], [82, 106, 40], [94, 120, 47], [106, 133, 56]], 10, 0.9); for (let i = 0; i < 46; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0; k.px(x, y, [124, 150, 68]); k.px(x + 1, y, [116, 142, 62]); k.hell(x, y + 1, 0.74); k.hell(x + 1, y + 1, 0.74); } },
+  podsol_oben: k => {                                // Nadelstreu
+    k.grund([[82, 56, 30], [94, 65, 35], [106, 75, 41]], 8, 0.7);
+    for (let i = 0; i < 80; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0, c = [[140, 100, 52], [122, 84, 42], [62, 42, 25]][k.r() * 3 | 0], s = k.r() < 0.5 ? 1 : -1, l = 2 + k.r() * 2 | 0; for (let j = 0; j < l; j++) k.px(x + j, y + (j >> 1) * s, c); }
+  },
+  podsol_seite: k => {
+    k.grund(F.erde, 8, 0.6);
+    for (let x = 0; x < T; x++) { const h = 4 + Math.floor(k.r() * 3 + 1.4 * Math.sin(x * 0.8)); for (let y = 0; y < h; y++) k.px(x, y, [[82, 56, 30], [100, 70, 38], [122, 86, 46]][k.r() * 3 | 0]); k.hell(x, h, 0.7); }
+  },
+  grobe_erde: k => { k.grund([[84, 61, 41], [100, 74, 50], [116, 87, 60]], 8, 0.9); for (let i = 0; i < 34; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0, c = [[146, 126, 104], [128, 108, 88], [160, 142, 120]][k.r() * 3 | 0]; k.px(x, y, c); k.px(x + 1, y, c); if (k.r() < 0.6) k.px(x, y + 1, c); k.hell(x + 1, y + 1, 0.62); } },
+  schlamm: k => { k.grund([[54, 49, 50], [61, 56, 56], [69, 63, 62]], 4, 0.25); const n = k.rausch(4); k.alle((x, y) => { const v = Math.abs(n(x, y) - 0.5); if (v < 0.03) { k.px(x, y, [92, 88, 90]); k.hell(x, y, 0.95 + k.r() * 0.1); } }); },
+  packeis: k => {
+    k.grund([[142, 178, 222], [152, 187, 229], [163, 196, 235]], 4, 0.25);
+    for (let i = 0; i < 7; i++) { let x = k.r() * 32, y = k.r() * 32; const w = k.r() * 6.28; for (let j = 0; j < 13; j++) { k.px(x | 0, y | 0, [204, 226, 247]); k.hell((x | 0) + 1, (y | 0) + 1, 0.93); x += Math.cos(w) + (k.r() - 0.5) * 0.6; y += Math.sin(w) + (k.r() - 0.5) * 0.6; } }
+  },
+  kuerbis_oben: k => {
+    rippen(k, [[214, 126, 34], [226, 140, 42], [236, 154, 54]], 10);
+    k.alle((x, y) => { const d = Math.hypot(x - 15.5, y - 15.5); if (d < 3.6) { k.px(x, y, d < 2 ? [126, 118, 58] : [92, 96, 44]); k.hell(x, y, 0.9 + k.r() * 0.2); } else if (d < 5) k.hell(x, y, 0.72); });
+  },
+  kuerbis_seite: k => laengs(k, [[206, 114, 28], [224, 134, 38], [238, 152, 52]], 8, 0.62),
+  melone_oben: k => { rippen(k, [[88, 132, 42], [104, 150, 52], [122, 166, 62]], 14); k.alle((x, y) => { const d = Math.hypot(x - 15.5, y - 15.5); if (d < 2.4) k.px(x, y, [150, 134, 72]); }); },
+  melone_seite: k => { const n = k.rausch(8); k.alle((x, y) => { const v = Math.sin((x + n(x, y) * 4) * Math.PI / 4); k.px(x, y, v > 0.35 ? [62, 104, 34] : v > -0.3 ? [98, 144, 48] : [136, 176, 70]); k.hell(x, y, 0.92 + k.r() * 0.16); }); },
+  pilz_braun: k => { k.grund([[138, 104, 74], [148, 113, 82], [158, 123, 91]], 5, 0.35); flecken(k, [[176, 143, 110], [186, 154, 121]], 7, 1.6); },
+  pilz_rot: k => { k.grund([[172, 40, 34], [186, 48, 40], [198, 58, 48]], 5, 0.3); flecken(k, [[226, 216, 204], [238, 230, 220]], 6, 2.3); },
+  pilz_unten: k => k.alle((x, y) => { const d = Math.atan2(y - 15.5, x - 15.5) * 14 / Math.PI; k.px(x, y, Math.floor(d + 28) % 2 ? [206, 186, 152] : [184, 162, 128]); k.hell(x, y, 0.94 + k.r() * 0.12); }),
+  pilz_stiel: k => { const sp = []; for (let x = 0; x < T; x++) sp.push(k.r()); k.alle((x, y) => { const v = sp[x]; k.px(x, y, [204 + v * 22, 198 + v * 22, 186 + v * 22]); k.hell(x, y, (v < 0.2 ? 0.88 : 1) * (0.95 + k.r() * 0.08)); }); },
 };
+function koerner(k, farben, anzahl) { for (let i = 0; i < anzahl; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0, c = farben[k.r() * farben.length | 0]; k.px(x, y, c); if (k.r() < 0.6) k.px(x + 1, y, c); if (k.r() < 0.4) k.px(x, y + 1, c); } }
+function rippen(k, farben, zahl) { k.alle((x, y) => { const v = Math.cos(Math.atan2(y - 15.5, x - 15.5) * zahl); k.px(x, y, farben[Math.min(2, (v * 0.5 + 0.5) * 3 | 0)]); k.hell(x, y, (v < -0.8 ? 0.8 : 1) * (0.94 + k.r() * 0.12)); }); }
+function laengs(k, farben, breite, furche) { k.alle((x, y) => { const q = x % breite, v = Math.sin((q + 0.5) / breite * Math.PI); k.px(x, y, farben[Math.min(2, v * 3 | 0)]); k.hell(x, y, (q === 0 ? furche : 1) * (y < 2 || y > 29 ? 0.88 : 1) * (0.94 + k.r() * 0.12)); }); }
+function flecken(k, farben, anzahl, r) { for (let i = 0; i < anzahl; i++) { const x = (i * 13 + k.r() * 6) | 0, y = (i * 11 % 32 + k.r() * 6) | 0, rr = r + k.r() * 1.2, c = farben[i % farben.length]; for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (Math.hypot(a, b) < rr) { k.px(x + a, y + b, c); k.hell(x + a, y + b, a + b > rr * 0.9 ? 0.9 : 1); } } }
 for (let i = 0; i < 6; i++) MALER['riss' + i] = k => {     // Abbau-Risse: durchsichtig mit dunklen Linien, je Stufe mehr
   k.alle((x, y) => k.px(x, y, [0, 0, 0], 0));
   for (let a = 0; a < 3 + i * 2; a++) {

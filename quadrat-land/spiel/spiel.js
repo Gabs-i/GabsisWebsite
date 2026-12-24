@@ -339,6 +339,8 @@ function schritt(dt, jetzt) {
     const f = welt.fortschritt(3.5); $('ladeB').style.transform = `scaleX(${f})`;
     if (f < 1) return;
     if (wartetAufStart) { startSuchen(); wartetAufStart = false; geaendert = true; }
+    // liegt an der gespeicherten Stelle inzwischen ein Block, auf ihn heben
+    else while (p.y < D.CH && !frei(welt, p.x - p.b, p.y + 0.01, p.z - p.b, p.x + p.b, p.y + p.h, p.z + p.b)) p.y = Math.floor(p.y) + 1;
     spielen();
   }
   if (zustand === 'spiel' || zustand === 'fenster' || zustand === 'tot') {

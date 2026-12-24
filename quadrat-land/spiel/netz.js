@@ -162,6 +162,7 @@ function fackel(x, y, z, i) {
 
 function kachelFuer(b, dir) {
   const def = D.BLOECKE[b & 63].k;
+  if ((b & 63) >= D.PILZ_BRAUN && b & D.STIEL) return dir === 2 || dir === 3 ? D.KACHEL.pilz_unten : D.KACHEL.pilz_stiel;
   if (dir === 2) return def[0];
   if (dir === 3) return def[1];
   if (def.length > 3) { const f = b >> 6, vorn = f === 0 ? 4 : f === 1 ? 1 : f === 2 ? 5 : 0; if (dir === vorn) return def[3]; }
