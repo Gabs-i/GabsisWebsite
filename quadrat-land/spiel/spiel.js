@@ -22,7 +22,7 @@ let grafik, welt, gen, kreaturen, fenster, lage;
 const klang = new Klang(), speicher = new Speicher();
 let zustand = 'menue';                              // menue, laden, spiel, fenster, pause, tot
 let akte = null;                                    // Datensatz der offenen Welt
-let kreativ = false, zeit = 0, behaelter = new Map(), behaelterWeg = [], inv = new Faecher(36), wahl = 0;
+let kreativ = false, zeit = 0, behaelter = new Map(), behaelterWeg = [], oefen = [], inv = new Faecher(36), wahl = 0;
 let laeuft = false, vorher = 0;
 const taste = Object.create(null); let mausL = false, klickL = false, mausR = false, mausNeu = false, mausAb = Infinity;
 
@@ -49,7 +49,7 @@ function hud(dt) {
   if (meldungZeit > 0 && (meldungZeit -= dt) <= 0) $('meldung').style.opacity = 0;
   if (nameZeit > 0 && (nameZeit -= dt) <= 0) $('name').style.opacity = 0;
   if (rot > 0) rot = Math.max(0, rot - dt * 2);
-  if (rot !== anzRot) { anzRot = rot; $('rot').style.opacity = rot; }
+  if (rot !== anzRot) { anzRot = rot; $('rot').style.display = rot > 0 ? 'block' : 'none'; $('rot').style.opacity = rot; }
 }
 let nameId = -1;
 function nameZeigen() { const id = inv.id[wahl]; if (id === nameId) return; nameId = id; $('name').textContent = id ? D.DINGE[id].name : ''; $('name').style.opacity = id ? 1 : 0; nameZeit = id ? 1.8 : 0; }
@@ -94,6 +94,7 @@ async function laden(id) {
   kreativ = akte.modus === 'kreativ'; zeit = akte.zeit; wahl = akte.wahl || 0; inv.lade(akte.inventar);
   behaelter = new Map(); behaelterWeg = [];
   for (const b of d.behaelter) { const q = behaelterAus(b); q.alt = q.f.stand; behaelter.set(ort(q.x, q.y, q.z), q); }
+  oefenSammeln();
   const seed = seedZahl(akte.seed); gen = new Generator(seed);
   if (!akte.start) { const s = gen.start(); akte.start = [s.x, s.y, s.z]; }
   const s = akte.spieler, p = spieler;
@@ -234,13 +235,14 @@ function entferne(x, y, z, b, bekommt) {
     if (welt.block(a, u, c) === D.FACKEL && lageBei(welt, a, u, c) < 0) { welt.setze(a, u, c, D.LUFT); if (!kreativ) gib(D.FACKEL, 1); }
   }
 }
+function oefenSammeln() { oefen = [...behaelter.values()].filter(b => b.art === D.OFEN); }
 function behaelterRaeumen(x, y, z) {                // Inhalt ins Inventar; false, wenn er nicht hineinpasst
   const k = ort(x, y, z), b = behaelter.get(k); if (!b) return true;
   if (!kreativ) {
     const alt = inv.kopie();
     for (let i = 0; i < b.f.laenge; i++) if (b.f.id[i] && inv.lege(b.f.id[i], b.f.n[i]) > 0) { inv.lade(alt); return false; }
   }
-  behaelter.delete(k); behaelterWeg.push([x, y, z]); return true;
+  behaelter.delete(k); behaelterWeg.push([x, y, z]); oefenSammeln(); return true;
 }
 function brich(x, y, z, b, bekommt) {
   if ((b === D.TRUHE || b === D.OFEN) && !behaelterRaeumen(x, y, z)) { melde('Inventar voll'); return; }
@@ -273,7 +275,7 @@ function benutzen(neu) {
     if (t.block === D.WERKBANK) { fensterAuf('werkbank'); return; }
     if (t.block === D.TRUHE || t.block === D.OFEN) {
       const k = ort(t.x, t.y, t.z); let b = behaelter.get(k);
-      if (!b) { b = t.block === D.OFEN ? new Ofen(t.x, t.y, t.z) : new Truhe(t.x, t.y, t.z); behaelter.set(k, b); }
+      if (!b) { b = t.block === D.OFEN ? new Ofen(t.x, t.y, t.z) : new Truhe(t.x, t.y, t.z); behaelter.set(k, b); oefenSammeln(); }
       fensterAuf(t.block === D.OFEN ? 'ofen' : 'truhe', b); return;
     }
   }
@@ -291,14 +293,14 @@ function benutzen(neu) {
     if (p.x + p.b > x && p.x - p.b < x + 1 && p.z + p.b > z && p.z - p.b < z + 1 && p.y + p.h > y && p.y < y + 1) return;
     if (kreaturen.imWeg(x, y, z)) return;
   }
-  const richtung = id === D.OFEN || id === D.TRUHE ? [0, 3, 2, 1][Math.round(spieler.gier / (Math.PI / 2)) & 3] : 0;
+  const richtung = id === D.OFEN || id === D.TRUHE ? -Math.round(spieler.gier / (Math.PI / 2)) & 3 : 0;
   welt.setze(x, y, z, id | richtung << 6); geaendert = true;
   if (!kreativ) inv.setze(wahl, id, inv.n[wahl] - 1);
   klang.stoff('setz', D.BLOECKE[id].klang, x + 0.5, y + 0.5, z + 0.5, 0.7); setzPause = 0.24;
 }
 
 // ---------- Tageszeit ----------
-const ZT = [0.26, 0.49, 0.80], ZN = [0.008, 0.013, 0.035], HT = [0.68, 0.81, 0.92], HN = [0.028, 0.042, 0.085], LT = [1, 0.985, 0.95], LN = [0.13, 0.16, 0.25];
+const ZT = [0.26, 0.49, 0.80], ZN = [0.008, 0.013, 0.035], HT = [0.68, 0.81, 0.92], HN = [0.028, 0.042, 0.085], LT = [1, 0.985, 0.95], LN = [0.17, 0.205, 0.31], GF = [0.62, 0.24, 0.02];
 let nacht = false;
 function himmelStellen(dt) {
   const w = zeit * PI2, hoehe = Math.sin(w), tag = glatt(-0.16, 0.2, hoehe), g = grafik;
@@ -310,7 +312,7 @@ function himmelStellen(dt) {
   const tauch = spieler.kopfNass;
   for (let i = 0; i < 3; i++) {
     g.zenit[i] = ZN[i] + (ZT[i] - ZN[i]) * tag; g.horizont[i] = HN[i] + (HT[i] - HN[i]) * tag;
-    g.tag[i] = LN[i] + (LT[i] - LN[i]) * tag; g.glut[i] = [0.62, 0.24, 0.02][i] * glut;
+    g.tag[i] = LN[i] + (LT[i] - LN[i]) * tag; g.glut[i] = GF[i] * glut;
   }
   g.tag[2] *= 1 - glut * 0.18; g.tag[1] *= 1 - glut * 0.07;
   const weit = welt.sichtweite * 16 - 6;
@@ -345,7 +347,7 @@ function schritt(dt, jetzt) {
     const n = Math.max(1, Math.ceil(dt * 60 - 0.05)), h = dt / n;
     for (let i = 0; i < n; i++) { if (zustand !== 'tot') bewegeSpieler(h); kreaturen.aktualisiere(h, welt, gen, p, nacht, !kreativ && zustand !== 'tot'); }
     if (zustand !== 'tot') koerper(dt);
-    for (const b of behaelter.values()) if (b.art === D.OFEN) b.schritt(dt);
+    for (let i = 0; i < oefen.length; i++) oefen[i].schritt(dt);
     sicherUhr += dt; if (sicherUhr > 15) sichern().catch(() => {});
   }
   klang.hoerer(p.x, p.y + AUGE, p.z, p.gier);

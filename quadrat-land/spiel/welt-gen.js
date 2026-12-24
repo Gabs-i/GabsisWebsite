@@ -92,10 +92,10 @@ export class Generator {
     h = h < 30 ? 30 : h > 118 ? 118 : h;
 
     const streu = 0.02 * n[2].z2(x / 9, z / 9);
-    const temp = n[8].z2(x / 760, z / 760) + 0.1 * n[8].z2(x / 170 + 9, z / 170) + streu - Math.max(0, h - 66) * 0.0085;
+    const temp = n[8].z2(x / 760, z / 760) + 0.1 * n[8].z2(x / 170 + 9, z / 170) + streu - Math.max(0, h - 68) * 0.0125;
     const feucht = n[9].z2(x / 420, z / 420) + 0.22 * n[9].z2(x / 100 + 5, z / 100) + streu;
     this.h = h; this.temp = temp; this.berg = berg;
-    this.biom = temp < -0.24 ? SCHNEEGEBIET : berg > 0.3 && h > 62 ? BERGE : temp > 0.17 && feucht < 0.12 ? WUESTE : feucht > 0.02 ? WALD : WIESE;
+    this.biom = temp < -0.27 ? SCHNEEGEBIET : berg > 0.3 && h > 62 ? BERGE : temp > 0.17 && feucht < 0.12 ? WUESTE : feucht > 0.02 ? WALD : WIESE;
     return h;
   }
 
@@ -127,7 +127,7 @@ export class Generator {
       } else if (biom === WUESTE) { oben = unten = D.SAND; dicke = 5; sockel = 5; }
       else if (biom === SCHNEEGEBIET) {
         if (hang > 4) { oben = unten = D.STEIN; } else { oben = D.SCHNEE; unten = h > 80 ? D.STEIN : D.ERDE; }
-      } else if (biom === BERGE && (hang > 3 || h > 82)) { oben = unten = fleck > 0.42 ? D.KIES : D.STEIN; }
+      } else if (biom === BERGE && (hang > 3 || h > 80 + fleck * 16)) { oben = unten = fleck > 0.42 ? D.KIES : D.STEIN; }
       else { oben = D.GRAS; unten = D.ERDE; }
 
       const fx = x >> 2, fz = z >> 2, tx = (x & 3) / 4, tz = (z & 3) / 4;
