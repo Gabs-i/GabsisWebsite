@@ -1,1 +1,12 @@
-{ "name": "quadrat-land", "private": true, "type": "module", "scripts": { "bauen": "node bauen.mjs" }, "devDependencies": { "esbuild": "^0.25.0" } }
+{
+  "name": "quadrat-land",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bauen": "node bauen.mjs",
+    "exe": "node bauen.mjs && cd exe && go run github.com/tc-hib/go-winres@v0.3.3 make --arch amd64 && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags \"-H windowsgui -s -w\" -o ../Quadrat-Land.exe ."
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}
