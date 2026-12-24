@@ -1,8 +1,17 @@
 /* Spielstände für Gabsi's Hub – in die Google-Tabelle unter Erweiterungen → Apps Script einfügen.
    Jede Zeile im Blatt „Spielstände“ ist ein Wert eines Spiels für eine Person:
-   Profil | Schlüssel | Wert | Zeit (Millisekunden seit 1970, neuerer Wert gewinnt) */
+   Profil | Schlüssel | Wert | Zeit (Millisekunden seit 1970, neuerer Wert gewinnt)
+
+   PASSWORT: nie hier in den Code schreiben (die Datei ist auf GitHub öffentlich), sondern unter
+   Projekteinstellungen → Skripteigenschaften anlegen: Eigenschaft SYNC_PASSWORT, Wert = euer Passwort
+   (mindestens 12 Zeichen). Ohne diese Eigenschaft lässt das Script niemanden hinein.
+
+   Nach jeder Änderung: Bereitstellen → Bereitstellungen verwalten → Stift → Version „Neue Version“ → Bereitstellen.
+   So bleibt der Link gleich. Ohne neue Version läuft der alte Code weiter. */
 
 var BLATT = 'Spielstände';
+var MAX_ZEILEN = 5000;     // mehr Einträge nimmt die Tabelle nicht an
+var MAX_WERT = 49000;      // eine Zelle fasst höchstens 50.000 Zeichen
 
 function blatt_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -12,8 +21,8 @@ function blatt_() {
     s.appendRow(['Profil', 'Schlüssel', 'Wert', 'Zeit']);
     s.setFrozenRows(1);
   }
-  // Werte immer als Text speichern, sonst macht Google aus „2026-11-30“ ein Datum
-  s.getRange('C:C').setNumberFormat('@');
+  // Immer als Text speichern, sonst macht Google aus „2026-11-30“ ein Datum und aus „=…“ eine Formel
+  s.getRange('A:C').setNumberFormat('@');
   return s;
 }
 
@@ -26,46 +35,73 @@ function antwort_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
-/* Lesen: ?action=profiles  → alle Namen
-          ?action=load&name=Gabsi → alle Werte dieser Person */
-function doGet(e) {
-  var p = (e && e.parameter) || {};
-  var z = zeilen_(blatt_());
-  if (p.action === 'profiles') {
-    var namen = {};
-    z.forEach(function (r) { if (r[0]) namen[r[0]] = 1; });
-    return antwort_({ ok: true, profiles: Object.keys(namen) });
-  }
-  if (p.action === 'load') {
-    var name = String(p.name || ''), data = {};
-    z.forEach(function (r) { if (r[0] === name) data[r[1]] = { v: String(r[2]), t: Number(r[3]) || 0 }; });
-    return antwort_({ ok: true, data: data });
-  }
-  return antwort_({ ok: true, info: "Gabsi's Hub Spielstände" });
+/* '' = Zugang erlaubt, sonst der Grund */
+function sperre_(pw) {
+  var soll = PropertiesService.getScriptProperties().getProperty('SYNC_PASSWORT') || '';
+  soll = soll.trim();
+  if (soll.length < 12) return 'nicht eingerichtet';
+  return typeof pw === 'string' && pw === soll ? '' : 'passwort';
 }
 
-/* Schreiben: { name: 'Gabsi', changes: { schlüssel: { v: 'wert', t: 1732960000000 } } } */
+/* Namen und Schlüssel: kurz und nichts, was Google als Formel lesen könnte */
+function erlaubt_(t, max) { return t.length > 0 && t.length <= max && !/^[=+\-@']/.test(t); }
+
+/* Über die Adresse allein gibt es keine Daten mehr */
+function doGet() {
+  return antwort_({ ok: false, error: 'passwort' });
+}
+
+/* { pw, action: 'profiles' }              → alle Namen
+   { pw, action: 'load', name: 'Gabsi' }   → alle Werte dieser Person
+   { pw, action: 'save', name: 'Gabsi', changes: { schlüssel: { v: 'wert', t: 1732960000000 } } } */
 function doPost(e) {
+  var b;
+  try { b = JSON.parse(e.postData.contents); } catch (err) { b = null; }
+  if (!b || typeof b !== 'object') return antwort_({ ok: false, error: 'anfrage' });
+  var grund = sperre_(b.pw);
+  if (grund) return antwort_({ ok: false, error: grund });
+
+  if (b.action === 'profiles') {
+    var namen = Object.create(null);
+    zeilen_(blatt_()).forEach(function (r) { if (r[0] !== '') namen[r[0]] = 1; });
+    return antwort_({ ok: true, profiles: Object.keys(namen) });
+  }
+  var name = String(b.name || '').trim();
+  if (!erlaubt_(name, 24)) return antwort_({ ok: false, error: 'name' });
+  if (b.action === 'load') {
+    var data = Object.create(null);
+    zeilen_(blatt_()).forEach(function (r) { if (String(r[0]) === name) data[r[1]] = { v: String(r[2]), t: Number(r[3]) || 0 }; });
+    return antwort_({ ok: true, data: data });
+  }
+  if (b.action === 'save') return speichern_(name, b.changes || {});
+  return antwort_({ ok: false, error: 'anfrage' });
+}
+
+function speichern_(name, ch) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
-    var b = JSON.parse(e.postData.contents);
-    var name = String(b.name || '').trim();
-    if (!name) return antwort_({ ok: false, error: 'Kein Name' });
-    var s = blatt_(), z = zeilen_(s), idx = {};
-    z.forEach(function (r, i) { if (r[0] === name) idx[r[1]] = i; });
-    var neu = [], ch = b.changes || {};
+    var s = blatt_(), z = zeilen_(s), idx = Object.create(null);
+    z.forEach(function (r, i) { if (String(r[0]) === name) idx[r[1]] = i; });
+    var neu = [], saved = 0, skipped = [];
     Object.keys(ch).forEach(function (k) {
-      var c = ch[k], v = c.v == null ? '' : String(c.v), t = Number(c.t) || Date.now();
+      var c = ch[k] || {}, v = c.v == null ? '' : String(c.v), t = Number(c.t) || Date.now();
       var i = idx[k];
+      if (!erlaubt_(k, 200) || v.length > MAX_WERT || v.charAt(0) === '=' ||
+          (i == null && z.length + neu.length >= MAX_ZEILEN)) { skipped.push(k); return; }
       if (i != null) {
         if ((Number(z[i][3]) || 0) <= t) s.getRange(i + 2, 3, 1, 2).setValues([[v, t]]);
       } else {
         neu.push([name, k, v, t]);
       }
+      saved++;
     });
-    if (neu.length) s.getRange(s.getLastRow() + 1, 1, neu.length, 4).setValues(neu);
-    return antwort_({ ok: true, saved: Object.keys(ch).length });
+    if (neu.length) {
+      var ab = s.getLastRow() + 1, fehlt = ab + neu.length - 1 - s.getMaxRows();
+      if (fehlt > 0) s.insertRowsAfter(s.getMaxRows(), fehlt);
+      s.getRange(ab, 1, neu.length, 4).setValues(neu);
+    }
+    return antwort_({ ok: true, saved: saved, skipped: skipped });
   } finally {
     lock.releaseLock();
   }

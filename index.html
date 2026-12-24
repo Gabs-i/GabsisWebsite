@@ -174,6 +174,7 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',start);else st
   .pbtn .av{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-size:1.4rem;font-weight:900;color:#fff}
   .pbtn small{font-size:.75rem;font-weight:700;color:#3f8f74}
   .padd{display:flex;gap:8px;margin-top:16px}
+  .padd[hidden]{display:none}
   .padd input{flex:1;min-width:0;height:44px;border-radius:12px;border:2px solid #e5e2d3;background:#faf9f4;padding:0 12px;font:600 1rem Inter,system-ui,sans-serif;color:var(--text);outline:none}
   .padd input:focus{border-color:var(--green)}
   .padd button,.pout{height:44px;border:0;border-radius:12px;padding:0 16px;font:800 .95rem Inter,system-ui,sans-serif;cursor:pointer;background:var(--text);color:#fff}
@@ -386,18 +387,19 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',start);else st
   <section id="profil" hidden>
     <div class="prof">
       <h2>Who's playing?</h2>
-      <p class="sub">Pick your profile. It stays selected on this device, no password needed.</p>
+      <p class="sub">Pick your profile. It stays selected on this device.</p>
       <div class="plist" id="plist"></div>
       <form class="padd" id="padd"><input id="pname" maxlength="24" placeholder="Add a profile …" aria-label="New profile name"><button type="submit">Add</button></form>
       <div class="pstat" id="pstat"></div>
+      <form class="padd" id="ppwf" hidden><input id="ppw" type="password" autocomplete="current-password" placeholder="Sync password …" aria-label="Sync password"><button type="submit">Unlock</button></form>
       <button class="pout" id="pout" type="button" hidden>Play without profile</button>
     </div>
   </section>
   <noscript><div class="nojs">Please enable JavaScript.</div></noscript>
 </main>
 
-<script src="daten/sync-config.js?v=20261208"></script>
-<script src="daten/profil.js?v=20261208"></script>
+<script src="daten/sync-config.js?v=20261224"></script>
+<script src="daten/profil.js?v=20261224"></script>
 <script>
 (function(){
   'use strict';
@@ -591,19 +593,21 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',start);else st
     if(!HP) return '';
     var st=HP.state(), n=HP.name();
     if(!HP.synced) return '<b>Saved on this device only.</b>Syncing between devices is not set up yet.';
+    if(st.status==='locked') return '<b>Sync is locked.</b>Enter the sync password once on this device. Until then your progress is saved here only.';
     if(!n) return '<b>No profile selected.</b>Pick a profile to keep streaks and highscores in sync on all your devices.';
     var t=st.at?new Date(st.at).toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'}):'';
     if(st.status==='loading'||st.status==='saving') return '<b>Syncing …</b>';
     if(st.status==='offline') return '<b>Offline.</b>Your progress is saved here and will sync as soon as you are online again.';
     return '<b>✓ Synced'+(t?' at '+t:'')+'</b>Streaks, daily rounds and highscores are the same on all your devices.';
   }
+  function renderStatus(){ $('#pstat').innerHTML=statusText(); $('#ppwf').hidden=!(HP.synced&&HP.state().status==='locked'); }
   function renderProfile(){
     if(!HP) return;
     var cur=HP.name();
     $('#plist').innerHTML=HP.list().map(function(n,i){
       return '<button class="pbtn'+(n===cur?' on':'')+'" type="button" data-n="'+esc(n)+'"><span class="av" style="background:'+COLORS[i%COLORS.length]+'">'+esc(n.charAt(0).toUpperCase())+'</span>'+esc(n)+(n===cur?'<small>playing now</small>':'')+'</button>';
     }).join('');
-    $('#pstat').innerHTML=statusText();
+    renderStatus();
     $('#pout').hidden=!cur;
   }
   function renderName(){
@@ -612,9 +616,18 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',start);else st
     $('#hello').textContent=n?'Welcome back, '+n:'Welcome to the Hub';
   }
   if(HP){
-    HP.on(function(){ if(current==='profil') $('#pstat').innerHTML=statusText(); });
+    HP.on(function(){ if(current==='profil') renderStatus(); });
     $('#plist').addEventListener('click',function(e){ var b=e.target.closest('.pbtn'); if(b&&b.dataset.n!==HP.name()) { $('#pstat').innerHTML='<b>Switching to '+esc(b.dataset.n)+' …</b>'; HP.choose(b.dataset.n); } });
     $('#padd').addEventListener('submit',function(e){ e.preventDefault(); var v=$('#pname').value.trim(); if(!v) return; HP.add(v); $('#pname').value=''; renderProfile(); });
+    $('#ppwf').addEventListener('submit',function(e){
+      e.preventDefault(); var v=$('#ppw').value, b=$('#ppwf button'); if(!v.trim()||b.disabled) return;
+      b.disabled=true; $('#pstat').innerHTML='<b>Checking …</b>';
+      HP.unlock(v).then(function(r){
+        b.disabled=false;
+        if(r==='ok'){ $('#ppw').value=''; renderProfile(); }
+        else $('#pstat').innerHTML=r==='wrong'?'<b>Wrong password.</b>Please try again.':'<b>Could not check the password.</b>You may be offline, or the Google script is not set up yet.';
+      });
+    });
     $('#pout').addEventListener('click',function(){ HP.choose(''); });
     HP.loadProfiles().then(function(){ if(current==='profil') renderProfile(); });
     renderName();
