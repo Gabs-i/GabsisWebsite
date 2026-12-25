@@ -157,6 +157,9 @@ func ablauf(hwnd, msg, wp, lp uintptr) uintptr {
 			ansicht.GetController().MoveFocus(edge.COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)
 		}
 		return 0
+	case wmGeraet:
+		geraetMelden()
+		return 0
 	case wmDpi:
 		r := (*[4]int32)(*(*unsafe.Pointer)(unsafe.Pointer(&lp)))
 		setWindowPos.Call(hwnd, 0, uintptr(r[0]), uintptr(r[1]), uintptr(r[2]-r[0]), uintptr(r[3]-r[1]), 0x14)
@@ -254,6 +257,8 @@ func main() {
 	c.MessageCallback = func(text string, _ *edge.ICoreWebView2, _ *edge.ICoreWebView2WebMessageReceivedEventArgs) {
 		if text == "ende" && endet {
 			setTimer.Call(fenster, uhrEnde, 1, 0) // nicht mitten im Rückruf schließen
+		} else if text == "geraet" && !endet {
+			geraetAnfrage()
 		} else if daten, ja := strings.CutPrefix(text, "foto:"); ja && !endet {
 			foto(daten)
 		}

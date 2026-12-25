@@ -84,7 +84,7 @@ void main() {
   vec3 f, nebel = uVib < .5 ? vN.rgb : pow(vN.rgb, vec3(2.2));
   if (vArt > .5 && vArt < 1.5) {                    // Wasser spiegelt den Himmel, flach gesehen stärker
     vec3 v = normalize(vW); float fr = .05 + .95 * pow(1. - max(-v.y, 0.), 5.); vec3 h = mix(uHorizont, uZenit, clamp(-v.y * 2., 0., 1.)); if (uVib > .5) h = pow(h, vec3(2.2));
-    f = mix(beleuchte(uVib > .5 ? vec3(.12, .34, .42) : vF * .8), h, clamp(fr, 0., 1.));
+    f = mix(beleuchte(uVib > .5 ? vec3(.12, .34, .42) : vF * .8), h, min(fr, .62));
   } else f = beleuchte(vF);
   aus = vec4(mix(f, nebel, vN.a), 1.);
 }`;
