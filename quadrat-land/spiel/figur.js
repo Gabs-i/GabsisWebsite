@@ -73,7 +73,7 @@ export class Figur {
     this.modell = n.fertig(grafik);
     const arm = new Netz(), a = TEILE[2]; arm.quader(-a.b / 2, -a.h, -a.t / 2, a.b, a.h, a.t, 0, f => { const [b, h] = masse(2, f); return [12 + f, b / T, h / T]; }); lagen(arm, 2, -a.b / 2, -a.h, -a.t / 2, 0, 12); this.arm = arm.fertig(grafik);
     this.tHaut = null; this.ziehe(ladeHaut());
-    this.gier = 0; this.phase = 0; this.gang = 0; this.uhr = 0; this.nass = 0; this.hieb = 1; this.dauer = 0.3;   // hieb: 0..1 Fortschritt eines Schlages, 1 = Ruhe
+    this.gier = 0; this.phase = 0; this.gang = 0; this.uhr = 0; this.nass = 0; this.hieb = 1; this.dauer = 0.3; this.mahl = 0; this.kau = 0; this.rest = 1;   // hieb: 0..1 Fortschritt eines Schlages, 1 = Ruhe
   }
   ziehe(haut) {                                     // Haut anlegen: jede Fläche füllt die linke obere Ecke einer Texturschicht
     const d = new Uint8Array(37 * T * T * 4);
@@ -98,11 +98,12 @@ export class Figur {
     eins(B); schiebe(B, sp.x - g.kx, sp.y - g.ky, sp.z - g.kz); drehY(B, this.gier); skaliere(B, MASS);
     const sitzt = sp.boot !== null, s = sitzt ? 0 : sp.lage, tr = sitzt ? 0 : this.nass * (1 - s), t0 = this.uhr * 4.4;   // s: schwimmt in Bauchlage, tr: tritt auf der Stelle Wasser
     if (s > 0.01) { schiebe(B, 0, 21 * s, 0); drehX(B, -s * (G2 * 0.93 - (sp.kopfNass ? sp.nick : 0))); drehZ(B, Math.sin(sp.zug) * 0.16 * s); schiebe(B, 0, -21 * s, 0); }
-    const a = Math.sin(this.phase) * 0.85 * this.gang, h = this.hieb < 1 ? Math.sin(this.hieb * Math.PI) : 0;
+    const a = Math.sin(this.phase) * 0.85 * this.gang, h = this.hieb < 1 ? Math.sin(this.hieb * Math.PI) : 0, e0 = this.mahl, isst = id && e0 > 0.02;
     let kopf = sp.gier - this.gier; kopf -= Math.round(kopf / 6.283185) * 6.283185;
     for (let p = 0; p < 6; p++) {
       const o = p * 16, t = TEILE[p].achse; kopiere(m, o, B, 0); schiebe(m, t[0], t[1], t[2], o);
-      if (p === 0) { drehY(m, kopf * (1 - s) + Math.sin(sp.zug) * 0.22 * s, o); drehX(m, sp.nick * 0.9 * (1 - s) + s * (sp.kopfNass ? 0.45 : 1.15), o); }
+      if (p === 0) { drehY(m, kopf * (1 - s) + Math.sin(sp.zug) * 0.22 * s, o); drehX(m, sp.nick * 0.9 * (1 - s) + e0 * (Math.sin(this.kau * 27) * 0.07 - 0.05) + s * (sp.kopfNass ? 0.45 : 1.15), o); }
+      else if (isst && p === 2) { drehY(m, 0.62 * e0, o); drehX(m, (1.6 + sp.nick * 0.5 + Math.sin(this.kau * 27) * 0.07) * e0 + (1 - e0) * (sitzt ? 1 : 0.25), o); drehZ(m, 0.04, o); }   // die Hand geht zum Mund
       else if (sitzt && p > 1) { if (p > 3) { drehX(m, 1.38, o); drehZ(m, p === 4 ? 0.1 : -0.1, o); } else { const w = p === 2 ? sp.boot.rechts : sp.boot.links; drehX(m, 1 + Math.cos(w) * 0.42 + (p === 2 ? h * 0.6 : 0), o); drehZ(m, (p === 2 ? 1 : -1) * 0.12, o); } }   // im Boot: Beine ausgestreckt, Arme an den Rudern
       else if (s > 0.02 && p < 4 && p > 1) { const e = p === 2 ? 1 : -1, w = sp.zug + (p === 2 ? 0 : Math.PI); drehX(m, s * (Math.PI - w % 6.2832) + (p === 2 ? h * 1.2 : 0), o); drehZ(m, e * (0.06 + 0.24 * s * Math.max(0, Math.sin(w))), o); }   // Kraulzug: ein Arm nach dem anderen
       else if (s > 0.02 && p > 3) drehX(m, s * Math.sin(sp.zug * 3 + (p === 4 ? 0 : Math.PI)) * 0.34 + (1 - s) * (p === 4 ? -a : a), o);
@@ -113,21 +114,22 @@ export class Figur {
       else if (p > 3) drehX(m, p === 4 ? -a : a, o);
     }
     g.ding(this.modell, m, himmel, glut, this.tHaut);
-    if (id && !sitzt) {
-      const d = this.dinge.knochen, n = this.dinge.hole(id); kopiere(d, 0, m, 32); schiebe(d, 0, -8.5, -2);
-      if (n.wuerfel) { schiebe(d, 0, -0.5, -2.2); drehY(d, 0.78); skaliere(d, 5.4); } else { schiebe(d, 0, 1, -4.4); drehY(d, G2); drehZ(d, -0.35); skaliere(d, 11); }
+    if (id && (!sitzt || isst)) {
+      const d = this.dinge.knochen, n = this.dinge.hole(id), k = 1 - (1 - this.rest) * 0.8; kopiere(d, 0, m, 32); schiebe(d, 0, -8.5, -2);
+      if (n.wuerfel) { schiebe(d, 0, -0.5, -2.2); drehY(d, 0.78); skaliere(d, 5.4); } else { schiebe(d, 0, 1, -4.4); drehY(d, G2); drehZ(d, -0.35 - e0 * 0.5); skaliere(d, 11 * k); }
       this.dinge.zeichne(id, himmel, glut);
     }
     if (sp.rot > 0.5) g.dingTon(0, 0, 0, 0); g.dingEnde();
   }
   // Ich-Ansicht: Arm oder Gegenstand unten rechts, in Kamerakoordinaten
   zeichneHand(id, himmel, glut) {
-    if (this.rudert) return; const g = this.grafik, m = this.dinge.knochen, p = this.hieb, w = Math.sqrt(p), s = p < 1 ? Math.sin(p * Math.PI) : 0, q = p < 1 ? Math.sin(w * Math.PI) : 0, bob = Math.sin(this.phase) * 0.012 * this.gang;
+    const e = id ? this.mahl : 0; if (this.rudert && e < 0.03) return; const g = this.grafik, m = this.dinge.knochen, p = this.hieb, w = Math.sqrt(p), s = p < 1 ? Math.sin(p * Math.PI) : 0, q = p < 1 ? Math.sin(w * Math.PI) : 0, bob = Math.sin(this.phase) * 0.012 * this.gang;
     g.handBeginn(); eins(m); schiebe(m, -0.3 * q + bob, 0.16 * (p < 1 ? Math.sin(w * 6.283) : 0) - Math.abs(bob), -0.16 * s);
     if (!id) { schiebe(m, 0.62, -0.5, -0.78); drehY(m, 0.42 + q * 0.5); drehX(m, 1.95 - s * 0.35); drehZ(m, -0.18); schiebe(m, 0, 0.26, 0); skaliere(m, 0.044); g.ding(this.arm, m, himmel, glut, this.tHaut); }
     else {
       const n = this.dinge.hole(id);
-      if (n.wuerfel) { schiebe(m, 0.56, -0.46, -0.92); drehX(m, -q * 0.9); drehY(m, 0.75 - s * 0.3); skaliere(m, 0.4); } else { schiebe(m, 0.54, -0.27, -0.84); drehY(m, q * 0.4); drehX(m, -q * 0.95); drehY(m, 2.4); drehZ(m, -0.1); skaliere(m, 0.52); }
+      if (n.wuerfel) { schiebe(m, 0.56, -0.46, -0.92); drehX(m, -q * 0.9); drehY(m, 0.75 - s * 0.3); skaliere(m, 0.4); } else {   // beim Essen rückt der Gegenstand vor den Mund und wippt bei jedem Biss
+        const k = Math.sin(this.kau * 27.3) * e; schiebe(m, 0.54 - 0.47 * e, -0.27 + 0.07 * e + k * 0.022, -0.84 + 0.2 * e + k * 0.012); drehY(m, q * 0.4); drehX(m, -q * 0.95 + e * 0.35 + k * 0.07); drehY(m, 2.4 + 0.5 * e); drehZ(m, -0.1 + e * 0.25); skaliere(m, 0.52 * (1 - 0.34 * e) * this.rest); }
       this.dinge.zeichne(id, himmel, glut);
     }
     g.dingEnde();

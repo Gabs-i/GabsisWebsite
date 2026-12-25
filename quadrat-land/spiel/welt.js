@@ -29,7 +29,7 @@ export class Welt {
     this.wartend = [];                              // fertige Netze, die noch auf die GPU müssen
     this.gruppen = new Map(); this.gruppeNr = 0; this.eilt = false;
     this.kennung = 0; this.unterwegs = 0; this.geladen = 0; this.offen = false; this.sitzung = 0;
-    this.mx = 0; this.mz = 0;
+    this.mx = 0; this.mz = 0; this.beiSetzen = null; this.beiInstrument = null;
     // Ladereihenfolge: nach Abstand sortiert
     const p = []; for (let z = -19; z <= 19; z++) for (let x = -19; x <= 19; x++) p.push([x, z, Math.hypot(x, z)]);
     p.sort((a, b) => a[2] - b[2]);
@@ -127,6 +127,7 @@ export class Welt {
   }
   fernAuftrag(m) { const w = this.waehleArbeiter(); this.last[w]++; this.arbeiter[w].postMessage(m); }
   antwort(w, m) {
+    if (m.t === 'instrument') { this.beiInstrument(m); return; }
     this.last[w]--; if (m.t === 'fern') { this.fern(m); return; } this.unterwegs--;
     const c = this.chunkBei(m.cx, m.cz), gilt = m.s === this.sitzung && c !== null && c.kennung === m.k;
     if (m.t === 'gen') {

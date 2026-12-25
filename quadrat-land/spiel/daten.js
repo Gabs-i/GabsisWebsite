@@ -472,6 +472,12 @@ export const SCHMELZEN = new Map([[KUPFERERZ, KUPFERBARREN], [EISENERZ, EISENBAR
 export const SCHMELZZEIT = 8;                                 // Sekunden je Stück
 export const BRENNSTOFF = new Map([[KRISTALLERZ, 320], [KOHLE, 64], [TORF, 24], ...HOLZARTEN.map(h => [h, 16]), ...BRETTER.map(b => [b, 12]), [ZAUN, 8], [ZWEIGE, 4], [STOCK, 4]]); // Brenndauer in Sekunden
 
+// Womit beim Essen gekrümelt wird und was dabei knackt
+const kr = (ids, ...k) => ids.map(i => [i, k]);
+export const KRUEMEL = Object.fromEntries([...kr([APFEL], 'weizen3', 'rot'), ...kr([HEIDELBEEREN, BROMBEEREN], 'tiefenschiefer', 'heidelbeere'), ...kr([PREISELBEEREN, HIMBEEREN], 'rot', 'klatschmohn'), ...kr([KAROTTE], 'kuerbis_seite'), ...kr([ERDAPFEL, OFENERDAPFEL], 'sandstein', 'lehm'), ...kr([BROT, APFELSTRUDEL], 'eiche_bretter', 'weizen3'), ...kr([KAISERSCHMARRN], 'weizen3', 'weiss'),
+  ...kr([FLEISCH_ROH], 'rot', 'lehmziegel'), ...kr([FLEISCH_GEBRATEN], 'grobe_erde', 'laerche_rinde'), ...kr([0, 1, 2, 3].map(i => FISCH_ROH + i), 'kalzit', 'lehmziegel'), ...kr([0, 1, 2, 3].map(i => FISCH_GEBRATEN + i), 'sandstein', 'grobe_erde'), ...kr([MILCHEIMER], 'weiss'), ...kr([HONIG], 'kuerbis_seite', 'weizen3')]);
+export const KNUSPRIG = new Set([APFEL, KAROTTE, ERDAPFEL, BROT, APFELSTRUDEL]);
+
 export const TAGESLAENGE = 1200;  // 20 Minuten
 // Namen der Biome, Reihenfolge wie die Nummern in welt-gen.js
 export const BIOME = ['Wiese', 'Wald', 'Berge', 'Wüste', 'Schneegebiet', 'Seenlandschaft', 'Moor', 'Weitläufige Wiesen', 'Hügelland', 'Alpen', 'Gletscher', 'Fichtenwald', 'Schilfgürtel', 'Buchenwald', 'Mischwald', 'Auwald', 'Zirben- und Lärchenwald', 'Alm', 'Föhrenwald', 'Trockensteppe', 'Streuobstwiese'];

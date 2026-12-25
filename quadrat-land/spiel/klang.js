@@ -90,7 +90,7 @@ const RUFE = [
 ];
 
 export class Klang {
-  constructor() { this.ctx = null; this.puffer = new Map(); this.ox = this.oy = this.oz = 0; this.rx = 1; this.rz = 0; this.stimmen = 0; this.rufAb = 0; this.regler = { gesamt: 70, tiere: 40, bloecke: 70, schritte: 50, sonst: 70 }; this.kanal = null; }
+  constructor() { this.ctx = null; this.puffer = new Map(); this.ox = this.oy = this.oz = 0; this.rx = 1; this.rz = 0; this.stimmen = 0; this.rufAb = 0; this.regler = { gesamt: 70, tiere: 40, bloecke: 70, schritte: 50, sonst: 70, musik: 50 }; this.kanal = null; }
   // Lautstärken von 0 bis 100; 70 ist die Grundeinstellung der Töne
   stelle(r) { this.regler = r; if (this.kanal) for (const k in this.kanal) this.kanal[k].gain.value = (r[k] / 70) ** 1.5; }
   // erst nach einer Eingabe erlaubt
@@ -100,7 +100,7 @@ export class Klang {
     this.ctx = new K();
     this.ziel = this.ctx.createGain(); this.ziel.gain.value = 0.55;
     const k = this.ctx.createDynamicsCompressor(); this.ziel.connect(k); k.connect(this.ctx.destination);
-    this.kanal = {}; for (const n of ['gesamt', 'tiere', 'bloecke', 'schritte', 'sonst']) { this.kanal[n] = this.ctx.createGain(); this.kanal[n].connect(n === 'gesamt' ? this.ziel : this.kanal.gesamt); }
+    this.kanal = {}; for (const n of ['gesamt', 'tiere', 'bloecke', 'schritte', 'sonst', 'musik']) { this.kanal[n] = this.ctx.createGain(); this.kanal[n].connect(n === 'gesamt' ? this.ziel : this.kanal.gesamt); }
     this.stelle(this.regler);
     const lege = (name, d) => { const b = this.ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); this.puffer.set(name, b); };
     for (const s in STOFFE) for (let i = 0; i < 3; i++) {
@@ -109,9 +109,6 @@ export class Klang {
       lege('setz_' + s + i, material({ ...STOFFE[s], dauer: 0.2, abkling: STOFFE[s].abkling * 0.95 }));
     }
     RUFE.forEach((r, i) => { if (r === null) return; lege('ruf' + i, stimme(r)); lege('wehe' + i, stimme({ ...r, teile: r.teile.slice(0, 1).map(([d, , t, l]) => [Math.min(0.28, d), 0, t.map(f => f * 1.35), l]), rau: Math.min(1, (r.rau || 0) + 0.3) })); });
-    lege('essen', material({ dauer: 0.42, tief: 2100, hoch: 420, koerner: 9, abkling: 65 }));
-    lege('schmerz', material({ dauer: 0.24, tief: 700, hoch: 90, koerner: 1, abkling: 22, ton: 130, tonAnteil: 0.25, tonAbkling: 20 }));
-    lege('hieb', material({ dauer: 0.16, tief: 1500, hoch: 350, koerner: 1, abkling: 34 }));
     lege('platsch', material({ dauer: 0.6, tief: 1700, hoch: 260, koerner: 14, abkling: 14 }));
     const klopf = material({ ...STOFFE.holz, dauer: 0.055, koerner: 1, abkling: 120, tonAbkling: 90 }), wirbel = new Float32Array(Math.floor(0.66 * RATE)); for (let i = 0; i < 11; i++) for (let j = 0, o = Math.floor(i * 0.055 * RATE); j < klopf.length && o + j < wirbel.length; j++) wirbel[o + j] += klopf[j] * (0.55 + 0.45 * Math.sin((i + 1) / 12 * Math.PI));
     lege('klopfen', wirbel);
@@ -119,6 +116,16 @@ export class Klang {
     const reihe = (dauer, ...t) => { const a = new Float32Array(Math.floor(dauer * RATE)); for (const [wann, laut, b] of t) for (let i = 0, o = Math.floor(wann * RATE); i < b.length && o + i < a.length; i++) a[o + i] += b[i] * laut; return fertig(a); };
     const knack = (tief, hoch, ab, ton = 0) => material({ dauer: 0.09, tief, hoch, koerner: 1, abkling: ab, ton, tonAnteil: ton ? 0.2 : 0, tonAbkling: 70 });
     { const a = new Float32Array(Math.floor(0.42 * RATE)); let l = 0, h = 0; for (let i = 0; i < a.length; i++) { const t = i / a.length, k = 0.05 + 0.35 * Math.sin(t * Math.PI); l += (rnd() - l) * k; h += (l - h) * 0.06; a[i] = (l - h) * Math.sin(t * Math.PI) ** 2; } lege('wurf', fertig(a)); }
+    // Mensch: kauen, knuspern, trinken, schlucken, Schmerz, Hieb
+    lege('essen', reihe(0.5, ...[0, 0.17, 0.33].map((t, i) => [t, 1 - i * 0.15, material({ dauer: 0.13, tief: 1800, hoch: 320, koerner: 5, abkling: 38 })])));
+    for (let i = 0; i < 3; i++) {
+      lege('kauen' + i, reihe(0.2, [0, 1, material({ dauer: 0.15, tief: 1500 + i * 180, hoch: 260, koerner: 5, abkling: 34 })], [0.05, 0.5, knack(700, 120, 60)]));
+      lege('knuspern' + i, reihe(0.2, [0, 1, material({ dauer: 0.16, tief: 4300 + i * 500, hoch: 800, koerner: 8, abkling: 42 })], [0.01, 0.6, knack(1500, 250, 70)]));
+      lege('trinken' + i, reihe(0.3, [0, 1, stimme({ teile: [[0.09, 0, [240 + i * 20, 170, 330], 1]], formanten: [[420, 4, 1], [1100, 5, 0.4]], hauch: 0.35 })], [0.05, 0.35, material({ dauer: 0.16, tief: 1300, hoch: 350, koerner: 4, abkling: 26 })]));
+    }
+    lege('schluck', reihe(0.4, [0, 1, stimme({ teile: [[0.12, 0, [210, 120, 260], 1]], formanten: [[380, 4, 1], [950, 5, 0.4]], hauch: 0.3 })], [0.03, 0.5, knack(600, 90, 40)]));
+    lege('schmerz', reihe(0.36, [0, 1, stimme({ teile: [[0.24, 0, [215, 235, 170, 130], 1]], formanten: [[620, 5, 1], [1150, 6, 0.7], [2500, 6, 0.25]], rau: 0.3, hauch: 0.35 })], [0, 0.7, knack(650, 80, 32)]));
+    { const a = new Float32Array(Math.floor(0.13 * RATE)); let l = 0, h = 0; for (let i = 0; i < a.length; i++) { const t = i / a.length; l += (rnd() - l) * (0.08 + 0.3 * t); h += (l - h) * 0.05; a[i] = (l - h) * Math.sin(t * Math.PI) ** 2; } lege('hieb', reihe(0.26, [0, 0.7, fertig(a)], [0.085, 1, material({ dauer: 0.13, tief: 900, hoch: 130, koerner: 2, abkling: 36 })])); }
     lege('kurbel', reihe(0.5, ...Array.from({ length: 11 }, (_, i) => [i * 0.042, 0.4 + 0.6 * (i % 2), knack(5200, 1500, 150, 1700 + i * 30)])));
     lege('biss', reihe(0.55, [0, 1, material({ dauer: 0.5, tief: 1500, hoch: 220, koerner: 9, abkling: 17 })], [0.02, 0.5, knack(900, 120, 40, 240)]));
     lege('ruder', reihe(0.7, [0, 0.35, knack(900, 150, 55, 150)], [0.1, 1, material({ dauer: 0.55, tief: 1000, hoch: 180, koerner: 11, abkling: 12 })]));

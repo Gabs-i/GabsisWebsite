@@ -165,9 +165,5 @@ export function baueSymbole(kacheln) {
   });
   document.documentElement.style.setProperty('--symbole', `url(${c.toDataURL()})`);
   document.documentElement.style.setProperty('--symbolmass', `${SPALTEN * 100}% ${c.height / G * 100}%`);
-  // Bodenstreifen für das Hauptmenü aus den eigenen Texturen
-  const b = document.createElement('canvas'); b.width = 64 * 12; b.height = 64 * 4; const h = b.getContext('2d'); h.imageSmoothingEnabled = false;
-  for (let y = 0; y < 4; y++) for (let x = 0; x < 12; x++) { const n = (x * 5 + y * 7 + x * y) % 11; h.drawImage(tafeln[y === 0 ? D.KACHEL.gras_seite : y === 1 ? D.KACHEL.erde : n === 0 ? D.KACHEL.kohleerz : n === 3 && y === 3 ? D.KACHEL.golderz : n === 6 && y === 3 ? D.KACHEL.kristallerz : D.KACHEL.stein], x * 64, y * 64, 64, 64); }
-  document.documentElement.style.setProperty('--boden', `url(${b.toDataURL()})`);
   return { lage, schicht, bilder, zahl: alle.length };
 }

@@ -26,17 +26,19 @@ import { haelt, setzbar } from './pflanzen.js';
 import { Natur, beuteVon, HONIGZEIT, stockSchluessel } from './natur.js';
 import { Angel, RUHT as ANGEL_RUHT } from './angeln.js';
 import { Boote, SITZTIEFE } from './boot.js';
+import { Musik, komponiere } from './musik.js';
+import { Wiki } from './wiki.js';
 /* global __ARBEITER__ */
 
 const $ = id => document.getElementById(id);
-const SEITEN = ['menue', 'neu', 'loeschen', 'laden', 'pause', 'statistik', 'tot', 'einstellungen', 'figur'];
+const SEITEN = ['menue', 'neu', 'loeschen', 'laden', 'pause', 'statistik', 'tot', 'einstellungen', 'figur', 'wiki'];
 const LUFTZEIT = 18, AUGE = 1.62, REICHWEITE = 5, SCHWERKRAFT = 28, PI2 = Math.PI * 2;
 const begrenze = (v, a, b) => v < a ? a : v > b ? b : v;
 const glatt = (a, b, x) => { const t = begrenze((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 let anzeige, fernsicht, grafik, welt, gen, kreaturen, fenster, lage, beute, figur, hautfenster, splitter, wetter, natur, angel, boote;
 const E = new Einstellungen();
-const klang = new Klang(), speicher = new Speicher(), chat = new Chat();
+const klang = new Klang(), musik = new Musik(klang, (n, m) => welt.arbeiter[welt.arbeiter.length - 1].postMessage({ t: 'instrument', n, m })), speicher = new Speicher(), chat = new Chat();
 let zustand = 'menue';                              // menue, laden, spiel, fenster, chat, schlaf, pause, tot
 let akte = null;                                    // Datensatz der offenen Welt
 let kreativ = false, zeit = 0, behaelter = new Map(), behaelterWeg = [], oefen = [], inv = new Faecher(36), wahl = 0, grad = D.GRADE[D.NORMAL];
@@ -70,7 +72,7 @@ function hud(dt) {
 let nameId = -1;
 function nameZeigen() { const id = inv.id[wahl]; if (id === nameId) return; nameId = id; $('name').textContent = id ? D.DINGE[id].name : ''; $('name').style.opacity = id ? 1 : 0; nameZeit = id ? 1.8 : 0; }
 let seite = '';
-function zeige(s0) { seite = s0; for (const s of SEITEN) $(s).style.display = s === s0 ? 'flex' : 'none'; }
+function zeige(s0) { seite = s0; for (const s of SEITEN) $(s).style.display = s === s0 ? 'flex' : 'none'; $('buehne').style.display = s0 === 'laden' || (s0 && zustand === 'menue') ? 'block' : 'none'; }
 
 let fpsN = 0, fpsT = 0;
 function messen(jetzt) {
@@ -114,8 +116,8 @@ async function menue() {
 // Tastenübersicht im Hauptmenü, folgt der eigenen Belegung
 function tastenZeigen() {
   const n = a => E.name(a), e = $('tastenliste'); e.textContent = '';
-  for (const [t, d] of [[`${n('vor')} ${n('links')} ${n('zurueck')} ${n('rechts')}, Maus`, 'Bewegen, umsehen'], [n('sprinten') + ` oder zweimal ${n('vor')}`, 'Sprinten – zu Fuß, beim Schwimmen und beim Fliegen'], [n('springen'), `Springen, schwimmen; im Kreativmodus zweimal: fliegen (${n('sinken')}: sinken)`],
-    ['Linke / rechte Maustaste', 'Abbauen, angreifen / setzen, benutzen, essen'], [n('inventar'), 'Inventar'], [`${n('fach1')}–${n('fach9')}, Mausrad`, 'Schnellleiste'], [n('ansicht'), 'Ansicht: Augen, von hinten, von vorne'], [n('chat'), 'Chat, Befehle mit /hilfe'], [`${n('foto')} / ${n('leistung')}`, 'Screenshot / Koordinaten und Leistung'], ['Esc', 'Pause']]) {
+  for (const [t, d] of [[`${n('vor')} ${n('links')} ${n('zurueck')} ${n('rechts')}, Maus`, 'Bewegen, umsehen'], [n('sprinten') + ` oder zweimal ${n('vor')}`, 'Sprinten, auch beim Schwimmen und Fliegen; im Boot: aussteigen'], [n('springen'), `Springen, schwimmen; im Kreativmodus zweimal: fliegen (${n('sinken')}: sinken)`],
+    ['Linke / rechte Maustaste', 'Abbauen, angreifen / setzen, benutzen, füttern; halten: essen'], [n('inventar'), 'Inventar'], [`${n('fach1')}–${n('fach9')}, Mausrad`, 'Schnellleiste'], [n('ansicht'), 'Ansicht: Augen, von hinten, von vorne'], [n('chat'), 'Chat, Befehle mit /hilfe'], [`${n('foto')} / ${n('leistung')}`, 'Screenshot / Koordinaten und Leistung'], ['Esc', 'Pause']]) {
     const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = t; b.textContent = d; e.append(a, b);
   }
 }
@@ -131,7 +133,7 @@ async function erstellen() {
 let wartetAufStart = false;
 async function laden(id) {
   if (zustand === 'laden') return;
-  zustand = 'laden'; zeige('laden'); $('ladeB').style.transform = 'scaleX(0)';
+  musik.ende(1.5); musik.pause = 9; zustand = 'laden'; zeige('laden'); $('ladeB').style.transform = 'scaleX(0)';
   const d = await speicher.lade(id); akte = d.welt;
   kreativ = akte.modus === 'kreativ'; zeit = akte.zeit; wahl = akte.wahl || 0; inv.lade(akte.inventar);
   behaelter = new Map(); behaelterWeg = [];
@@ -179,7 +181,7 @@ function startSuchen() {
 async function verlassen() {
   if (zustand === 'laden') return;
   // Die Schleife muss schon vor dem Speichern stehen: sonst hält sie „laden“ für einen fertigen Ladevorgang und fängt die Maus wieder ein
-  zustand = 'laden'; laeuft = false; loslassen(); await sichern(); welt.schliesse(); kreaturen.lade([]); beute.leeren(); boote.lade([]); angel.weg(); spieler.boot = null; akte = null; klang.start(); await menue();
+  zustand = 'laden'; laeuft = false; loslassen(); await sichern(); welt.schliesse(); kreaturen.lade([]); beute.leeren(); boote.lade([]); angel.weg(); spieler.boot = null; akte = null; klang.start(); musik.ende(1.5); musik.pause = 4; await menue();
 }
 
 // ---------- Speichern ----------
@@ -225,8 +227,8 @@ function pause() {
   if (zustand !== 'spiel') return;
   zustand = 'pause'; loslassen(); zeige('pause'); $('pSichern').textContent = 'Speichern'; klang.halt(); sichern().catch(() => {});
 }
-function fensterAuf(art, b) { zustand = 'fenster'; $('unten').style.visibility = 'hidden'; loslassen(); fenster.oeffne(art, inv, b || null, kreativ); if (art === 'truhe') klang.spiele('truhe', 0.6, 1); }
-function fensterZu(weiter) { if (fenster.art === 'truhe') klang.spiele('truhe', 0.5, 0.85); fenster.schliesse(); $('unten').style.visibility = ''; zustand = 'spiel'; if (weiter) fange(); }
+function fensterAuf(art, b) { zustand = 'fenster'; $('unten').style.display = 'none'; loslassen(); fenster.oeffne(art, inv, b || null, kreativ); if (art === 'truhe') klang.spiele('truhe', 0.6, 1); }
+function fensterZu(weiter) { if (fenster.art === 'truhe') klang.spiele('truhe', 0.5, 0.85); fenster.schliesse(); $('unten').style.display = ''; zustand = 'spiel'; if (weiter) fange(); }
 function sterben() { if (zustand === 'fenster') fensterZu(false); if (zustand === 'chat') chatZu(false); zustand = 'tot'; loslassen(); zeige('tot'); sichern().catch(() => {}); }
 
 // ---------- Schwierigkeit, Modus, Statistik ----------
@@ -238,14 +240,17 @@ function setzeModus(k) {
   $('pUeber').setAttribute('aria-pressed', !k); $('pKreativ').setAttribute('aria-pressed', k);
 }
 // Einstellungen und Figur: Unterseiten von Hauptmenü und Pause
-function einstellungenAuf() { E.abbrechen(); E.zeige(); zeige('einstellungen'); }
-function unterseiteZu() { E.abbrechen(); if (zustand === 'pause') zeige('pause'); else { tastenZeigen(); zeige('menue'); } }
+function einstellungenAuf() { E.abbrechen(); E.zeige(); zeige('einstellungen'); klang.start(); }   // die Töne laufen hier weiter, damit man die Lautstärke gleich hört
+function unterseiteZu() { E.abbrechen(); if (zustand === 'pause') { klang.halt(); zeige('pause'); } else { tastenZeigen(); zeige('menue'); } }
+let wiki = null, wikiAusChat = false;
+function wikiAuf(ausChat) { wikiAusChat = ausChat; E.abbrechen(); if (!wiki) wiki = new Wiki(lage, { taste: a => E.name(a), hilfe }); zeige('wiki'); wiki.oeffne(); }
+function wikiZu() { if (wikiAusChat) spielen(); else einstellungenAuf(); }
 function zaehle(was, id, n) { const s = akte.statistik[was]; s[id] = (s[id] || 0) + n; }
 const ZAHL = new Intl.NumberFormat('de-DE');
 let statistikAusChat = false;
 function statistikAuf(ausChat) {
   statistikAusChat = ausChat; const s = akte.statistik, e = $('sListe'); e.textContent = '';
-  $('sMeter').textContent = ZAHL.format(Math.floor(s.meter)) + ' m';
+  $('sWerte').textContent = ''; for (const [t, w] of [['Gereist', ZAHL.format(Math.floor(s.meter)) + ' m'], ['Gerudert', ZAHL.format(Math.floor(s.rudern)) + ' m'], ['Geerntet', ZAHL.format(s.geerntet)], ['Fische', ZAHL.format(s.gefischt)], ['Nachwuchs', ZAHL.format(s.nachwuchs)]]) { const d = document.createElement('div'), b = document.createElement('b'); b.textContent = w; d.append(b, t); $('sWerte').append(d); }
   const summe = id => (s.abgebaut[id] || 0) + (s.gesetzt[id] || 0) + (s.hergestellt[id] || 0);
   const ids = D.DINGE.filter(d => d && summe(d.id)).map(d => d.id).sort((a, b) => summe(b) - summe(a) || a - b);
   $('sKopf').style.display = ids.length ? '' : 'none'; $('sLeer').style.display = ids.length ? 'none' : '';
@@ -263,7 +268,7 @@ function statistikZu() { if (statistikAusChat) spielen(); else zeige('pause'); }
 function chatAuf() { zustand = 'chat'; loslassen(); chat.auf(); }
 function chatZu(weiter) { chat.zu(); zustand = 'spiel'; if (weiter) fange(); }
 const ohnePunkte = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[\s\-_]/g, '');
-const hilfe = () => ['/hilfe', '/speichern', '/menü – speichern und zum Hauptmenü', '/sicht 4 bis 16 – Sichtweite', '/schwierigkeit friedlich, leicht, normal oder schwer', '/statistik', `/foto – Screenshot (auch ${E.name('foto')})`,
+const hilfe = () => ['/hilfe', '/speichern', '/menü – speichern und zum Hauptmenü', '/sicht 4 bis 16 – Sichtweite', '/schwierigkeit friedlich, leicht, normal oder schwer', '/statistik', '/wiki – alles über das Spiel', `/foto – Screenshot (auch ${E.name('foto')})`,
   '/zeit tag oder nacht', '/modus kreativ oder überleben', '/tp x y z – ohne Zahlen: eigene Position zeigen', '/gib Name Anzahl – zum Beispiel /gib Steinziegel 20'];
 const BEFEHLE = {
   hilfe() { for (const h of hilfe()) chat.zeile(h, 25); },
@@ -272,6 +277,7 @@ const BEFEHLE = {
   sicht(w) { const v = +w[0]; if (!Number.isInteger(v) || v < 4 || v > 16) return 'Die Sichtweite geht von 4 bis 16, zum Beispiel: /sicht 12'; E.setze('grafik', 'sicht', v); chat.zeile(`Sichtweite: ${v} Chunks`); },
   schwierigkeit(w) { const i = D.GRADE.findIndex(g => ohnePunkte(g.name) === ohnePunkte(w[0] || '')); if (i < 0) return 'Möglich sind: friedlich, leicht, normal, schwer'; setzeGrad(i); chat.zeile('Schwierigkeit: ' + D.GRADE[i].name); },
   statistik() { pause(); statistikAuf(true); },
+  wiki() { pause(); wikiAuf(true); },
   foto() { fotoWunsch = true; },
   zeit(w) { const t = ohnePunkte(w[0] || ''); if (t !== 'tag' && t !== 'nacht') return 'Möglich sind: /zeit tag und /zeit nacht'; zeit = t === 'tag' ? 0.1 : 0.56; chat.zeile(t === 'tag' ? 'Es ist Tag.' : 'Es ist Nacht.'); },
   modus(w) { const m = ohnePunkte(w[0] || ''), k = m === 'kreativ' || m === 'kreativmodus'; if (!k && m !== 'ueberleben' && m !== 'ueberlebensmodus') return 'Möglich sind: /modus kreativ und /modus überleben'; setzeModus(k); chat.zeile(k ? 'Kreativmodus' : 'Überlebensmodus'); },
@@ -336,7 +342,7 @@ function bewegeSpieler(dt) {
   if (!welt.bereit(Math.floor(p.x), Math.floor(p.z))) { p.vx = p.vy = p.vz = 0; return; }
   const spielt = zustand === 'spiel';
   let vor = spielt ? (an('vor') ? 1 : 0) - (an('zurueck') ? 1 : 0) : 0, quer = spielt ? (an('rechts') ? 1 : 0) - (an('links') ? 1 : 0) : 0;
-  if (p.boot) { rudern(p, vor, quer, spielt && an('sinken')); return; }
+  if (p.boot) { rudern(p, vor, quer); return; }
   if (!an('vor')) p.sprint = false;
   const l = Math.hypot(vor, quer); if (l > 1) { vor /= l; quer /= l; }
   const rennt = spielt && (an('sprinten') || p.sprint) && vor > 0 && (kreativ || p.hunger > 0), hoch = spielt && an('springen'), runter = spielt && an('sinken');
@@ -393,12 +399,12 @@ function aufprall(p, fall) {
   if (D.BLOECKE[b]) klang.stoff('bruch', D.BLOECKE[b].klang, p.x, p.y, p.z, 0.6);
   const n = Math.floor((h - 3.6) * grad.sturz * (weich ? 0.5 : 1)); if (n > 0) p.verletze(n, 0, 0);
 }
-function rudern(p, vor, quer, raus) {
+function rudern(p, vor, quer) {
   const b = p.boot; steuer.vor = vor; steuer.quer = quer; steuer.boot = b; p.nass = p.kopfNass = p.schwimmt = p.sprint = p.fliegt = false; p.lage = 0; p.amBoden = true;
-  p.vx = b.vx; p.vz = b.vz; p.vy = 0; p.x = b.x; p.y = b.y - SITZTIEFE; p.z = b.z; p.gier += b.gier - b.alt; b.alt = b.gier; if (raus) aussteigen();
+  p.vx = b.vx; p.vz = b.vz; p.vy = 0; p.x = b.x; p.y = b.y - SITZTIEFE; p.z = b.z; p.gier += b.gier - b.alt; b.alt = b.gier;
 }
 const steuer = { boot: null, vor: 0, quer: 0 };
-function einsteigen(b) { const p = spieler; p.boot = b; b.alt = b.gier; p.vx = p.vy = p.vz = 0; p.schwimmt = false; angel.weg(); abbau.an = false; abbau.riss = -1; klang.stoff('setz', 'holz', b.x, b.y, b.z, 0.6); melde(`Aussteigen mit ${E.name('sinken')}`); }
+function einsteigen(b) { const p = spieler; p.boot = b; b.alt = b.gier; p.vx = p.vy = p.vz = 0; p.schwimmt = false; angel.weg(); abbau.an = false; abbau.riss = -1; klang.stoff('setz', 'holz', b.x, b.y, b.z, 0.6); melde(`Aussteigen mit ${E.name('sprinten')}`); }
 function aussteigen() {                             // möglichst ans Ufer, sonst ins Wasser neben das Boot
   const p = spieler, b = p.boot; if (!b) return; p.boot = null; steuer.boot = null; let gut = null, wert = -1;
   for (let i = 0; i < 16; i++) for (const r of [1.1, 1.6, 2.1]) for (const h of [0, 1, -1]) {
@@ -574,8 +580,26 @@ function wasserVor() {
   const p = spieler, bis = treffer.da ? Math.min(REICHWEITE, treffer.weit) : REICHWEITE;
   for (let d = 0; d < bis; d += 0.05) { const x = Math.floor(p.x + fx * d), y = Math.floor(p.y + AUGE + fy * d), z = Math.floor(p.z + fz * d); if (D.NASS[welt.roh(x, y, z)]) return [x, y, z]; } return null;
 }
+// Essen: rechte Maustaste halten. Das Essen wandert zum Mund, bei jedem Biss fliegen Krümel, geschluckt wird am Ende
+const mahl = { an: false, id: 0, wahl: 0, zeit: 0, biss: 0 };
+function essenSchritt(dt) {
+  if (mahl.an && (!mausR || zustand !== 'spiel' || wahl !== mahl.wahl || inv.id[wahl] !== mahl.id)) mahl.an = false;
+  figur.mahl += ((mahl.an ? 1 : 0) - figur.mahl) * Math.min(1, dt * (mahl.an ? 11 : 8)); if (!mahl.an) { figur.rest += (1 - figur.rest) * Math.min(1, dt * 12); return; }
+  const p = spieler, ding = D.DINGE[mahl.id], fluessig = mahl.id === D.MILCHEIMER; mahl.zeit += dt; figur.kau = mahl.zeit;
+  if (!fluessig) { const z = 1 - Math.min(0.5, Math.floor(mahl.zeit / 0.23) * 0.085); figur.rest += (z - figur.rest) * Math.min(1, dt * 18); }
+  if (mahl.zeit >= mahl.biss) {
+    mahl.biss += fluessig ? 0.32 : 0.23; klang.spiele((fluessig ? 'trinken' : D.KNUSPRIG.has(mahl.id) ? 'knuspern' : 'kauen') + Math.floor(Math.random() * 3), 0.7, 0.92 + Math.random() * 0.16);
+    const licht = lichtUm(Math.floor(p.x), Math.floor(p.y + AUGE), Math.floor(p.z)), weit = ansicht > 0 ? 0.34 : 0.5, c = Math.cos(p.nick), kacheln = D.KRUEMEL[mahl.id] || ['weizen3'], tief = ansicht > 0 ? 0.16 : 0.2;
+    for (let i = 0; i < (fluessig ? 3 : 6); i++) splitter.neu(p.x + fx * weit + (Math.random() - 0.5) * 0.14, p.y + AUGE + fy * weit - tief * c, p.z + fz * weit + (Math.random() - 0.5) * 0.14, fx * 0.7 + (Math.random() - 0.5) * 1.3 + p.vx, 0.5 + Math.random() * 1.1, fz * 0.7 + (Math.random() - 0.5) * 1.3 + p.vz, 0.35 + Math.random() * 0.4, 0.018 + Math.random() * 0.018, D.KACHEL[kacheln[i % kacheln.length]], licht);
+  }
+  if (mahl.zeit < ESSZEIT) return;
+  mahl.an = false; setzPause = 0.35; klang.spiele('schluck', 0.8, 0.95 + Math.random() * 0.1); if (kreativ) return;
+  p.hunger = Math.min(20, p.hunger + ding.nahrung); if (ding.rest) tausche(ding.rest); else inv.setze(wahl, mahl.id, inv.n[wahl] - 1); geaendert = true;
+}
+const ESSZEIT = 1.5;
 function benutzen(neu) {
   const t = treffer, id = inv.id[wahl], ding = D.DINGE[id];
+  if (mahl.an) return;
   if (spieler.boot && id !== D.ANGEL && !(ding && ding.nahrung)) return;
   if (kreaturen.treffer && ding && amTier(kreaturen.treffer, id, ding)) return;
   if (neu && boote.treffer && id !== D.BOOT) { einsteigen(boote.treffer); return; }
@@ -600,8 +624,8 @@ function benutzen(neu) {
   if (t.da && !kreaturen.treffer && amBlock(t, id, ding, neu)) return;
   if (!ding || amWasser(id, neu)) return;
   if (ding.nahrung) {
-    if (kreativ || spieler.hunger >= 19.5) return;
-    spieler.hunger = Math.min(20, spieler.hunger + ding.nahrung); if (ding.rest) tausche(ding.rest); else inv.setze(wahl, id, inv.n[wahl] - 1); klang.spiele('essen', 0.8, 0.95 + Math.random() * 0.1); setzPause = 0.8; figur.schlag(0.4); return;
+    if (!kreativ && spieler.hunger >= 19.5) { if (neu) melde('Du bist satt'); return; }
+    if (!mahl.an) { mahl.an = true; mahl.id = id; mahl.wahl = wahl; mahl.zeit = 0; mahl.biss = 0.22; } return;
   }
   if (ding.ei !== undefined) {
     if (!t.da || (t.nx === 0 && t.ny === 0 && t.nz === 0)) return;
@@ -695,7 +719,7 @@ function himmelStellen(dt) {
 // ---------- Spielschleife ----------
 let schleife = 0;                                   // nur die zuletzt gestartete Schleife läuft weiter
 function starte() { if (laeuft) return; laeuft = true; vorher = performance.now(); const n = ++schleife, naechstes = t => { if (!laeuft || n !== schleife) return; requestAnimationFrame(naechstes); bild(t); }; requestAnimationFrame(naechstes); }
-let ruhe = 0;
+let ruhe = 0, musikUhr = 0, dunkelZeit = 0;
 // Bleibt das Bild längere Zeit unter 50 FPS, sinkt die Auflösung schrittweise; läuft es wieder flüssig, steigt sie. Bringt das nichts, wird stattdessen
 // in zwei Stufen Fernsicht, Bewuchs und Schatten zurückgenommen, bis die Einstellungen geändert werden oder das Spiel neu startet.
 const takt = { t: 0, n: 0, gut: 0, zuvor: 0, schritte: 0, sperre: 0, gestiegen: false, spar: 0 };
@@ -742,6 +766,7 @@ function schritt(dt, jetzt) {
   }
   wetter.spalten(welt, gen, p.x, p.y + AUGE, p.z, dt); klang.regen(wetter.hier === 1 && !p.kopfNass ? wetter.staerke * (0.12 + 0.88 * (welt.lichtBei(Math.floor(p.x), Math.floor(p.y + AUGE), Math.floor(p.z)) >> 4) / 15) : 0);
   klang.hoerer(p.x, p.y + AUGE, p.z, p.gier);
+  if ((musikUhr += dt) > 0.4) { gen.spalte(Math.floor(p.x), Math.floor(p.z)); dunkelZeit = welt.lichtBei(Math.floor(p.x), Math.floor(p.y + AUGE), Math.floor(p.z)) >> 4 === 0 ? dunkelZeit + musikUhr : 0; musik.schritt(musikUhr, gen.biom, zeit, dunkelZeit > 9); musikUhr = 0; }
   const ey = p.y + AUGE, cn = Math.cos(p.nick); fx = -Math.sin(p.gier) * cn; fy = Math.sin(p.nick); fz = -Math.cos(p.gier) * cn;
   strahl(welt, p.x, ey, p.z, fx, fy, fz, REICHWEITE);
   kreaturen.ziele(p.x, ey, p.z, fx, fy, fz, Math.min(4, treffer.da ? treffer.weit : 4));
@@ -750,8 +775,10 @@ function schritt(dt, jetzt) {
     if (kreaturen.treffer || boote.treffer) { abbau.an = false; abbau.riss = -1; if ((mausL || klickL) && hiebPause <= 0) angreifen(); } else abbauen(dt);
     klickL = false;                                 // kurze Klicks zählen auch zwischen zwei Bildern
     if (mausNeu || (mausR && setzPause <= 0)) { const neu = mausNeu; mausNeu = false; benutzen(neu); }
+    essenSchritt(dt);
     if (zustand === 'spiel') strahl(welt, p.x, ey, p.z, fx, fy, fz, REICHWEITE);
   }
+  else essenSchritt(dt);
   if (zustand === 'fenster') fenster.auffrischen(false);
   hud(dt); chat.schritt(dt); zeichne(ey, dt); messen(jetzt);
   if (fotoWunsch) { fotoWunsch = false; foto(); }  // direkt nach dem Zeichnen, sonst ist die Leinwand leer
@@ -790,6 +817,7 @@ const RUTE = [0.397, -0.085, 1.02];
 // ---------- Eingabe ----------
 let letzteVor = 0;
 function eingaben() {
+  setInterval(() => { if (zustand === 'menue' && !document.hidden) musik.schritt(0.4, 7, 0.2, false); }, 400); addEventListener('pointerdown', () => { if (zustand === 'menue') klang.start(); });   // auch das Hauptmenü hat Musik
   addEventListener('contextmenu', e => e.preventDefault());
   addEventListener('keydown', e => {
     const c = norm(e.code), a = E.aktion(c), imMenue = zustand === 'menue' || zustand === 'pause';
@@ -805,6 +833,7 @@ function eingaben() {
       if (e.repeat) return;
       taste[c] = true;
       if (c === 'Escape') pause();
+      else if (spieler.boot && (a === 'sprinten' || a === 'sinken')) { taste[c] = false; aussteigen(); }
       else if (a === 'inventar') fensterAuf('inventar');
       else if (a === 'chat') chatAuf();
       else if (a === 'ansicht') { ansicht = (ansicht + 1) % 3; }
@@ -814,7 +843,7 @@ function eingaben() {
     } else if (zustand === 'fenster' && !e.repeat && (a === 'inventar' || c === 'Escape')) { e.preventDefault(); fensterZu(true); }
     else if (zustand === 'fenster' && !e.repeat && a.startsWith('fach')) fenster.tausche(+a[4] - 1);
     else if (imMenue && c === 'Escape' && !e.repeat) {
-      e.preventDefault(); if (seite === 'statistik') statistikZu(); else if (seite === 'einstellungen' || seite === 'figur') unterseiteZu(); else if (seite === 'neu' || seite === 'loeschen') zeige('menue'); else if (zustand === 'pause') spielen();
+      e.preventDefault(); if (seite === 'statistik') statistikZu(); else if (seite === 'wiki') wikiZu(); else if (seite === 'einstellungen' || seite === 'figur') unterseiteZu(); else if (seite === 'neu' || seite === 'loeschen') zeige('menue'); else if (zustand === 'pause') spielen();
     }
   });
   addEventListener('keyup', e => { taste[norm(e.code)] = false; });
@@ -846,16 +875,17 @@ function eingaben() {
   $('pSichern').onclick = () => { const b = $('pSichern'); b.textContent = 'Speichert …'; sichern().then(() => { b.textContent = 'Gespeichert'; }, () => { b.textContent = 'Speichern fehlgeschlagen'; }); };
   $('tWeiter').onclick = () => { auferstehen(); kreaturen.leeren(); zustand = 'laden'; zeige('laden'); };
   $('pUeber').onclick = () => setzeModus(false); $('pKreativ').onclick = () => setzeModus(true);
-  $('bEinstellungen').onclick = $('pEinstellungen').onclick = einstellungenAuf; $('eZurueck').onclick = $('fAbbrechen').onclick = unterseiteZu;
+  $('bEinstellungen').onclick = $('pEinstellungen').onclick = einstellungenAuf; $('eZurueck').onclick = $('fAbbrechen').onclick = unterseiteZu; $('eWiki').onclick = () => wikiAuf(false); $('wZurueck').onclick = wikiZu;
   $('bFigur').onclick = () => { zeige('figur'); hautfenster.oeffne(figur.haut); };
   $('fFertig').onclick = () => { try { merkeHaut(hautfenster.d); } catch (e) { fehler(e); return; } figur.ziehe(hautfenster.d.slice()); unterseiteZu(); };
-  E.baue(); E.beiAenderung = einstellen; einstellen(); ladeBelegung().then(() => { E.zeige(); tastenZeigen(); });
+  E.baue(); E.beiRegler = (g, n) => { if (g !== 'toene') return; if (n === 'tiere') klang.bei('ruf3', klang.ox, klang.oy, klang.oz, 0.6, 'tiere'); else if (n === 'schritte') klang.stoff('schritt', 'gras', klang.ox, klang.oy, klang.oz, 0.5); else if (n === 'bloecke') klang.stoff('bruch', 'stein', klang.ox, klang.oy, klang.oz, 0.8); else if (n !== 'musik') klang.spiele('klick', 0.8, 1); };
+  E.beiAenderung = einstellen; einstellen(); ladeBelegung().then(() => { E.zeige(); tastenZeigen(); });
   $('bild').addEventListener('webglcontextlost', e => { e.preventDefault(); if (akte) sichern().catch(() => {}); fehler(new Error('Die Grafikkarte hat die Verbindung verloren. Bitte das Spiel neu starten.')); });
 }
 function einstellen() { takt.spar = takt.schritte = takt.gut = takt.sperre = 0; grafik.auto = 1; wendeAn(); }
 function wendeAn() {                                // Einstellungen anwenden
   const g = E.w.grafik; if (welt.sichtweite !== g.sicht) welt.setzeSichtweite(g.sicht);
-  const spar = takt.spar; fernsicht.reichweite = g.fern ? Math.max(Math.min(g.fern, [2500, 900, 500][spar]), g.sicht * 16 + 200) : 0; fernsicht.uhr = 0; grafik.schaerfe = g.schaerfe / 100; grafik.pflanzenWeit = Math.min(g.pflanzen, [16, 6, 4][spar]); grafik.mindest = 0.006 + g.helligkeit * 0.0012; grafik.schattenWeit = spar > 1 ? Math.min(g.schatten, 32) : g.schatten; grafik.voll = g.hell ? 1 : 0; grafik.stil = g.stil; grafik.gamma = g.helligkeit / 125; grafik.weich = g.weich ? 1 : 0; grafik.buschig = g.laub && spar < 2; klang.stelle(E.w.toene);
+  const spar = takt.spar; fernsicht.reichweite = g.fern ? Math.max(Math.min(g.fern, [2500, 900, 500][spar]), g.sicht * 16 + 200) : 0; fernsicht.uhr = 0; grafik.schaerfe = g.schaerfe / 100; grafik.pflanzenWeit = Math.min(g.pflanzen, [16, 6, 4][spar]); grafik.mindest = 0.006 + g.helligkeit * 0.0012; grafik.schattenWeit = spar > 1 ? Math.min(g.schatten, 32) : g.schatten; grafik.voll = g.hell ? 1 : 0; grafik.stil = g.stil; grafik.gamma = g.helligkeit / 125; grafik.weich = g.weich ? 1 : 0; grafik.buschig = g.laub && spar < 2; klang.stelle(E.w.toene); musik.stelle(E.w.toene.musikAn);
 }
 function fehler(e) { laeuft = false; if (document.pointerLockElement) document.exitPointerLock(); $('fehler').style.display = 'block'; $('fehler').textContent = 'Es ist ein Fehler aufgetreten:\n\n' + (e && e.message || e); console.error(e); }
 
@@ -866,10 +896,10 @@ async function anfang() {
   await speicher.oeffne();
   grafik = new Grafik($('bild')); const symbole = baueSymbole(grafik.kacheln); lage = symbole.lage; grafik.dingBilder(symbole.bilder, symbole.zahl);
   const dinge = new Dinge(grafik, symbole); beute = new Beute(dinge); figur = new Figur(grafik, dinge); hautfenster = new Hautfenster(); splitter = new Splitter(grafik); wetter = new Wetter(grafik);
-  anzeige = new Anzeige($('werte')); welt = new Welt(grafik, __ARBEITER__); fernsicht = new Fernsicht(grafik, welt); { const farben = blockfarben(grafik.kacheln, KACHELMASS); for (const a of welt.arbeiter) a.postMessage({ t: 'farben', farben }); } kreaturen = new Kreaturen(grafik, klang); boote = new Boote(grafik, splitter, klang); angel = new Angel(grafik, splitter, klang); natur = new Natur(welt, dinge, { stuetze, wirf, klang: (s, x, y, z) => klang.stoff('bruch', s, x, y, z, 0.5), belegt: (x, y, z) => { const p = spieler; return kreaturen.imWeg(x, y, z) || (Math.abs(p.x - x - 0.5) < 0.85 && Math.abs(p.z - z - 0.5) < 0.85 && p.y < y + 12 && p.y + p.h > y); }, hoch: hebe, raeume: (x, y, z) => { const b = welt.roh(x, y, z); entferne(x, y, z, D.ART[b], !kreativ); } });
+  anzeige = new Anzeige($('werte')); welt = new Welt(grafik, __ARBEITER__); fernsicht = new Fernsicht(grafik, welt); { const farben = blockfarben(grafik.kacheln, KACHELMASS); for (const a of welt.arbeiter) a.postMessage({ t: 'farben', farben }); } kreaturen = new Kreaturen(grafik, klang); welt.beiInstrument = m => musik.nimm(m); boote = new Boote(grafik, splitter, klang); angel = new Angel(grafik, splitter, klang); natur = new Natur(welt, dinge, { stuetze, wirf, klang: (s, x, y, z) => klang.stoff('bruch', s, x, y, z, 0.5), belegt: (x, y, z) => { const p = spieler; return kreaturen.imWeg(x, y, z) || (Math.abs(p.x - x - 0.5) < 0.85 && Math.abs(p.z - z - 0.5) < 0.85 && p.y < y + 12 && p.y + p.h > y); }, hoch: hebe, raeume: (x, y, z) => { const b = welt.roh(x, y, z); entferne(x, y, z, D.ART[b], !kreativ); } });
   kreaturen.herz = (x, y, z) => splitter.herz(x, y, z, 240); kreaturen.beiEi = w => wirf(D.HUEHNEREI, 1, w.x, w.y + 0.2, w.z); kreaturen.beiNachwuchs = (art, da) => { if (da) { akte.statistik.nachwuchs++; geaendert = true; } else melde('Für ein Jungtier ist kein Platz'); }; kreaturen.platsch = (x, y, z, wucht) => { splitter.platsch(x, y, z, 220, wucht); if (wucht > 0.25) klang.bei('platsch', x, y, z, 0.25, 'tiere', 1.5); }; kreaturen.blase = (x, y, z) => splitter.blase(x, y, z, 200); kreaturen.staub = (x, y, z) => { const b = welt.roh(Math.floor(x), Math.floor(y - 0.3), Math.floor(z)); if (D.FEST[b]) splitter.neu(x, y + 0.05, z, (Math.random() - 0.5) * 2, 1.2 + Math.random(), (Math.random() - 0.5) * 2, 0.5, 0.06, splitter.kachel(D.ART[b]), welt.lichtBei(Math.floor(x), Math.floor(y), Math.floor(z))); }; fenster = new Fenster(lage, klang); fenster.beiHerstellung = (id, n) => zaehle('hergestellt', id, n); fenster.beiRest = (id, n) => wirf(id, n, spieler.x, spieler.y + 1, spieler.z);
   for (let i = 0; i < 9; i++) { const f = new Fach(lage); $('leiste').append(f.e); leiste.push(f); }
   eingaben(); await menue();
-  if (__TEST__) window.T = { spieler, get fern() { return fernsicht; }, get welt() { return welt; }, get zustand() { return zustand; }, get inv() { return inv; }, kreaturen, grafik, fenster, D, treffer, behaelter: () => behaelter, zeit(v) { if (v !== undefined) zeit = v; return zeit; }, frei, sichern, klang, chat, ARTEN, TUN, get kreativ() { return kreativ; }, get nacht() { return nacht; }, get gen() { return gen; }, taste, E, beute, figur, hautfenster, abbau, splitter, wetter, get mausL() { return mausL; }, benutzen, brich, melde, setzbar, haelt, get ansicht() { return ansicht; }, akte: () => akte, wahl(v) { wahl = v; }, get natur() { return natur; }, get angel() { return angel; }, get boote() { return boote; }, einsteigen, maus(l, r) { mausL = l; mausNeu = r && !mausR; mausR = r; }, schritt };
+  if (__TEST__) window.T = { spieler, get fern() { return fernsicht; }, get welt() { return welt; }, get zustand() { return zustand; }, get inv() { return inv; }, kreaturen, grafik, fenster, D, treffer, behaelter: () => behaelter, zeit(v) { if (v !== undefined) zeit = v; return zeit; }, frei, sichern, klang, chat, ARTEN, TUN, get kreativ() { return kreativ; }, get nacht() { return nacht; }, get gen() { return gen; }, taste, E, beute, figur, hautfenster, abbau, splitter, wetter, get mausL() { return mausL; }, benutzen, brich, melde, setzbar, haelt, get ansicht() { return ansicht; }, akte: () => akte, wahl(v) { wahl = v; }, get natur() { return natur; }, musik, komponiere, Musik, get angel() { return angel; }, get boote() { return boote; }, einsteigen, aussteigen, mahl, maus(l, r) { mausL = l; mausNeu = r && !mausR; mausR = r; }, schritt };
 }
 anfang().catch(fehler);

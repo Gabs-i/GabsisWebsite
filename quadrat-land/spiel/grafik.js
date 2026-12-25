@@ -22,8 +22,8 @@ vec3 linear(vec3 c) { return uVib < .5 ? c : pow(max(c, vec3(0.)), vec3(2.2)); }
 // Lichtstile: Kraft der Sonne, Farbe von Sonne und Himmelslicht, Belichtung, Sättigung, Kontrast, Leuchten, Strahlen, Randabdunklung, Tönung von Schatten und Lichtern, Farbkraft des Himmels, Mondlicht, Dämmerungsglut, Beginn des Dunstes, Farbe der Luft
 export const STILE = [
   { name: 'Standard' },
-  { name: 'Natürlich', kraft: 2.7, sonne: [1, 0.98, 0.93], kuehl: [1.2, 1.28, 1.42], hell: 0.74, satt: 0.92, kontrast: 1.0, blum: 0.2, strahl: 0.5, rand: 0.1, tief: [1, 1, 1], hoch: [1, 1, 1], himmel: 1.18, nacht: 1, glut: 1.1, dunst: 0.5, luftweite: 1050, luft: [1, 1, 1] },
-  { name: 'Kräftig', kraft: 3.7, sonne: [1.04, 0.98, 0.86], kuehl: [1.02, 1.2, 1.52], hell: 0.66, satt: 1.12, kontrast: 1.06, blum: 0.26, strahl: 1, rand: 0.2, tief: [0.97, 1, 1.05], hoch: [1.02, 1, 0.97], himmel: 1.42, nacht: 1.25, glut: 1.5, dunst: 0.66, luftweite: 1500, luft: [0.94, 1.01, 1.06] },
+  { name: 'Natürlich', kraft: 2.7, sonne: [1, 0.98, 0.93], kuehl: [1.2, 1.28, 1.42], hell: 0.74, satt: 0.84, kontrast: 1.0, blum: 0.2, strahl: 0.5, rand: 0.1, tief: [1, 1, 1], hoch: [1, 1, 1], himmel: 1.18, nacht: 1, glut: 1.1, dunst: 0.5, luftweite: 1050, luft: [1, 1, 1] },
+  { name: 'Kräftig', kraft: 3.7, sonne: [1.04, 0.98, 0.86], kuehl: [1.02, 1.2, 1.52], hell: 0.66, satt: 1.02, kontrast: 1.06, blum: 0.26, strahl: 1, rand: 0.2, tief: [0.97, 1, 1.05], hoch: [1.02, 1, 0.97], himmel: 1.42, nacht: 1.25, glut: 1.5, dunst: 0.66, luftweite: 1500, luft: [0.94, 1.01, 1.06] },
   { name: 'Stimmungsvoll', kraft: 3.9, sonne: [1.2, 0.95, 0.68], kuehl: [0.8, 0.98, 1.4], hell: 0.68, satt: 0.94, kontrast: 1.12, blum: 0.34, strahl: 1.7, rand: 0.36, tief: [0.88, 1, 1.18], hoch: [1.1, 1, 0.85], himmel: 1.08, nacht: 0.95, glut: 2.1, dunst: 0.18, luftweite: 600, luft: [1.09, 1, 0.86] }];
 const SONNENKRAFT = 'uKraft';
 // Licht: Himmelslicht von überall (vL), dazu Sonne oder Mond aus einer Richtung (vD), die der Schatten abschneidet

@@ -3,7 +3,7 @@ import { STILE } from './grafik.js';
 const ORT = 'quadrat-land-einstellungen';
 export const STANDARD = {
   grafik: { sicht: 10, fern: 1500, pflanzen: 8, schaerfe: 100, sichtfeld: 70, helligkeit: 30, stil: 1, schatten: 64, weich: true, laub: true, wolken: true, fluessig: true, hell: false },
-  toene: { gesamt: 70, tiere: 40, bloecke: 70, schritte: 50, sonst: 70 },
+  toene: { gesamt: 70, tiere: 40, bloecke: 70, schritte: 50, sonst: 70, musik: 50, musikAn: true },
   tasten: {
     vor: 'KeyW', zurueck: 'KeyS', links: 'KeyA', rechts: 'KeyD', springen: 'Space', sinken: 'KeyC', sprinten: 'ShiftLeft', inventar: 'KeyE', chat: 'KeyT', ansicht: 'F5', foto: 'F2', leistung: 'F3',
     fach1: 'Digit1', fach2: 'Digit2', fach3: 'Digit3', fach4: 'Digit4', fach5: 'Digit5', fach6: 'Digit6', fach7: 'Digit7', fach8: 'Digit8', fach9: 'Digit9' },
@@ -12,13 +12,13 @@ export const STANDARD = {
 // Regler: Gruppe, Name, Beschriftung, von, bis, Schritt, Einheit
 const REGLER = {
   grafik: [['grafik', 'sicht', 'Sichtweite', 4, 16, 1, ' Chunks'], ['grafik', 'fern', 'Fernsicht bis', 0, 2500, 250, ' Blöcke'], ['grafik', 'pflanzen', 'Gräser sichtbar bis', 2, 16, 1, ' Chunks'], ['grafik', 'schaerfe', 'Bildauflösung', 50, 100, 5, ' %'], ['grafik', 'sichtfeld', 'Sichtfeld', 55, 100, 1, '°'], ['grafik', 'helligkeit', 'Helligkeit', 0, 100, 5, ' %'], ['grafik', 'schatten', 'Sonnenschatten bis', 0, 96, 16, ' Blöcke']],
-  toene: [['toene', 'gesamt', 'Gesamtlautstärke', 0, 100, 5, ' %'], ['toene', 'tiere', 'Tiere', 0, 100, 5, ' %'], ['toene', 'bloecke', 'Abbauen und Setzen', 0, 100, 5, ' %'], ['toene', 'schritte', 'Schritte', 0, 100, 5, ' %'], ['toene', 'sonst', 'Übriges', 0, 100, 5, ' %']],
+  toene: [['toene', 'gesamt', 'Gesamtlautstärke', 0, 100, 5, ' %'], ['toene', 'musik', 'Musik', 0, 100, 5, ' %'], ['toene', 'tiere', 'Tiere', 0, 100, 5, ' %'], ['toene', 'bloecke', 'Abbauen und Setzen', 0, 100, 5, ' %'], ['toene', 'schritte', 'Schritte', 0, 100, 5, ' %'], ['toene', 'sonst', 'Übriges', 0, 100, 5, ' %']],
   tastatur: [['maus', 'tempo', 'Mausempfindlichkeit', 10, 300, 5, ' %']],
 };
 // Auswahl: Gruppe, Name, Beschriftung, Möglichkeiten
 const AUSWAHL = { grafik: [['grafik', 'stil', 'Licht', STILE.map(s => s.name)]], toene: [], tastatur: [] };
 // Schalter: Gruppe, Name, Beschriftung
-const SCHALTER = { grafik: [['grafik', 'weich', 'Weiches Licht (Schatten in Ecken)'], ['grafik', 'laub', 'Buschiges Laub'], ['grafik', 'wolken', 'Wolken'], ['grafik', 'fluessig', 'Auflösung bei wenig FPS automatisch senken'], ['grafik', 'hell', 'Full Bright (immer alles hell)']], toene: [], tastatur: [] };
+const SCHALTER = { grafik: [['grafik', 'weich', 'Weiches Licht (Schatten in Ecken)'], ['grafik', 'laub', 'Buschiges Laub'], ['grafik', 'wolken', 'Wolken'], ['grafik', 'fluessig', 'Auflösung bei wenig FPS automatisch senken'], ['grafik', 'hell', 'Full Bright (immer alles hell)']], toene: [['toene', 'musikAn', 'Musik passend zu Landschaft und Tageszeit']], tastatur: [] };
 export const AKTIONEN = { vor: 'Vorwärts', zurueck: 'Rückwärts', links: 'Nach links', rechts: 'Nach rechts', springen: 'Springen, steigen', sinken: 'Sinken, tauchen', sprinten: 'Sprinten', inventar: 'Inventar', chat: 'Chat', ansicht: 'Ansicht wechseln', foto: 'Screenshot', leistung: 'Koordinaten und Leistung' };
 for (let i = 1; i < 10; i++) AKTIONEN['fach' + i] = 'Schnellleiste ' + i;
 
@@ -38,7 +38,7 @@ const neu = (art, klasse, text) => { const e = document.createElement(art); if (
 
 export class Einstellungen {
   constructor() {
-    this.w = structuredClone(STANDARD); this.beiAenderung = () => {}; this.warte = null; this.teil = 'grafik'; this.frage = false;
+    this.w = structuredClone(STANDARD); this.beiAenderung = () => {}; this.beiRegler = () => {}; this.warte = null; this.teil = 'grafik'; this.frage = false;
     try {
       const d = JSON.parse(localStorage.getItem(ORT) || '{}'), alt = +localStorage.getItem('quadrat-land-sichtweite');
       if (!d.grafik && alt >= 4 && alt <= 16) this.w.grafik.sicht = Math.round(alt);
@@ -57,7 +57,7 @@ export class Einstellungen {
       const e = $('e_' + t);
       for (const [g, n, text, von, bis, schritt, einheit] of REGLER[t]) {
         const l = neu('label', 'sicht'), s = neu('span'), z = neu('b'), i = neu('input'); s.append(text + ': ', z); i.type = 'range'; i.min = von; i.max = bis; i.step = schritt; i.dataset.regler = g + '.' + n; z.dataset.einheit = einheit;
-        i.oninput = () => { this.w[g][n] = +i.value; this.merke(); this.zeige(); }; l.append(s, i); e.append(l);
+        i.oninput = () => { this.w[g][n] = +i.value; this.merke(); this.zeige(); }; i.onchange = () => this.beiRegler(g, n); l.append(s, i); e.append(l);
       }
       for (const [g, n, text, was] of AUSWAHL[t]) { const z = neu('div', 'auswahl'), l = neu('div'); z.append(neu('span', '', text)); was.forEach((name, i) => { const b = neu('button', '', name); b.type = 'button'; b.dataset.wahl = g + '.' + n; b.dataset.wert = i; b.onclick = () => { this.w[g][n] = i; this.merke(); this.zeige(); }; l.append(b); }); z.append(l); e.prepend(z); }
       for (const [g, n, text] of SCHALTER[t]) { const z = neu('div', 'schalter'), b = neu('button'); b.type = 'button'; b.dataset.schalter = g + '.' + n; b.setAttribute('aria-label', text); b.onclick = () => { this.w[g][n] = !this.w[g][n]; this.merke(); this.zeige(); }; z.append(neu('span', '', text), b); e.append(z); }
