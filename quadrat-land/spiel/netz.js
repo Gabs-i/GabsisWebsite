@@ -7,9 +7,10 @@ const QM = (1 << 19) - 1, schlange = new Int32Array(QM + 1);
 const hoch = new Int16Array(SY), tief = new Int16Array(SY);
 const NACHBAR = [1, -1, SY, -SY, B, -B];           // +x -x +y -y +z -z
 
-// Kopf des Ergebnisses (Int32): 0 Quads deckend, 1 Quads durchsichtig, 2..10 Quadanfang je Abschnitt (9), 11..18 Sichtverbindungen, 19 Pflanzenquads (stehen am Ende)
-export const KOPF = 128, LICHT = 32768, NETZ_AB = KOPF + LICHT, QUAD = 32;
-export const AUFTRAG_BYTES = 9 * 32768;
+// Kopf des Ergebnisses (Int32): 0 Quads deckend, 1 Quads durchsichtig, ab 2 Quadanfang je Abschnitt (einer mehr als Abschnitte), dann Sichtverbindungen je Abschnitt, dann Pflanzenquads (stehen am Ende)
+export const TEILE = D.CH / 16, K_ENDE = 2 + TEILE, K_VERB = K_ENDE + 1, K_PFLANZ = K_VERB + TEILE;
+export const KOPF = 128, LICHT = D.VOLUMEN, NETZ_AB = KOPF + LICHT, QUAD = 32;
+export const AUFTRAG_BYTES = 9 * D.VOLUMEN;
 
 let opak = new Uint32Array(8 * 4096), klar = new Uint32Array(8 * 1024), pflanz = new Uint32Array(8 * 1024), nOpak = 0, nKlar = 0, nPflanz = 0;
 
@@ -207,7 +208,14 @@ function kachelFuer(b, dir) {
     const r = b >> 6, fuss = D.ART[b] === D.BETT;
     return dir === 2 ? D.KACHEL[(fuss ? 'bett_fuss' : 'bett_kopf') + r] : dir >> 1 === KOPFENDE[r] >> 1 ? D.KACHEL.bett_ende : D.KACHEL[fuss ? 'bett_seite_fuss' : 'bett_seite_kopf'];
   }
-  const art = D.ART[b], def = D.BLOECKE[art].k;
+  const art = D.ART[b], def = D.BLOECKE[art].k, teil = D.truhenteil(b);
+  if (teil) {                                       // Doppeltruhe: die Naht liegt bei der linken Hälfte rechts und umgekehrt
+    const r = b & 3, vorn = [4, 1, 5, 0][r], naht = [0, 4, 1, 5][teil === 1 ? r : r + 2 & 3];
+    if (dir === 2 || dir === 3) return D.KACHEL['truhe_halb' + (dir === 2 ? [0, 2, -1, -1, 3, 1] : [0, 2, -1, -1, 1, 3])[naht]];
+    if (dir >> 1 !== vorn >> 1) return def[2];
+    return D.KACHEL[(dir === vorn ? 'truhe_vorn_' : 'truhe_wand_') + ((teil === 1) === (dir === vorn) ? 'l' : 'r')];
+  }
+  if (art === D.BIENENSTOCK) return dir === 2 || dir === 3 ? def[0] : dir === 4 ? def[3] : def[2];
   if ((art === D.PILZ_BRAUN || art === D.PILZ_ROT) && b & D.STIEL) return dir === 2 || dir === 3 ? D.KACHEL.pilz_unten : D.KACHEL.pilz_stiel;
   if (dir === 2) return def[0];
   if (dir === 3) return def[1];
@@ -331,13 +339,13 @@ export function vernetzen(puffer) {
   for (let c = 0; c < 9; c++) {
     for (let y = D.CH - 1; y > max; y--) {
       let voll = false;
-      for (let i = c * 8192 + y * 64, e = i + 64; i < e; i++) if (wort[i] !== 0) { voll = true; break; }
+      for (let i = c * (D.VOLUMEN >> 2) + y * 64, e = i + 64; i < e; i++) if (wort[i] !== 0) { voll = true; break; }
       if (voll) { max = y; break; }
     }
   }
   reg.fill(D.KERNFELS, 0, SY);
   for (let y = 0; y <= max; y++) for (let z = 0; z < B; z++) for (let c = 0; c < 3; c++) {
-    let q = ((z >> 4) * 3 + c) * 32768 + (y << 8 | (z & 15) << 4), r = (y + 1) * SY + z * B + c * 16;
+    let q = ((z >> 4) * 3 + c) * D.VOLUMEN + (y << 8 | (z & 15) << 4), r = (y + 1) * SY + z * B + c * 16;
     for (let x = 0; x < 16; x++) reg[r++] = ein[q++];
   }
   reg.fill(0, (max + 2) * SY);
@@ -356,12 +364,12 @@ export function vernetzen(puffer) {
 
   nOpak = nKlar = nPflanz = 0;
   kopf.fill(0);
-  for (let s = 0; s < 8; s++) {
+  for (let s = 0; s < TEILE; s++) {
     kopf[2 + s] = nOpak;
-    if (s * 16 > oben) { kopf[11 + s] = 0x7fff; continue; }
-    kopf[11 + s] = verbindungen(s, abschnitt(s));
+    if (s * 16 > oben) { kopf[K_VERB + s] = 0x7fff; continue; }
+    kopf[K_VERB + s] = verbindungen(s, abschnitt(s));
   }
-  kopf[0] = nOpak; kopf[1] = nKlar; kopf[10] = nOpak; kopf[19] = nPflanz;
+  kopf[0] = nOpak; kopf[1] = nKlar; kopf[K_ENDE] = nOpak; kopf[K_PFLANZ] = nPflanz;
 
   const bytes = NETZ_AB + (nOpak + nKlar + nPflanz) * QUAD;
   const aus = bytes <= puffer.byteLength ? puffer : new ArrayBuffer(bytes);

@@ -43,7 +43,6 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
 #laden{background:linear-gradient(#6ea3cf,#b9d6e8);z-index:7}#laden .tafel{width:min(380px,100%);text-align:center}
 .lauf{height:16px;background:#151a13;box-shadow:0 0 0 3px var(--rand)}.lauf div{height:100%;background:var(--gold);transform-origin:0 0;transform:scaleX(0)}
 #hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}
-#kreuz{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px;background:linear-gradient(#fff,#fff) 50%/2px 18px no-repeat,linear-gradient(#fff,#fff) 50%/18px 2px no-repeat,linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)) 50%/4px 20px no-repeat,linear-gradient(rgba(0,0,0,.55),rgba(0,0,0,.55)) 50%/20px 4px no-repeat}
 #unten{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:468px;display:flex;flex-direction:column;gap:7px}
 #leiste{display:grid;grid-template-columns:repeat(9,48px);gap:4px;background:rgba(22,27,20,.72);padding:4px;box-shadow:0 0 0 3px var(--rand)}
 #leiste .fach.an{box-shadow:0 0 0 3px var(--gold);background:#414b3c}
@@ -69,21 +68,31 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
 .titel{font-weight:700;font-size:18px}.titel.zwei{font-size:15px;color:var(--leise)}
 .gitter{display:grid;grid-template-columns:repeat(9,48px);gap:4px;flex:none}.gitter.leiste{margin-top:4px}
 .palette{grid-template-columns:repeat(9,48px);overflow:auto;flex:0 1 auto;max-height:270px;padding-right:4px}
-.rezepte{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:464px;overflow:auto;flex:0 1 auto;min-height:120px;max-height:300px;padding-right:4px}
-.rezept{display:flex;gap:9px;align-items:center;background:var(--feld);padding:6px;opacity:.55}.rezept .fach{flex:none}.rezept.geht{opacity:1;cursor:pointer}.rezept.geht:hover{background:#445039}
-.rtext{min-width:0;font-size:13px;line-height:1.3}.rname{font-weight:700}.zutaten{color:var(--leise)}.zutat{display:flex;align-items:center;gap:4px;white-space:nowrap}.symbol.mini{position:static;width:18px;height:18px;visibility:visible;flex:none}
+.haupt{display:flex;flex-direction:column;gap:9px;min-height:0}
+#fenster.werkbank,#fenster.inventar{flex-direction:row;gap:22px}
+.liste{width:286px;display:flex;flex-direction:column;gap:9px;min-height:0;padding-right:20px;border-right:3px solid var(--licht)}
+.wahl.eng button{padding:5px 8px;font-size:14px}.rezepte{display:flex;flex-direction:column;gap:5px;overflow-y:scroll;flex:1 1 0;min-height:0;padding:2px 6px 2px 2px}
+.gruppe{font-size:13px;font-weight:700;color:var(--gold);padding-top:5px}.gruppe:first-child{padding-top:0}
+.rezept{display:flex;gap:9px;align-items:center;background:var(--feld);padding:4px 7px 4px 4px;cursor:pointer;flex:none;border-left:4px solid transparent}.rezept .fach{flex:none;width:40px;height:40px;background:none;box-shadow:none}.rezept:not(.geht) .fach,.rezept:not(.geht) .rname{opacity:.5}
+.rezept.geht{border-left-color:#7c9f57;background:#39452f}.rezept:hover{background:#4a5645}.rezept.liegt{box-shadow:inset 0 0 0 2px var(--gold)}
+.rtext{min-width:0;font-size:14px;line-height:1.25}.rname{font-weight:700}.zutaten{display:flex;gap:11px;color:#c8e0a8;font-size:13px}.zutat{display:flex;align-items:center;gap:4px;white-space:nowrap}.fehlt{color:#e59a86}.symbol.mini{position:static;width:18px;height:18px;visibility:visible;flex:none}
+.legen{display:flex;align-items:center;justify-content:center;gap:20px;padding:8px 0;background:var(--feld)}.zeiger{width:44px;height:26px;background:var(--leise);clip-path:polygon(0 34%,58% 34%,58% 0,100% 50%,58% 100%,58% 66%,0 66%);opacity:.75}
+.ergebnis{width:64px;height:64px;box-shadow:inset 0 0 0 3px var(--gold)}.ergebnis .symbol{inset:8px}.ergname{width:104px;font-weight:700;color:var(--text)}.fach.blass .symbol{opacity:.38}.leer{padding:8px 4px}
+.schalter{display:flex;align-items:center;justify-content:space-between;font-size:15px}.schalter button{padding:5px 0;width:76px;font-size:14px}.schalter button[aria-pressed=false]{background:#454b41;box-shadow:inset 0 3px #596053,inset 0 -4px #30352d,0 0 0 3px var(--rand);color:var(--leise)}
 .ofenfeld{display:flex;align-items:center;justify-content:center;gap:26px;padding:4px 0}.spalte{display:flex;flex-direction:column;align-items:center;gap:5px}.klein{font-size:13px;color:var(--leise)}
 .flamme,.pfeil{background:#151a13;box-shadow:0 0 0 2px var(--rand);overflow:hidden}.flamme{width:14px;height:32px}.pfeil{width:92px;height:14px}.fuell{width:100%;height:100%;background:var(--gold)}.flamme .fuell{background:linear-gradient(#ffd35c,#d9542b);transform-origin:0 100%}.pfeil .fuell{transform-origin:0 0}
 #hand{position:fixed;left:0;top:0;z-index:9;pointer-events:none;background:none;box-shadow:none;display:none}
 #tipp{position:fixed;left:0;top:0;z-index:10;pointer-events:none;background:#11150f;padding:4px 10px;display:none;font-size:14px;font-weight:700;box-shadow:0 0 0 2px var(--licht);white-space:nowrap}
 #fehler{position:fixed;inset:0;display:none;z-index:20;background:#20261f;padding:40px;white-space:pre-wrap;user-select:text}
-@media (max-height:640px){.palette,.rezepte{max-height:190px}.fach{height:42px}}
+@media (max-height:680px){.palette{max-height:190px}.fach{height:42px}.symbol{inset:1px 4px}#fenster{gap:5px;padding:10px 18px}.haupt{gap:5px}}
+@media (max-height:560px){#fenster.truhe .fach{height:36px}#fenster.truhe .symbol{inset:0 6px}}
+@media (max-width:860px){.liste{width:220px}#fenster.werkbank,#fenster.inventar{gap:10px;padding:10px}.liste{padding-right:10px}}
 </style>
 </head>
 <body>
 <canvas id="bild"></canvas>
 <div id="hud">
-  <div id="dunkel"></div><div id="rot"></div><div id="kreuz"></div><div id="f3"></div>
+  <div id="dunkel"></div><div id="rot"></div><div id="f3"></div>
   <div id="unten">
     <div id="meldung"></div><div id="name"></div>
     <div id="werte"><div class="wert">Leben<div class="balken"><div id="lebenB"></div></div></div><div class="wert">Hunger<div class="balken"><div id="hungerB"></div></div></div></div>

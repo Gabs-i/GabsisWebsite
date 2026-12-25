@@ -71,6 +71,14 @@ const RUFE = [
   { teile: [[0.05, 0.05, [2300, 2900, 2200], 1], [0.05, 0.05, [2300, 2850, 2150], 0.95], [0.05, 0.05, [2250, 2800, 2100], 0.9], [0.06, 0, [2200, 2700, 1950], 0.8]], formanten: [[2600, 3, 1], [4200, 4, 0.4]], rau: 0.15, hauch: 0.12 },  // Specht: lacht
   { teile: [[0.07, 0.1, [3300, 4300, 3100], 1], [0.06, 0.13, [3500, 4500, 3300], 0.85], [0.08, 0, [3200, 4400, 3000], 1]], formanten: [[3700, 3, 1], [5600, 4, 0.4]], hauch: 0.14 },                                                       // Spatz: tschilpt
   { teile: [[0.07, 0.04, [5200, 5000], 0.8], [0.07, 0.05, [5200, 5000], 0.8], [0.13, 0.04, [3900, 3800], 1], [0.07, 0.04, [5200, 5000], 0.7], [0.07, 0.05, [5200, 5000], 0.7], [0.13, 0, [3900, 3750], 0.9]], formanten: [[4300, 2.5, 1], [5200, 4, 0.8]], hauch: 0.08 }, // Meise: zi-zi-bäh
+  null, null, null, null,                                                                                                                                       // Fische sind stumm
+  { teile: [[0.42, 0, [390, 430, 400, 330], 1]], formanten: [[820, 5, 1], [1700, 6, 0.6], [2700, 6, 0.3]], zitter: 0.06, hauch: 0.2, puls: 0.2 },                // Gämse: meckert
+  { teile: [[0.16, 0, [2700, 3300, 2500], 1]], formanten: [[3000, 3, 1], [4700, 5, 0.2]], hauch: 0.05 },                                                      // Murmeltier: pfeift
+  { teile: [[0.13, 0.12, [520, 460], 1], [0.4, 0, [250, 275, 240], 0.7]], formanten: [[620, 5, 1], [1500, 6, 0.6]], zitter: 0.07, hauch: 0.35, puls: 0.25 },     // Steinbock
+  { teile: [[0.05, 0.06, [2100, 1500], 1], [0.05, 0.06, [2150, 1500], 0.9], [0.06, 0, [2000, 1400], 0.8]], formanten: [[2100, 3, 1], [3700, 4, 0.5]], rau: 0.55, hauch: 0.3 },   // Eichhörnchen: keckert
+  { teile: [[0.34, 0, [340, 420, 300], 1]], formanten: [[950, 4, 1], [2100, 5, 0.7]], rau: 0.95, hauch: 0.35, puls: 0.2 },                                    // Reiher: krächzt
+  { teile: [[0.75, 0, [215, 235, 225, 240, 205], 1]], formanten: [[450, 3, 1], [900, 4, 0.6]], rau: 0.1, zitter: 0.03, hauch: 0.1 },                          // Biene: summt
+  { teile: [[0.14, 0.06, [1300, 1750, 1500], 1], [0.16, 0, [1400, 1850, 1450], 0.9]], formanten: [[1700, 3, 1], [3200, 4, 0.4]], hauch: 0.15 },               // Fischotter: pfeift
 ];
 
 export class Klang {
@@ -92,7 +100,7 @@ export class Klang {
       lege('bruch_' + s + i, material({ ...STOFFE[s], dauer: s === 'glas' || s === 'metall' ? 0.45 : 0.32, koerner: STOFFE[s].koerner + 4, abkling: STOFFE[s].abkling * 0.6 }));
       lege('setz_' + s + i, material({ ...STOFFE[s], dauer: 0.2, abkling: STOFFE[s].abkling * 0.95 }));
     }
-    RUFE.forEach((r, i) => { lege('ruf' + i, stimme(r)); lege('wehe' + i, stimme({ ...r, teile: r.teile.slice(0, 1).map(([d, , t, l]) => [Math.min(0.28, d), 0, t.map(f => f * 1.35), l]), rau: Math.min(1, (r.rau || 0) + 0.3) })); });
+    RUFE.forEach((r, i) => { if (r === null) return; lege('ruf' + i, stimme(r)); lege('wehe' + i, stimme({ ...r, teile: r.teile.slice(0, 1).map(([d, , t, l]) => [Math.min(0.28, d), 0, t.map(f => f * 1.35), l]), rau: Math.min(1, (r.rau || 0) + 0.3) })); });
     lege('essen', material({ dauer: 0.42, tief: 2100, hoch: 420, koerner: 9, abkling: 65 }));
     lege('schmerz', material({ dauer: 0.24, tief: 700, hoch: 90, koerner: 1, abkling: 22, ton: 130, tonAnteil: 0.25, tonAbkling: 20 }));
     lege('hieb', material({ dauer: 0.16, tief: 1500, hoch: 350, koerner: 1, abkling: 34 }));
@@ -101,6 +109,16 @@ export class Klang {
     lege('klopfen', wirbel);
     lege('klick', material({ dauer: 0.05, tief: 2400, hoch: 500, koerner: 1, abkling: 130, ton: 620, tonAnteil: 0.2, tonAbkling: 90 }));
     lege('truhe', material({ dauer: 0.35, tief: 1100, hoch: 150, koerner: 4, abkling: 38, ton: 150, tonAnteil: 0.12, tonAbkling: 24 }));
+  }
+  // Regenrauschen als Endlosschleife, Lautstärke 0 bis 1
+  regen(laut) {
+    if (!this.ctx || this.ctx.state !== 'running' || (!this.regenG && laut < 0.01)) return;
+    if (!this.regenG) {
+      const n = RATE * 3, a = new Float32Array(n + 2000); let l1 = 0, l2 = 0; for (let i = 0; i < a.length; i++) { const w = rnd(); l1 += (w - l1) * 0.42; l2 += (l1 - l2) * 0.07; a[i] = (l1 - l2) * (0.5 + 0.12 * Math.sin(i / n * 18.85)) + (rnd() > 0.9985 ? rnd() * 0.5 : 0); }
+      for (let i = 0; i < 2000; i++) a[i] = a[i] * i / 2000 + a[n + i] * (1 - i / 2000);
+      const b = this.ctx.createBuffer(1, n, RATE), q = this.ctx.createBufferSource(); b.copyToChannel(a.subarray(0, n), 0); q.buffer = b; q.loop = true; this.regenG = this.ctx.createGain(); this.regenG.gain.value = 0; q.connect(this.regenG); this.regenG.connect(this.kanal.sonst); q.start(); this.regenL = 0;
+    }
+    if (Math.abs(laut - this.regenL) > 0.01) { this.regenL = laut; this.regenG.gain.setTargetAtTime(laut * 0.32, this.ctx.currentTime, 0.4); }
   }
   halt() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
   weiter() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
@@ -113,15 +131,16 @@ export class Klang {
     q.connect(g); g.connect(p); p.connect(this.kanal[kanal]); this.stimmen++;
     q.onended = () => { this.stimmen--; p.disconnect(); }; q.start();
   }
-  bei(name, x, y, z, laut, kanal = 'sonst') {
+  bei(name, x, y, z, laut, kanal = 'sonst', tempo = 1) {
     const dx = x - this.ox, dy = y - this.oy, dz = z - this.oz, w = Math.sqrt(dx * dx + dy * dy + dz * dz), s = w > 0.5 ? (dx * this.rx + dz * this.rz) / w : 0;
-    const l = laut / (1 + w * w * 0.02); if (l > 0.015) this.sende(name, l, 0.92 + Math.random() * 0.16, s * 0.7, kanal);
+    const l = laut / (1 + w * w * 0.02); if (l > 0.015) this.sende(name, l, (0.92 + Math.random() * 0.16) * tempo, s * 0.7, kanal);
   }
   stoff(art, stoff, x, y, z, laut) { this.bei(NAMEN[art][stoff][Math.random() * 3 | 0], x, y, z, laut, art === 'schritt' ? 'schritte' : 'bloecke'); }
-  ruf(i, x, y, z, wehe) {
-    if (i >= RUF.length) { if (wehe) this.bei('platsch', x, y, z, 0.4, 'tiere'); return; }   // Fische sind stumm
-    if (!wehe) { const t = performance.now(); if (t < this.rufAb) return; this.rufAb = t + 3000; }   // nie alle durcheinander
-    this.bei((wehe ? WEHE : RUF)[i], x, y, z, wehe ? 0.8 : 0.6, 'tiere');
+  // art: 0 Ruf, 1 Schmerz oder Angriff, 2 Warnruf (geht immer durch); Jungtiere klingen höher
+  ruf(i, x, y, z, art, klein) {
+    if (RUFE[i] === null) { if (art) this.bei('platsch', x, y, z, 0.4, 'tiere'); return; }
+    if (!art) { const t = performance.now(); if (t < this.rufAb) return; this.rufAb = t + 3000; }   // nie alle durcheinander
+    this.bei((+art === 1 ? WEHE : RUF)[i], x, y, z, art ? 0.8 : 0.6, 'tiere', klein ? 1.45 : 1);
   }
 }
 // Namen vorab bauen, damit beim Abspielen keine Zeichenketten entstehen

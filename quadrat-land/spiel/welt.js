@@ -1,6 +1,6 @@
 // Chunkverwaltung: Laden, Entladen, Meshing-Aufträge, Blockzugriff, Sichtbarkeitssuche.
 import * as D from './daten.js';
-import { AUFTRAG_BYTES, KOPF, LICHT, PAAR } from './netz.js';
+import { AUFTRAG_BYTES, KOPF, LICHT, PAAR, TEILE, K_VERB, K_PFLANZ } from './netz.js';
 
 const G = 64, GM = 63;                              // Ringgitter, größer als der größte Ladebereich
 export const schluessel = (cx, cz) => (cx + 1048576) * 2097152 + (cz + 1048576);
@@ -10,7 +10,7 @@ class Chunk {
   constructor() {
     this.cx = 0; this.cz = 0; this.bloecke = null; this.licht = new Uint8Array(LICHT); this.hatLicht = false;
     this.erzeugt = false; this.schmutzig = false; this.eilig = false; this.laeuft = false; this.hatNetz = false;
-    this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0; this.nPflanz = 0;
+    this.stoecke = null; this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0; this.nPflanz = 0;
     this.kopf = new Int32Array(KOPF / 4);
     this.sichtStempel = 0; this.sMin = 0; this.sMax = 0;
     this.kennung = 0;
@@ -40,7 +40,7 @@ export class Welt {
     this.ungespeichert = new Set();
     // Sichtbarkeitssuche
     this.sichtStempel = 1; this.sichtNeu = true; this.sichtOrt = -1;
-    this.besucht = new Uint8Array(G * G * 8); this.sQ = new Int32Array(40000);
+    this.besucht = new Uint8Array(G * G * 16); this.sQ = new Int32Array(80000);
   }
   setzeSichtweite(r) {
     this.sichtweite = r;
@@ -65,7 +65,7 @@ export class Welt {
     const c = this.gitter[(cz & GM) << 6 | cx & GM];
     return c !== null && c.cx === cx && c.cz === cz ? c : null;
   }
-  // Block mit Richtungsbits; außerhalb geladener Chunks fester Kernfels
+  // Block mit Zusatzbits; außerhalb geladener Chunks fester Kernfels
   roh(x, y, z) {
     if (y < 0) return D.KERNFELS;
     if (y >= D.CH) return D.LUFT;
@@ -92,7 +92,7 @@ export class Welt {
     const k = schluessel(cx, cz);
     let m = this.aenderungen.get(k);
     if (!m) this.aenderungen.set(k, m = new Map());
-    m.set(i, b); this.ungespeichert.add(k);
+    m.set(i, b); this.ungespeichert.add(k); if (alt === D.BIENENSTOCK || b === D.BIENENSTOCK) this.stoeckeSuchen(c);
     // betroffene Netze: bei Lichtänderung alle in Lichtreichweite, sonst nur angrenzende
     const licht = D.DAEMPFUNG[alt] !== D.DAEMPFUNG[b] || alt === D.FACKEL || b === D.FACKEL, r = licht ? 14 : 1;
     const lx = x & 15, lz = z & 15;
@@ -105,6 +105,11 @@ export class Welt {
     this.offen = true;
   }
 
+  // Bienenstöcke eines Chunks merken: flache Liste x, y, z
+  stoeckeSuchen(c) {
+    let l = null; for (let i = c.bloecke.indexOf(D.BIENENSTOCK); i >= 0; i = c.bloecke.indexOf(D.BIENENSTOCK, i + 1)) (l || (l = [])).push(c.cx * 16 + (i & 15), i >> 8, c.cz * 16 + (i >> 4 & 15));
+    c.stoecke = l;
+  }
   // --- Aufträge ---
   waehleArbeiter() { let b = 0; for (let i = 1; i < this.last.length; i++) if (this.last[i] < this.last[b]) b = i; return b; }
   nachbarnDa(cx, cz) {
@@ -115,7 +120,7 @@ export class Welt {
     let buf = this.auftragVorrat.pop();
     if (!buf) buf = new ArrayBuffer(AUFTRAG_BYTES);
     const ziel = new Uint8Array(buf);
-    for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) ziel.set(this.chunkBei(c.cx + x, c.cz + z).bloecke, ((z + 1) * 3 + x + 1) * 32768);
+    for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) ziel.set(this.chunkBei(c.cx + x, c.cz + z).bloecke, ((z + 1) * 3 + x + 1) * D.VOLUMEN);
     c.laeuft = true; c.schmutzig = false; c.eilig = false;
     const w = this.waehleArbeiter(); this.last[w]++; this.unterwegs++;
     this.arbeiter[w].postMessage({ t: 'netz', cx: c.cx, cz: c.cz, k: c.kennung, s: this.sitzung, g: gruppe, buf, alt: null }, [buf]);
@@ -128,7 +133,7 @@ export class Welt {
       if (!gilt) { this.blockVorrat.push(b); return; }
       const a = this.aenderungen.get(schluessel(c.cx, c.cz));
       if (a) for (const [i, v] of a) b[i] = v;
-      c.bloecke = b; c.erzeugt = true; c.schmutzig = true; this.geladen++; this.offen = true;
+      c.bloecke = b; this.stoeckeSuchen(c); c.erzeugt = true; c.schmutzig = true; this.geladen++; this.offen = true;
       return;
     }
     if (m.alt) this.auftragVorrat.push(m.alt);
@@ -142,7 +147,7 @@ export class Welt {
     if (m.s === this.sitzung && c.kennung === m.k) {
       c.kopf.set(new Int32Array(m.buf, 0, KOPF / 4));
       c.licht.set(new Uint8Array(m.buf, KOPF, LICHT)); c.hatLicht = true;
-      this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1], c.kopf[19]);
+      this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1], c.kopf[K_PFLANZ]);
       c.laeuft = false; c.hatNetz = true; this.sichtNeu = true;
       if (c.schmutzig) this.offen = true;
     }
@@ -207,7 +212,7 @@ export class Welt {
         if (this.gitter[platz]) this.entlade(platz);
         c = this.chunkVorrat.pop() || new Chunk();
         c.cx = cx; c.cz = cz; c.kennung = ++this.kennung; this.gitter[platz] = c;
-        const b = this.blockVorrat.pop(), buf = b ? b.buffer : new ArrayBuffer(32768), w = this.waehleArbeiter();
+        const b = this.blockVorrat.pop(), buf = b ? b.buffer : new ArrayBuffer(D.VOLUMEN), w = this.waehleArbeiter();
         this.last[w]++; this.unterwegs++; rest--;
         this.arbeiter[w].postMessage({ t: 'gen', cx, cz, k: c.kennung, s: this.sitzung, buf }, [buf]);
       } else if (i < this.nNetz && c.schmutzig && !c.laeuft) {
@@ -228,34 +233,34 @@ export class Welt {
   // Breitensuche über 16er-Abschnitte: gezeichnet wird nur, was durch offene Verbindungen erreichbar ist.
   // Sichtlinien laufen je Achse nur in eine Richtung, deshalb genügt Vorwärtsgehen; jede Eintrittsseite zählt einzeln.
   suche(kx, ky, kz) {
-    const cx = Math.floor(kx) >> 4, cz = Math.floor(kz) >> 4, sy = Math.floor(ky) >> 4, ort = ((cx & 1023) << 14 | (cz & 1023) << 4) + sy;
+    const cx = Math.floor(kx) >> 4, cz = Math.floor(kz) >> 4, sy = Math.floor(ky) >> 4, ort = ((cx & 1023) << 15 | (cz & 1023) << 5) + sy;
     if (!this.sichtNeu && ort === this.sichtOrt) return;
     this.sichtNeu = false; this.sichtOrt = ort;
     const st = ++this.sichtStempel, q = this.sQ, bes = this.besucht, R = this.sichtweite + 1;
     bes.fill(0);
     let a = 0, e = 0;
     // Eintrag: dx+32 | dz+32 | s | Eintrittsseite (6 = Start)
-    if (sy > 7) { for (let i = 0; i < this.nNetz; i++) { const dx = this.sx[i], dz = this.sz[i]; bes[((cz + dz & GM) << 6 | cx + dx & GM) << 3 | 7] = 4; q[e++] = dx + 32 | dz + 32 << 6 | 7 << 12 | 2 << 15; } }
-    else q[e++] = 32 | 32 << 6 | Math.max(0, sy) << 12 | 6 << 15;
+    if (sy >= TEILE) { for (let i = 0; i < this.nNetz; i++) { const dx = this.sx[i], dz = this.sz[i]; bes[((cz + dz & GM) << 6 | cx + dx & GM) << 4 | TEILE - 1] = 4; q[e++] = dx + 32 | dz + 32 << 6 | TEILE - 1 << 12 | 2 << 16; } }
+    else q[e++] = 32 | 32 << 6 | Math.max(0, sy) << 12 | 6 << 16;
     const sy0 = Math.max(0, sy);
     while (a < e) {
-      const w = q[a++], dx = (w & 63) - 32, dz = (w >> 6 & 63) - 32, s = w >> 12 & 7, ein = w >> 15;
+      const w = q[a++], dx = (w & 63) - 32, dz = (w >> 6 & 63) - 32, s = w >> 12 & 15, ein = w >> 16;
       const c = this.chunkBei(cx + dx, cz + dz);
       let verb = 0x7fff;
       if (c !== null && c.hatNetz) {
-        verb = c.kopf[11 + s];
+        verb = c.kopf[K_VERB + s];
         if (c.sichtStempel !== st) { c.sichtStempel = st; c.sMin = c.sMax = s; } else { if (s < c.sMin) c.sMin = s; if (s > c.sMax) c.sMax = s; }
       }
       for (let d = 0; d < 6; d++) {
         if (ein !== 6 && (d === ein || !(verb >> PAAR[ein * 6 + d] & 1))) continue;
         let nx = dx, nz = dz, ns = s;
         if (d === 0) { if (dx < 0) continue; nx++; } else if (d === 1) { if (dx > 0) continue; nx--; }
-        else if (d === 2) { if (s < sy0 || sy > 7) continue; ns++; } else if (d === 3) { if (s > sy0) continue; ns--; }
+        else if (d === 2) { if (s < sy0 || sy >= TEILE) continue; ns++; } else if (d === 3) { if (s > sy0) continue; ns--; }
         else if (d === 4) { if (dz < 0) continue; nz++; } else { if (dz > 0) continue; nz--; }
-        if (ns < 0 || ns > 7 || nx * nx + nz * nz > R * R) continue;
-        const i = ((cz + nz & GM) << 6 | cx + nx & GM) << 3 | ns, seite = d ^ 1;
+        if (ns < 0 || ns >= TEILE || nx * nx + nz * nz > R * R) continue;
+        const i = ((cz + nz & GM) << 6 | cx + nx & GM) << 4 | ns, seite = d ^ 1;
         if (bes[i] >> seite & 1) continue;
-        bes[i] |= 1 << seite; q[e++] = nx + 32 | nz + 32 << 6 | ns << 12 | seite << 15;
+        bes[i] |= 1 << seite; q[e++] = nx + 32 | nz + 32 << 6 | ns << 12 | seite << 16;
       }
     }
   }

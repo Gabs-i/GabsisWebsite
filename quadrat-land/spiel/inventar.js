@@ -24,12 +24,60 @@ export class Faecher {
   lade(a) { for (let i = 0; i < this.id.length; i++) { const id = a[i * 2] || 0; this.setze(i, D.DINGE[id] ? id : 0, D.DINGE[id] ? a[i * 2 + 1] : 0); } }
 }
 
-export function machbar(inv, r) { for (const z of r.zutaten) if (inv.zaehle(z.was) < z.n) return false; return true; }
-export function herstellen(inv, r) {
-  if (!machbar(inv, r)) return false;
-  const alt = inv.kopie();
-  for (const z of r.zutaten) inv.nimm(z.was, z.n);
-  if (inv.lege(r.id, r.anzahl) > 0) { inv.lade(alt); return false; }   // kein Platz: nichts verbrauchen
+// Zwei Truhen nebeneinander verhalten sich beim Einräumen wie eine
+export class Verbund {
+  constructor(a, b) { this.a = a; this.b = b; }
+  get stand() { return this.a.stand + this.b.stand; }
+  lege(id, n) {                                     // erst angefangene Stapel in beiden Hälften, dann freie Fächer
+    const max = D.DINGE[id].stapel;
+    for (const f of [this.a, this.b]) for (let i = 0; max > 1 && i < f.laenge && n > 0; i++) if (f.id[i] === id && f.n[i] < max) { const k = Math.min(n, max - f.n[i]); f.setze(i, id, f.n[i] + k); n -= k; }
+    return this.b.lege(id, this.a.lege(id, n));
+  }
+}
+
+// Legefeld mit b mal b Fächern: welches Rezept liegt darin?
+export function findeRezept(f, b) {
+  let x0 = 9, x1 = -1, y0 = 9, y1 = -1, zahl = 0;
+  for (let i = 0; i < b * b; i++) if (f.id[i]) { const x = i % b, y = i / b | 0; zahl++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (!zahl) return null;
+  const w = x1 - x0 + 1, h = y1 - y0 + 1;
+  return D.REZEPTE.find(r => {
+    if (r.formlos) {
+      const offen = r.felder.filter(Boolean).slice(); if (offen.length !== zahl) return false;
+      for (let i = 0; i < b * b; i++) if (f.id[i]) { const k = offen.findIndex(q => q.includes(f.id[i])); if (k < 0) return false; offen.splice(k, 1); }
+      return true;
+    }
+    if (r.b !== w || r.h !== h) return false;
+    aussen: for (const spiegel of [false, true]) {
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = r.felder[y * w + (spiegel ? w - 1 - x : x)], id = f.id[(y0 + y) * b + x0 + x]; if (q ? !q.includes(id) : id !== 0) continue aussen; }
+      return true;
+    }
+    return false;
+  }) || null;
+}
+// Fächernummern, auf die das Muster eines Rezepts gelegt wird
+export function legeplan(r, b) {
+  const x0 = b === 3 && r.b === 1 ? 1 : 0, plan = [];
+  r.felder.forEach((was, i) => { if (was) plan.push({ i: (i / r.b | 0) * b + x0 + i % r.b, was }); });
+  return plan;
+}
+export function machbar(inv, feld, r) { for (const z of r.zutaten) if (inv.zaehle(z.was) + feld.zaehle(z.was) < z.n) return false; return true; }
+export function raeumeFeld(inv, feld) { let frei = true; for (let i = 0; i < feld.laenge; i++) if (feld.id[i]) { const id = feld.id[i], n = inv.lege(id, feld.n[i]); feld.setze(i, id, n); if (n) frei = false; } return frei; }
+// Legt die Zutaten eines Rezepts ins Feld; alles = so oft wie möglich. Liegt das Rezept schon da, kommt eine Lage dazu
+export function legeRezept(inv, feld, b, r, alles) {
+  if (!machbar(inv, feld, r)) return false;
+  if (findeRezept(feld, b) !== r && !raeumeFeld(inv, feld)) return false;
+  const plan = findeRezept(feld, b) === r ? [...feld.id].map((id, i) => ({ i, was: [id] })).filter(q => q.was[0]) : legeplan(r, b);
+  for (let lage = 0; lage < (alles ? D.STAPEL : 1); lage++) {
+    const gelegt = [];
+    for (const { i, was } of plan) {
+      let id = feld.id[i];                          // im Fach liegt schon etwas: dieselbe Sorte nachlegen, sonst die häufigste
+      if (!id) { let viel = 0; for (const w of was) { const n = inv.zaehle([w]); if (n > viel) { viel = n; id = w; } } }
+      if (!id || !inv.zaehle([id]) || feld.n[i] >= D.DINGE[id].stapel) break;
+      inv.nimm([id], 1); feld.setze(i, id, feld.n[i] + 1); gelegt.push([i, id]);
+    }
+    if (gelegt.length < plan.length) { for (const [i, id] of gelegt) { feld.setze(i, id, feld.n[i] - 1); inv.lege(id, 1); } return lage > 0; }
+  }
   return true;
 }
 
