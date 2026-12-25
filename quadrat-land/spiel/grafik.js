@@ -288,7 +288,7 @@ out vec2 vU; flat out vec2 vA; out float vH; out vec3 vL;
 void main() {                                       // aO: x, z, unten, oben; aA: Schnee?, Zufall, Himmelslicht
   float s = gl_VertexID == 1 || gl_VertexID == 2 || gl_VertexID == 4 ? .5 : -.5, o = gl_VertexID == 2 || gl_VertexID == 4 || gl_VertexID == 5 ? 1. : 0.;
   vec2 q = normalize(vec2(-aO.y, aO.x) + vec2(1e-4)); float y = mix(aO.z, aO.w, o), w = length(aO.xy);
-  vU = vec2(s + .5, y); vA = aA.xy; vH = smoothstep(11., 6., w) * smoothstep(.4, 1.4, w); vL = uVoll > .5 ? vec3(1.) : uTagLicht * (.4 + .6 * aA.z) + .06;
+  vU = vec2(s + .5, y); vA = aA.xy; vH = smoothstep(11., 6., w) * smoothstep(aA.x > .5 ? 1.2 : .4, aA.x > .5 ? 4. : 1.4, w); vL = uVoll > .5 ? vec3(1.) : uTagLicht * (.4 + .6 * aA.z) + .06;
   gl_Position = uVP * vec4(aO.x + q.x * s * 1.3, y, aO.y + q.y * s * 1.3, 1.);
 }`;
 const FS_WETTER = `#version 300 es
@@ -297,8 +297,8 @@ in vec2 vU; flat in vec2 vA; in float vH; in vec3 vL; out vec4 aus; uniform floa
 float zz(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
   float y = vU.y + uKy, a = 0.;
-  if (vA.x < .5) { float k = floor(vU.x * 14.), t = y * .42 + uZeit * 5.2 + zz(vec2(k, vA.y * 91.)) * 9.; float z = zz(vec2(k + vA.y * 57., floor(t))); a = z > .62 ? smoothstep(1., .75, fract(t)) * smoothstep(.0, .3, fract(t)) * .5 : 0.; aus = vec4(vec3(.62, .72, .86) * vL, a * vH * uStaerke); }
-  else { vec2 p = vec2(vU.x * 5. + sin(uZeit * .9 + vA.y * 40. + y * .5) * .5, y * 5. + uZeit * 7. + vA.y * 33.), g = floor(p), f = fract(p) - .5; float z = zz(g + floor(vA.y * 77.)); f += (vec2(fract(z * 17.), fract(z * 31.)) - .5) * .5; a = z > .74 && max(abs(f.x), abs(f.y)) < .1 + .07 * fract(z * 7.) ? .95 : 0.; aus = vec4(vec3(.97, .98, 1.) * vL, a * vH * uStaerke); }
+  if (vA.x < .5) { float k = floor(vU.x * 14.), t = y * .42 + uZeit * 5.2 + zz(vec2(k, vA.y * 91.)) * 9.; float z = zz(vec2(k + vA.y * 57., floor(t))); a = z > .62 ? smoothstep(1., .75, fract(t)) * smoothstep(.0, .3, fract(t)) * .5 : 0.; aus = vec4(vec3(.62, .72, .86) * vL, a * vH * uStaerke * .6); }
+  else { vec2 p = vec2(vU.x * 5. + sin(uZeit * .9 + vA.y * 40. + y * .5) * .5, y * 5. + uZeit * 7. + vA.y * 33.), g = floor(p), f = fract(p) - .5; float z = zz(g + floor(vA.y * 77.)); f += (vec2(fract(z * 17.), fract(z * 31.)) - .5) * .5; a = z > .74 && max(abs(f.x), abs(f.y)) < .06 + .06 * fract(z * 7.) ? .95 : 0.; aus = vec4(vec3(.97, .98, 1.) * vL, a * vH * uStaerke); }
   if (aus.a < .02) discard; if (uVib > .5) aus.rgb = pow(aus.rgb, vec3(2.2));
 }`;
 // Splitter: kleine, zur Kamera gedrehte Stückchen einer Blocktextur
@@ -386,7 +386,7 @@ export class Grafik {
     this.ebenen = new Float32Array(20); this.dreh = new Float32Array(9);
     this.zenit = new Float32Array(3); this.horizont = new Float32Array(3); this.glut = new Float32Array(3); this.sonne = new Float32Array(3); this.tag = new Float32Array(3);
     this.nebel0 = 0; this.nebel1 = 1; this.tauch = 0; this.sterne = 0; this.zeit = 0;
-    this.schaerfe = 1; this.pflanzenWeit = 8; this.mindest = 0.028;   // Einstellungen: Auflösung, Sichtweite der Pflanzen in Chunks, Grundhelligkeit
+    this.auto = 1; this.schaerfe = 1; this.pflanzenWeit = 8; this.mindest = 0.028;   // Einstellungen: Auflösung, Sichtweite der Pflanzen in Chunks, Grundhelligkeit
     this.handSicht = new Float32Array(16);
     this.direkt = new Float32Array(3); this.richtung = new Float32Array([0, 1, 0]); this.voll = 0; this.schattenWeit = 64; this.klar = 1; this.truebe = 0;
     this.bauWolken(); this.vSplitter = this.instanzen(SPLITTERZAHL, [4, 4, 2]); this.vWetter = this.instanzen(WETTERZAHL, [4, 3]);
@@ -481,7 +481,7 @@ export class Grafik {
 
   // --- Bild ---
   groesse() {
-    const l = this.leinwand, d = Math.min(window.devicePixelRatio || 1, 1.5) * this.schaerfe, b = Math.max(1, Math.round(l.clientWidth * d)), h = Math.max(1, Math.round(l.clientHeight * d));
+    const l = this.leinwand, d = Math.min(window.devicePixelRatio || 1, 1.5) * this.schaerfe * this.auto, b = Math.max(1, Math.round(l.clientWidth * d)), h = Math.max(1, Math.round(l.clientHeight * d));
     if (l.width !== b || l.height !== h) { l.width = b; l.height = h; }
     this.vib = this.stil > 0 && this.kannVib && this.zieleBauen();
   }
@@ -515,7 +515,7 @@ export class Grafik {
     const gl = this.gl;
     gl.uniform3fv(u.uZenit, this.zenit); gl.uniform3fv(u.uHorizont, this.horizont); gl.uniform3fv(u.uGlut, this.glut); gl.uniform3fv(u.uSonne, this.sonne); gl.uniform1f(u.uTauch, this.tauch); gl.uniform1f(u.uMin, this.mindest);
     gl.uniform3fv(u.uTagLicht, this.tag); gl.uniform3fv(u.uDirekt, this.direkt); gl.uniform3fv(u.uRichtung, this.richtung); gl.uniform1f(u.uVoll, this.voll);
-    const S = STILE[this.vib ? this.stil : 1]; gl.uniform1f(u.uVib, this.vib ? 1 : 0); gl.uniform3fv(u.uKuehl, S.kuehl); gl.uniform3fv(u.uSonnig, S.sonne); gl.uniform1f(u.uKraft, S.kraft); gl.uniform1f(u.uHimSatt, S.himmel); gl.uniform1f(u.uGlanz, S.blum * 2.2); gl.uniform1f(u.uGamma, this.gamma); gl.uniform1f(u.uWeich, this.weich);
+    const S = STILE[this.vib ? this.stil : 1]; gl.uniform1f(u.uVib, this.vib ? 1 : 0); const W = this.tauch; gl.uniform3f(u.uKuehl, S.kuehl[0] * (W ? .5 : 1), S.kuehl[1] * (W ? .92 : 1), S.kuehl[2] * (W ? 1.15 : 1)); gl.uniform3f(u.uSonnig, S.sonne[0] * (W ? .42 : 1), S.sonne[1] * (W ? .85 : 1), S.sonne[2] * (W ? 1.05 : 1)); gl.uniform1f(u.uKraft, S.kraft); gl.uniform1f(u.uHimSatt, S.himmel); gl.uniform1f(u.uGlanz, S.blum * 2.2); gl.uniform1f(u.uGamma, this.gamma); gl.uniform1f(u.uWeich, this.weich);
     gl.uniform1f(u.uSchatten, this.schattenDa ? 1 : 0); gl.uniformMatrix4fv(u.uSMat, false, this.sMat); gl.uniform3f(u.uSOrt, this.kx - this.sx, this.ky - this.sy, this.kz - this.sz);
   }
 

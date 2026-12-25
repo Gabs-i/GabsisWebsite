@@ -577,7 +577,7 @@ function himmelStellen(dt) {
     for (let i = 0; i < 3; i++) { g.zenit[i] += n * [0.03, 0.08, 0.145][i]; g.horizont[i] = g.horizont[i] * (1 + (st0.luft[i] - 1) * tag) + n * [0.06, 0.1, 0.18][i]; g.tag[i] *= 1 + 0.55 * n; g.glut[i] *= st0.glut * [1.05, 0.92, 0.8][i]; if (!sonnig) g.direkt[i] *= 1 + 0.9 * n; }
   }
   const weit = (welt.sichtweite * 16 - 6) * (1 - 0.25 * wolkig);
-  if (tauch) { const h = 0.1 + 0.9 * tag; g.horizont[0] = 0.05 * h; g.horizont[1] = 0.21 * h; g.horizont[2] = 0.34 * h; g.glut.fill(0); g.nebel0 = 1; g.nebel1 = 26; } else { g.nebel0 = weit * (st0 ? st0.dunst : 0.58); g.nebel1 = weit; if (fernsicht.reichweite > 0) { g.nebel0 = weit * 0.35 * (st0 ? st0.dunst * 1.6 : 1); g.nebel1 = -(st0 ? st0.luftweite : 700) * (1 - 0.8 * wolkig) * (0.55 + 0.45 * tag); } }
+  if (tauch) { const h = 0.1 + 0.9 * tag; g.horizont[0] = 0.05 * h; g.horizont[1] = 0.21 * h; g.horizont[2] = 0.34 * h; g.glut.fill(0); g.nebel0 = -5; g.nebel1 = 26; } else { g.nebel0 = weit * (st0 ? st0.dunst : 0.58); g.nebel1 = weit; if (fernsicht.reichweite > 0) { g.nebel0 = weit * 0.35 * (st0 ? st0.dunst * 1.6 : 1); g.nebel1 = -(st0 ? st0.luftweite : 700) * (1 - 0.8 * wolkig) * (0.55 + 0.45 * tag); } }
   g.tauch = tauch ? 1 : 0; g.sterne = 1 - glatt(-0.2, 0.06, hoehe);
 }
 
@@ -585,9 +585,20 @@ function himmelStellen(dt) {
 let schleife = 0;                                   // nur die zuletzt gestartete Schleife läuft weiter
 function starte() { if (laeuft) return; laeuft = true; vorher = performance.now(); const n = ++schleife, naechstes = t => { if (!laeuft || n !== schleife) return; requestAnimationFrame(naechstes); bild(t); }; requestAnimationFrame(naechstes); }
 let ruhe = 0;
+// Bleibt das Bild längere Zeit unter 50 FPS, sinkt die Auflösung schrittweise; läuft es wieder flüssig, steigt sie. Bringt das nichts, bleibt sie voll.
+const takt = { t: 0, n: 0, gut: 0, zuvor: 0, schritte: 0, sperre: 0, gestiegen: false };
+function anpassen(dt) {
+  const g = grafik, k = takt; if (!E.w.grafik.fluessig) { g.auto = 1; return; } if (zustand !== 'spiel' || welt.offen) { k.t = k.n = 0; return; }
+  k.sperre -= dt; k.t += dt; k.n++; if (k.t < 1.5) return; const fps = k.n / k.t; k.t = k.n = 0; if (k.sperre > 0) return;
+  if (fps < 50) {
+    k.gut = 0; if (k.gestiegen) { k.gestiegen = false; k.sperre = 300; }
+    if (k.schritte >= 2 && fps < k.zuvor * 1.06) { g.auto = 1; k.schritte = 0; k.sperre = 180; return; }   // nicht die Grafikkarte bremst
+    if (k.schritte === 0) k.zuvor = fps; if (g.auto > 0.56) { g.auto = Math.max(0.55, g.auto * 0.88); k.schritte++; }
+  } else { k.schritte = 0; if (fps > 56 && g.auto < 1 && ++k.gut >= 20) { k.gut = 0; g.auto = Math.min(1, g.auto / 0.88); k.gestiegen = true; } else if (k.gut > 3) k.gestiegen = false; }
+}
 function bild(jetzt) {
-  const dt = begrenze((jetzt - vorher) / 1000, 0, 0.1); vorher = jetzt;
-  if (document.hidden) return;
+  const dt = begrenze((jetzt - vorher) / 1000, 0, 0.1), echt = Math.min(1, (jetzt - vorher) / 1000); vorher = jetzt;
+  if (document.hidden) return; anpassen(echt);
   if (zustand === 'pause' && ++ruhe % 6) return;    // in der Pause nur sparsam neu zeichnen
   try { schritt(dt, jetzt); } catch (e) { fehler(e); }
 }

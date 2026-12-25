@@ -2,7 +2,7 @@
 import { STILE } from './grafik.js';
 const ORT = 'quadrat-land-einstellungen';
 export const STANDARD = {
-  grafik: { sicht: 10, fern: 1500, pflanzen: 8, schaerfe: 100, sichtfeld: 70, helligkeit: 30, stil: 1, schatten: 64, weich: true, laub: true, wolken: true, hell: false },
+  grafik: { sicht: 10, fern: 1500, pflanzen: 8, schaerfe: 100, sichtfeld: 70, helligkeit: 30, stil: 1, schatten: 64, weich: true, laub: true, wolken: true, fluessig: true, hell: false },
   toene: { gesamt: 70, tiere: 40, bloecke: 70, schritte: 50, sonst: 70 },
   tasten: {
     vor: 'KeyW', zurueck: 'KeyS', links: 'KeyA', rechts: 'KeyD', springen: 'Space', sinken: 'KeyC', sprinten: 'ShiftLeft', inventar: 'KeyE', chat: 'KeyT', ansicht: 'F5', foto: 'F2', leistung: 'F3',
@@ -18,7 +18,7 @@ const REGLER = {
 // Auswahl: Gruppe, Name, Beschriftung, Möglichkeiten
 const AUSWAHL = { grafik: [['grafik', 'stil', 'Licht', STILE.map(s => s.name)]], toene: [], tastatur: [] };
 // Schalter: Gruppe, Name, Beschriftung
-const SCHALTER = { grafik: [['grafik', 'weich', 'Weiches Licht (Schatten in Ecken)'], ['grafik', 'laub', 'Buschiges Laub'], ['grafik', 'wolken', 'Wolken'], ['grafik', 'hell', 'Full Bright (immer alles hell)']], toene: [], tastatur: [] };
+const SCHALTER = { grafik: [['grafik', 'weich', 'Weiches Licht (Schatten in Ecken)'], ['grafik', 'laub', 'Buschiges Laub'], ['grafik', 'wolken', 'Wolken'], ['grafik', 'fluessig', 'Auflösung bei wenig FPS automatisch senken'], ['grafik', 'hell', 'Full Bright (immer alles hell)']], toene: [], tastatur: [] };
 export const AKTIONEN = { vor: 'Vorwärts', zurueck: 'Rückwärts', links: 'Nach links', rechts: 'Nach rechts', springen: 'Springen, steigen', sinken: 'Sinken, tauchen', sprinten: 'Sprinten', inventar: 'Inventar', chat: 'Chat', ansicht: 'Ansicht wechseln', foto: 'Screenshot', leistung: 'Koordinaten und Leistung' };
 for (let i = 1; i < 10; i++) AKTIONEN['fach' + i] = 'Schnellleiste ' + i;
 
@@ -75,8 +75,8 @@ export class Einstellungen {
   }
   abbrechen() { this.warte = null; this.frage = false; }
   zeige() {
-    for (const t of ['grafik', 'toene', 'tastatur']) { $('e_' + t).style.display = t === this.teil ? 'flex' : 'none'; $('t_' + t).setAttribute('aria-pressed', t === this.teil); }
-    for (const i of document.querySelectorAll('[data-regler]')) { const [g, n] = i.dataset.regler.split('.'), z = i.parentElement.querySelector('b'); i.value = this.w[g][n]; z.textContent = i.dataset.regler === 'grafik.schatten' && !this.w[g][n] ? 'aus' : i.dataset.regler === 'grafik.helligkeit' && this.w[g][n] % 50 === 0 ? ['Düster', 'Mittel', 'Hell'][this.w[g][n] / 50] : this.w[g][n] + z.dataset.einheit; }
+    for (const t of ['grafik', 'toene', 'tastatur']) { $('e_' + t).style.display = t === this.teil ? (t === 'grafik' ? 'grid' : 'flex') : 'none'; $('t_' + t).setAttribute('aria-pressed', t === this.teil); }
+    for (const i of document.querySelectorAll('[data-regler]')) { const [g, n] = i.dataset.regler.split('.'), z = i.parentElement.querySelector('b'); i.value = this.w[g][n]; z.textContent = (n === 'schatten' || n === 'fern') && !this.w[g][n] ? 'aus' : i.dataset.regler === 'grafik.helligkeit' && this.w[g][n] % 50 === 0 ? ['Düster', 'Mittel', 'Hell'][this.w[g][n] / 50] : this.w[g][n] + z.dataset.einheit; }
     for (const b of document.querySelectorAll('[data-wahl]')) { const [g, n] = b.dataset.wahl.split('.'); b.setAttribute('aria-pressed', this.w[g][n] === +b.dataset.wert); }
     for (const b of document.querySelectorAll('[data-schalter]')) { const [g, n] = b.dataset.schalter.split('.'); b.textContent = this.w[g][n] ? 'An' : 'Aus'; b.setAttribute('aria-pressed', this.w[g][n]); }
     for (const b of document.querySelectorAll('[data-taste]')) { const an = this.warte === b.dataset.taste; b.textContent = an ? 'Taste drücken …' : this.name(b.dataset.taste); b.classList.toggle('wartet', an); }
