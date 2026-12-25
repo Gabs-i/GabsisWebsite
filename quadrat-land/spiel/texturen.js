@@ -2,6 +2,7 @@
 import { KACHELN, BUESCHEL } from './daten.js';
 import { naturMaler, bueschel } from './naturtexturen.js';
 import { nutzMaler } from './nutztexturen.js';
+import { bauMaler } from './bautexturen.js';
 
 export const T = 32;
 
@@ -377,6 +378,7 @@ function seeband(k, unten) {
 
 Object.assign(MALER, naturMaler({ F, HOLZ, MALER, steine, bretter, rinde, schnitt, laub, koerner, leerbild, halm, blumen, bluete, glocke, GRASTON }));
 Object.assign(MALER, nutzMaler({ F, MALER, bretter, leerbild, halm, blumen }));
+Object.assign(MALER, bauMaler(MALER));
 for (const n of BUESCHEL) MALER[n + '_b'] = k => bueschel(k, MALER[n], n.endsWith('nadeln') || n === 'wacholder' || n === 'latsche');
 export function baueKacheln() {
   const aus = new Uint8Array(KACHELN.length * T * T * 4);
@@ -392,8 +394,9 @@ export function baueKacheln() {
 const DUNKLES = ['tiefenschiefer', 'basalt_oben', 'basalt_seite', 'tuffstein', 'kohleerz', 'kernfels'], GEMAUERT = ['bruchstein', 'moos_bruchstein', 'algenstein', 'andesit', 'steinziegel', 'ofen_vorn', 'ofen_seite', 'ofen_oben'];
 const BODENTON = ['erde', 'grobe_erde', 'torf', 'schlamm', 'podsol_oben', 'podsol_seite', 'gras_seite', 'gras_oben', 'acker', 'acker_nass', 'acker_seite', 'dunkler_sand', 'moos', 'flusskiesel', 'kies'];
 function helligkeit(n) {
+  if (n.startsWith('ziegel_')) return helligkeit({ moos: 'steinziegel', basalt: 'basalt_oben' }[n.slice(7)] || n.slice(7));
   if (n.startsWith('riss') || ['wasser', 'fackel', 'herz', 'funke', 'weiss', 'rot'].includes(n)) return 1;
-  return DUNKLES.includes(n) ? 0.66 : GEMAUERT.includes(n) ? 0.8 : BODENTON.includes(n) ? 0.76 : /laub|nadeln/.test(n) ? 0.66 : /liane|_rinde|_bretter|_schnitt|truhe|werkbank|gras|bett_/.test(n) ? 0.78 : 0.9;
+  return DUNKLES.includes(n) ? 0.66 : GEMAUERT.includes(n) ? 0.8 : BODENTON.includes(n) ? 0.76 : /laub|nadeln/.test(n) ? 0.66 : /liane|_rinde|_bretter|_schnitt|truhe|werkbank|gras|bett_|^tuer_|^klappe_/.test(n) ? 0.78 : 0.9;
 }
 
 // Felle, Federn und Einzelteile der Kreaturen

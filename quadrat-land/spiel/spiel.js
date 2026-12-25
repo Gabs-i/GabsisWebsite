@@ -4,7 +4,8 @@ import { Grafik, STILE } from './grafik.js';
 import { Welt } from './welt.js';
 import { seedZahl, FASSUNG } from './welt-gen.js';
 import { neuerGenerator } from './landschaft.js';
-import { bewege, strahl, treffer, kasten, lageBei, frei } from './physik.js';
+import { bewege, strahl, treffer, kasten, quader, lageBei, frei } from './physik.js';
+import { quaderVon, RX as BAUX, RZ as BAUZ } from './bauteile.js';
 import { Kreaturen, ARTEN, TUN, KINDZEIT } from './kreaturen.js';
 import { Klang } from './klang.js';
 import { Speicher } from './speicher.js';
@@ -47,7 +48,7 @@ const taste = Object.create(null), an = aktion => taste[E.w.tasten[aktion]] === 
 
 const spieler = {
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, b: 0.3, h: 1.8, amBoden: false, stoss: false, gier: 0, nick: 0, leben: 20, hunger: 20, fliegt: false,
-  heil: 0, darben: 0, schritt: 0, nass: false, kopfNass: false, luft: 1, atem: 0, schwimmt: false, lage: 0, zug: 0, sprint: false, rot: 0, boot: null,
+  heil: 0, darben: 0, schritt: 0, nass: false, kopfNass: false, luft: 1, atem: 0, schwimmt: false, lage: 0, zug: 0, sprint: false, rot: 0, boot: null, tritt: 0.6, hub: 0,   // tritt: so hohe Stufen nimmt man im Gehen; hub: was die Augen dabei noch nachholen
   verletze(n, dx, dz) {
     if (kreativ || n <= 0 || this.leben <= 0) return;
     this.leben = Math.max(0, this.leben - n); this.vx += dx * 7; this.vz += dz * 7; if (dx || dz) this.vy = Math.max(this.vy, 4.5);
@@ -395,7 +396,7 @@ function bewegeSpieler(dt) {
 }
 // Ein tiefer Sturz tut weh: ab gut vier Blöcken, auf Laub, Moos und Schnee nur halb so sehr, auf Friedlich nie
 function aufprall(p, fall) {
-  const b = D.ART[welt.roh(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z))], weich = D.LAUB[b] || b === D.MOOSBLOCK || b === D.SCHNEE || b === D.WOLLE || D.istBett(b) || b === D.TORFMOOS || b === D.LAUBBODEN, h = fall * fall / (2 * SCHWERKRAFT);
+  const b = welt.block(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)), weich = D.LAUB[b] || b === D.MOOSBLOCK || b === D.SCHNEE || D.istBett(b) || b === D.TORFMOOS || b === D.LAUBBODEN, h = fall * fall / (2 * SCHWERKRAFT);
   if (D.BLOECKE[b]) klang.stoff('bruch', D.BLOECKE[b].klang, p.x, p.y, p.z, 0.6);
   const n = Math.floor((h - 3.6) * grad.sturz * (weich ? 0.5 : 1)); if (n > 0) p.verletze(n, 0, 0);
 }
@@ -429,28 +430,29 @@ const nimmAuf = (id, n) => { const rest = inv.lege(id, n); if (rest < n) { klang
 
 const BETTWEG = [[0, -1], [-1, 0], [0, 1], [1, 0]];   // vom Fußteil zum Kopfteil
 function entferne(x, y, z, b, bekommt) {
-  const roh = welt.roh(x, y, z), pflanze = D.FORM[roh] !== 0 && !D.istBett(roh), neben = (a, u, c) => D.NASS[welt.roh(a, u, c)] === 1;
+  const roh = welt.roh(x, y, z), zus = welt.zusatz(x, y, z), pflanze = D.FORM[roh] !== 0 && !D.istBett(roh) && D.FORM[roh] !== D.F_BAU, neben = (a, u, c) => D.NASS[welt.roh(a, u, c)] === 1;
   // An Wasser grenzende Löcher laufen voll, sonst blieben Luftlöcher in Seen stehen
   const nass = D.NASS[roh] === 1 || (!pflanze && (neben(x, y + 1, z) || neben(x + 1, y, z) || neben(x - 1, y, z) || neben(x, y, z + 1) || neben(x, y, z - 1)));
   if (D.istBett(b)) {                               // die andere Hälfte verschwindet mit
     const d = BETTWEG[roh >> 6], s = b === D.BETT ? 1 : -1, ax = x + d[0] * s, az = z + d[1] * s;
     if (welt.roh(ax, y, az) === ((b === D.BETT ? D.BETT_KOPF : D.BETT) | roh & 192)) welt.setze(ax, y, az, D.LUFT);
   }
-  splitter.bruch(x, y, z, b, form(x, y, z, roh), lichtUm(x, y, z)); haelfteWeg(x, y, z, roh);
+  splitter.bruch(x, y, z, b, form(x, y, z, roh), lichtUm(x, y, z)); haelfteWeg(x, y, z, roh); tuerWeg(x, y, z, zus);
   welt.setze(x, y, z, nass ? D.WASSER : D.LUFT); geaendert = true;
   klang.stoff('bruch', D.BLOECKE[b].klang, x + 0.5, y + 0.5, z + 0.5, 0.8);
-  if (bekommt) for (const [id, n] of beuteVon(roh)) wirf(id, n, x + 0.5, y + 0.3, z + 0.5);
+  if (bekommt) for (const [id, n] of beuteVon(roh, zus)) wirf(id, n, x + 0.5, y + 0.3, z + 0.5);
   stuetze(x, y, z);
 }
 // hohe Gräser belegen zwei Felder, die gemeinsam verschwinden
 function haelfteWeg(x, y, z, roh) { if (!D.HOCH[roh]) return; const art = D.ART[roh], oben = D.IST_OBEN[roh] === 1, u = oben ? y - 1 : y + 1; if (welt.roh(x, u, z) === (oben ? art : D.OBERTEIL[art])) welt.setze(x, u, z, D.NASS[roh] ? D.WASSER : D.LUFT); }
+function tuerWeg(x, y, z, zus) { if (zus < 0 || D.artVon(zus) !== D.TUER) return; const u = D.lageVon(zus) & D.OBENHAELFTE ? y - 1 : y + 1, n = welt.zusatz(x, u, z); if (n >= 0 && (n & 511) === (zus & 511)) welt.setze(x, u, z, D.LUFT); }
 // Fackeln und Pflanzen neben einer geänderten Stelle fallen ab, wenn sie keinen Halt mehr haben
 function stuetze(x, y, z) {
   for (let i = 0; i < 6; i++) {
     const a = x + (i === 0 ? 1 : i === 1 ? -1 : 0), u = y + (i === 2 ? 1 : i === 3 ? -1 : 0), c = z + (i === 4 ? 1 : i === 5 ? -1 : 0), b = welt.roh(a, u, c);
     if (D.FORM[b] === 0 || D.istBett(b) || haelt(welt, a, u, c, b)) continue;
-    haelfteWeg(a, u, c, b); welt.setze(a, u, c, D.NASS[b] ? D.WASSER : D.LUFT);
-    if (!kreativ) for (const [id, n] of beuteVon(b)) wirf(id, n, a + 0.5, u + 0.3, c + 0.5);
+    const zus = welt.zusatz(a, u, c); haelfteWeg(a, u, c, b); tuerWeg(a, u, c, zus); welt.setze(a, u, c, D.NASS[b] ? D.WASSER : D.LUFT);
+    if (!kreativ) for (const [id, n] of beuteVon(b, zus)) wirf(id, n, a + 0.5, u + 0.3, c + 0.5);
     stuetze(a, u, c);
   }
 }
@@ -535,6 +537,7 @@ function amBlock(t, id, ding, neu) {
     const p = spieler, n = D.TORWECHSEL[roh]; if (D.FEST[n] && (kreaturen.imWeg(t.x, t.y, t.z) || (p.x + p.b > t.x && p.x - p.b < t.x + 1 && p.z + p.b > t.z && p.z - p.b < t.z + 1 && p.y + p.h > t.y && p.y < t.y + 1))) { melde('Das Tor ist versperrt'); return true; }
     welt.setze(t.x, t.y, t.z, n); geaendert = true; klang.bei('tor', t.x + 0.5, t.y + 0.5, t.z + 0.5, 0.7, 'bloecke', D.FEST[n] ? 0.85 : 1.05); figur.schlag(0.24); setzPause = 0.24; return true;
   }
+  const zus = neu ? welt.zusatz(t.x, t.y, t.z) : -1; if (zus >= 0 && (D.artVon(zus) === D.TUER || D.artVon(zus) === D.KLAPPE)) { klappe(t.x, t.y, t.z, zus); return true; }
   if (!ding) return false;
   if (ding.werkzeug && ding.werkzeug.art === D.FELDHACKE) {
     if (!D.HACKBAR[t.block]) return false; if (D.FEST[oben] || D.NASS[oben] || (oben !== D.LUFT && !D.WEICHT[oben])) return true;
@@ -567,12 +570,12 @@ function amWasser(id, neu) {
   }
   const t = treffer;
   if (id === D.WASSEREIMER) {
-    if (!neu) return true; if (!t.da) return false; let x = t.x, y = t.y, z = t.z; if (D.FEST[t.block]) { x += t.nx; y += t.ny; z += t.nz; } if (y < 1 || y >= D.CH - 1) return true; for (let i = 0; i < 40 && y > 1 && D.FORM[welt.roh(x, y, z)] === 0 && !D.FEST[welt.roh(x, y - 1, z)] && !D.NASS[welt.roh(x, y - 1, z)]; i++) y--;
+    if (!neu) return true; if (!t.da) return false; let x = t.x, y = t.y, z = t.z; if (D.FEST[t.roh]) { x += t.nx; y += t.ny; z += t.nz; } if (y < 1 || y >= D.CH - 1) return true; for (let i = 0; i < 40 && y > 1 && D.FORM[welt.roh(x, y, z)] === 0 && !D.FEST[welt.roh(x, y - 1, z)] && !D.NASS[welt.roh(x, y - 1, z)]; i++) y--;
     const da = welt.roh(x, y, z); if (D.FEST[da] || (D.NASS[da] && da !== D.WASSER)) return true; if (da !== D.LUFT && !D.NASS[da]) entferne(x, y, z, D.ART[da], !kreativ);
     if (da !== D.WASSER) welt.setze(x, y, z, D.WASSER); stuetze(x, y, z); setzPause = 0.35; figur.schlag(0.3); klang.bei('platsch', x + 0.5, y + 0.5, z + 0.5, 0.6); splitter.platsch(x + 0.5, y + 0.9, z + 0.5, lichtUm(x, y, z), 0.4); if (!kreativ) tausche(D.EIMER); geaendert = true; return true;
   }
   if (!neu) return true; let b = null; const gier = p.gier;
-  if (o) b = boote.setze(welt, o[0] + 0.5, o[1] + 0.8, o[2] + 0.5, gier); else if (t.da && t.ny > 0 && D.FEST[t.block]) b = boote.setze(welt, t.x + 0.5, t.y + 1.01, t.z + 0.5, gier); else return true;
+  if (o) b = boote.setze(welt, o[0] + 0.5, o[1] + 0.8, o[2] + 0.5, gier); else if (t.da && t.ny > 0 && D.FEST[t.roh]) b = boote.setze(welt, t.x + 0.5, t.y + 1.01, t.z + 0.5, gier); else return true;
   if (!b) { melde('Hier ist zu wenig Platz für ein Boot'); return true; } setzPause = 0.4; figur.schlag(0.3); klang.stoff('setz', 'holz', b.x, b.y, b.z, 0.8); if (o) splitter.platsch(b.x, o[1] + 0.9, b.z, 230, 0.5); verbrauche(); return true;
 }
 // erste Wasserzelle entlang des Blicks, an der Oberfläche; null = keine
@@ -631,9 +634,10 @@ function benutzen(neu) {
     if (!t.da || (t.nx === 0 && t.ny === 0 && t.nz === 0)) return;
     setzPause = 0.3;
     if (ARTEN[ding.ei].boese && grad.gegner === 0) { melde('Auf Friedlich gibt es keine Wölfe und Bären'); return; }
-    if (!kreaturen.ausEi(welt, ding.ei, t.x + t.nx + 0.5, t.y + (t.ny > 0 ? D.HOEHE[t.block] : t.ny), t.z + t.nz + 0.5)) { melde(ARTEN[ding.ei].fisch && !D.NASS[welt.roh(t.x + t.nx, t.y + t.ny, t.z + t.nz)] ? 'Fische brauchen Wasser' : kreaturen.platz() ? 'Hier ist zu wenig Platz' : 'Hier sind schon zu viele Tiere'); return; }
+    if (!kreaturen.ausEi(welt, ding.ei, t.x + t.nx + 0.5, t.y + (t.ny > 0 ? t.hy : t.ny), t.z + t.nz + 0.5)) { melde(ARTEN[ding.ei].fisch && !D.NASS[welt.roh(t.x + t.nx, t.y + t.ny, t.z + t.nz)] ? 'Fische brauchen Wasser' : kreaturen.platz() ? 'Hier ist zu wenig Platz' : 'Hier sind schon zu viele Tiere'); return; }
     figur.schlag(0.24); geaendert = true; if (!kreativ) inv.setze(wahl, id, inv.n[wahl] - 1); return;
   }
+  if (ding.bau) { setzeBauteil(t, id, ding.bau); return; }
   if (!D.BLOECKE[id]) return;
   let x, y, z, nx = t.nx, nz = t.nz;
   if (D.FORM[id] === D.F_SEEROSE) { if (!wasserspiegel()) return; x = spiegelOrt[0]; y = spiegelOrt[1]; z = spiegelOrt[2]; } else {
@@ -662,6 +666,45 @@ function benutzen(neu) {
   if (!kreativ) inv.setze(wahl, id, inv.n[wahl] - 1);
   klang.stoff('setz', D.BLOECKE[id].klang, x + 0.5, y + 0.5, z + 0.5, 0.7); setzPause = 0.24; figur.schlag(0.24);
 }
+// Tür oder Falltür auf und zu; bei einer Doppeltür gehen beide Flügel mit
+function klappe(x, y, z, zus) {
+  const neu = zus ^ D.AUF << 9, art = D.artVon(zus), l = D.lageVon(zus), stell = (a, u, c, s) => welt.setze(a, u, c, D.BAU_OFFEN | s << 8); stell(x, y, z, neu);
+  if (art === D.TUER) {
+    const u = l & D.OBENHAELFTE ? y - 1 : y + 1, w = welt.zusatz(x, u, z); if (w >= 0 && (w & 511) === (zus & 511)) stell(x, u, z, w ^ D.AUF << 9);
+    const s = (l & 3) + (l & D.ANSCHLAG ? 1 : 3) & 3, a = x + BAUX[s], c = z + BAUZ[s];   // der andere Flügel steht dem Anschlag gegenüber
+    for (const v of [y, u]) { const n = welt.zusatz(a, v, c); if (n >= 0 && D.artVon(n) === D.TUER && (D.lageVon(n) & ~D.OBENHAELFTE) === ((l & ~D.OBENHAELFTE) ^ D.ANSCHLAG)) stell(a, v, c, n ^ D.AUF << 9); }
+  }
+  const auf = (l & D.AUF) === 0; geaendert = true; klang.bei('tor', x + 0.5, y + 0.5, z + 0.5, 0.7, 'bloecke', (auf ? 1.05 : 0.85) * (art === D.TUER ? 0.9 : 1.1)); figur.schlag(0.24); setzPause = 0.24;
+}
+// Treppe, Stufe, Tür, Falltür oder Ziegel setzen
+function setzeBauteil(t, id, { stoff, art }) {
+  if (!t.da || (t.nx === 0 && t.ny === 0 && t.nz === 0)) return;
+  const p = spieler, blick = Math.round(p.gier / (Math.PI / 2)) & 3, byte = D.bauByte(art), fertig = (x, y, z) => { geaendert = true; stuetze(x, y, z); zaehle('gesetzt', id, 1); if (!kreativ) inv.setze(wahl, id, inv.n[wahl] - 1); klang.stoff('setz', D.BLOECKE[id].klang, x + 0.5, y + 0.5, z + 0.5, 0.7); setzPause = 0.24; figur.schlag(0.24); };
+  const imWeg = (x, y, z, q) => kreaturen.imWeg(x, y, z) || q.some(k => p.x + p.b > x + k[0] / 16 && p.x - p.b < x + k[3] / 16 && p.z + p.b > z + k[2] / 16 && p.z - p.b < z + k[5] / 16 && p.y + p.h > y + k[1] / 16 && p.y < y + k[4] / 16);
+  // zwei gleiche Stufen in einem Feld werden zum ganzen Block
+  const fuelle = (x, y, z, unten) => {
+    const s = art === D.STUFE_ ? welt.zusatz(x, y, z) : -1; if (s < 0 || (s & 511) !== (stoff | art << 6) || (unten !== null && ((D.lageVon(s) & D.OBENHAELFTE) !== 0) === unten)) return false;
+    if (imWeg(x, y, z, quaderVon(D.zusatz(stoff, D.STUFE_, (D.lageVon(s) & D.OBENHAELFTE) ^ D.OBENHAELFTE), KEINBAU))) return true;
+    const b = D.STOFFE[stoff][1]; welt.setze(x, y, z, b === null ? D.BAU_VOLL | D.zusatz(stoff, D.GANZ) << 8 : b); fertig(x, y, z); return true;
+  };
+  if (t.ny !== 0 && fuelle(t.x, t.y, t.z, t.ny > 0)) return;
+  const weicht = D.WEICHT[t.roh] === 1, x = weicht ? t.x : t.x + t.nx, y = weicht ? t.y : t.y + t.ny, z = weicht ? t.z : t.z + t.nz; if (fuelle(x, y, z, null)) return;
+  const da = welt.roh(x, y, z), frei = q => q === D.LUFT || D.WEICHT[q] === 1; if (y < 1 || y >= D.CH - 1 || !welt.bereit(x, z) || (!frei(da) && da !== D.WASSER)) return;
+  const oben = weicht || t.ny > 0 ? 0 : t.ny < 0 ? D.OBENHAELFTE : t.hy > 0.5 ? D.OBENHAELFTE : 0; let lage = 0;
+  if (art === D.TREPPE) lage = blick | oben; else if (art === D.STUFE_) lage = oben;
+  else if (art === D.KLAPPE) { let r = blick; if (!weicht && (t.nx || t.nz)) for (let i = 0; i < 4; i++) if (BAUX[i] === -t.nx && BAUZ[i] === -t.nz) r = i; lage = r | oben; }
+  else if (art === D.TUER) {
+    const u = welt.roh(x, y - 1, z), o = welt.roh(x, y + 1, z); if (!frei(o) && o !== D.WASSER) { melde('Hier ist zu wenig Platz für eine Tür'); return; } if (!D.FEST[u] || u === D.BAU_OFFEN) { melde('Eine Tür braucht festen Boden'); return; }
+    // Anschlag: neben einer Tür als zweiter Flügel, sonst an der Wand, sonst dort, wohin man gezeigt hat
+    const l = blick + 1 & 3, r = blick + 3 & 3, tuer = d => { const n = welt.zusatz(x + BAUX[d], y, z + BAUZ[d]); return n >= 0 && D.artVon(n) === D.TUER && (D.lageVon(n) & 3) === blick; }, wand = d => D.HALT[welt.roh(x + BAUX[d], y, z + BAUZ[d])] + D.HALT[welt.roh(x + BAUX[d], y + 1, z + BAUZ[d])];
+    const rechts = tuer(l) ? true : tuer(r) ? false : wand(l) !== wand(r) ? wand(r) > wand(l) : ((t.hx - 0.5) * BAUX[r] + (t.hz - 0.5) * BAUZ[r]) > 0.05; lage = blick | (rechts ? D.ANSCHLAG : 0);
+  }
+  const zus = D.zusatz(stoff, art, lage); if (imWeg(x, y, z, quaderVon(zus, KEINBAU))) return;
+  haelfteWeg(x, y, z, da); welt.setze(x, y, z, byte | zus << 8);
+  if (art === D.TUER) { haelfteWeg(x, y + 1, z, welt.roh(x, y + 1, z)); welt.setze(x, y + 1, z, byte | (zus | D.OBENHAELFTE << 9) << 8); }
+  fertig(x, y, z);
+}
+const KEINBAU = () => -1;
 // Ein Tor schließt an vorhandene Zäune an, sonst steht es quer zum Blick
 function torRichtung(x, y, z) {
   const h = (a, c) => D.ZAUNHALT[welt.roh(x + a, y, z + c)], inX = h(1, 0) + h(-1, 0), inZ = h(0, 1) + h(0, -1); if (inX !== inZ) return inX > inZ ? D.TOR_X : D.TOR_Z;
@@ -767,7 +810,8 @@ function schritt(dt, jetzt) {
   wetter.spalten(welt, gen, p.x, p.y + AUGE, p.z, dt); klang.regen(wetter.hier === 1 && !p.kopfNass ? wetter.staerke * (0.12 + 0.88 * (welt.lichtBei(Math.floor(p.x), Math.floor(p.y + AUGE), Math.floor(p.z)) >> 4) / 15) : 0);
   klang.hoerer(p.x, p.y + AUGE, p.z, p.gier);
   if ((musikUhr += dt) > 0.4) { gen.spalte(Math.floor(p.x), Math.floor(p.z)); dunkelZeit = welt.lichtBei(Math.floor(p.x), Math.floor(p.y + AUGE), Math.floor(p.z)) >> 4 === 0 ? dunkelZeit + musikUhr : 0; musik.schritt(musikUhr, gen.biom, zeit, dunkelZeit > 9); musikUhr = 0; }
-  const ey = p.y + AUGE, cn = Math.cos(p.nick); fx = -Math.sin(p.gier) * cn; fy = Math.sin(p.nick); fz = -Math.cos(p.gier) * cn;
+  p.hub *= Math.exp(-dt * 14); if (p.hub < 0.002 || p.hub > 1.5) p.hub = 0;
+  const ey = p.y + AUGE - p.hub, cn = Math.cos(p.nick); fx = -Math.sin(p.gier) * cn; fy = Math.sin(p.nick); fz = -Math.cos(p.gier) * cn;
   strahl(welt, p.x, ey, p.z, fx, fy, fz, REICHWEITE);
   kreaturen.ziele(p.x, ey, p.z, fx, fy, fz, Math.min(4, treffer.da ? treffer.weit : 4));
   boote.ziele(p.x, ey, p.z, fx, fy, fz, Math.min(4, treffer.da ? treffer.weit : 4, kreaturen.treffer ? kreaturen.trefferWeit : 4), p.boot);
@@ -800,7 +844,7 @@ function zeichne(ey, dt) {
   const t = treffer;
   const rahmen = t.da && !kreaturen.treffer && !boote.treffer && zustand === 'spiel' && !fotoWunsch && ansicht < 2;
   g.durchsichtig(); wetter.zeichne();
-  if (rahmen) { if (D.FORM[t.block] !== 0) { const k = kasten(welt, t.x, t.y, t.z); g.auswahl(t.x + k[0], t.y + k[1], t.z + k[2], k[3], k[4], k[5], abbau.riss); } else g.auswahl(t.x, t.y, t.z, 1, 1, 1, abbau.riss); }
+  if (rahmen) { if (D.FORM[t.roh] === D.F_BAU) for (const q of quader(welt, t.x, t.y, t.z)) g.auswahl(t.x + q[0] / 16, t.y + q[1] / 16, t.z + q[2] / 16, (q[3] - q[0]) / 16, (q[4] - q[1]) / 16, (q[5] - q[2]) / 16, abbau.riss); else if (D.FORM[t.roh] !== 0) { const k = kasten(welt, t.x, t.y, t.z); g.auswahl(t.x + k[0], t.y + k[1], t.z + k[2], k[3], k[4], k[5], abbau.riss); } else g.auswahl(t.x, t.y, t.z, 1, 1, 1, abbau.riss); }
   if (ansicht === 0 && lebt) figur.zeichneHand(id, l >> 4, l & 15);
   g.fertig(); if (ansicht < 2 && lebt && !fotoWunsch && zustand !== 'fenster') g.kreuz();
 }

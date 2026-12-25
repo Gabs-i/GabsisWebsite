@@ -16,7 +16,7 @@ onmessage = e => {
     gen.chunk(m.cx, m.cz, new Uint8Array(m.buf));
     postMessage(m, [m.buf]);
   } else if (m.t === 'netz') {
-    const aus = vernetzen(m.buf);
+    const aus = vernetzen(m.buf, m.bau);
     if (aus !== m.buf) { m.alt = m.buf; m.buf = aus; postMessage(m, [m.buf, m.alt]); } else postMessage(m, [m.buf]);
   }
 };

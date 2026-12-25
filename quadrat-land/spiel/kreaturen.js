@@ -35,7 +35,7 @@ class Wesen {
     this.phase = 0; this.schwung = 0; this.kopf = 0; this.kopfZiel = 0; this.schau = 0; this.schauZiel = 0; this.liegt = 0; this.auf = 0; this.aufZiel = 0; this.nick = 0; this.sink = 0; this.weg = false;
     this.getroffen = 0; this.tot = 0; this.angriff = 0; this.wut = 0; this.ruf = 0; this.hell = 240; this.blass = 0;
     this.fliegt = false; this.haengt = false; this.richt = 1; this.stamm = -1; this.sx = this.sz = 0; this.klopft = 0; this.steigt = 0; this.taucht = false; this.stock = null; this.bluete = 0; this.geht = 0; this.revier = null; this.laut = 0; this.warNass = false;
-    this.zahm = false; this.satt = this.warte = this.geschoren = this.milch = this.schreck = this.nah = 0; this.legt = 300; this.zaunHoch = 1; this.zaun = false;   // Zucht: satt = will sich paaren, warte = Pause danach
+    this.zahm = false; this.satt = this.warte = this.geschoren = this.milch = this.schreck = this.nah = 0; this.legt = 300; this.zaunHoch = 1; this.zaun = false; this.tritt = 0; this.hub = 0;   // Zucht: satt = will sich paaren, warte = Pause danach
   }
 }
 
@@ -75,7 +75,7 @@ export class Kreaturen {
     w.gier = w.ziel = Math.random() * PI2; w.tun = w.danach = STEHT; w.uhr = Math.random() * 3; w.denk = Math.random() * 0.3; w.hunger = Math.random(); w.durst = Math.random() * 0.9; w.ruhig = 0; w.fest = 0; w.pause = 0; w.eile = 1; w.seite = Math.random() < 0.5 ? 1 : -1;
     w.leit = w.eltern = w.beute = null; w.phase = Math.random() * 6; w.schwung = w.kopf = w.kopfZiel = w.schau = w.schauZiel = w.liegt = w.auf = w.aufZiel = w.nick = w.sink = 0; w.weg = false;
     w.getroffen = w.tot = w.wut = w.blass = 0; w.angriff = 0.5; w.ruf = 4 + Math.random() * 40; w.fliegt = w.haengt = w.taucht = false; w.stamm = -1; w.klopft = w.steigt = 0; w.stock = null; w.bluete = 0; w.revier = null; w.laut = 0;
-    w.zahm = false; w.satt = w.warte = w.geschoren = w.milch = w.schreck = w.nah = 0; w.legt = zufall(200, 600); w.zaunHoch = d.vogel || d.fisch || d.biene ? 1 : 2.6;   // Landtiere kommen über keinen Zaun
+    w.zahm = false; w.satt = w.warte = w.geschoren = w.milch = w.schreck = w.nah = 0; w.legt = zufall(200, 600); w.zaunHoch = d.vogel || d.fisch || d.biene ? 1 : 2.6; w.tritt = d.fisch || d.biene ? 0 : 0.6;   // Landtiere kommen über keinen Zaun
   }
   // Passt eine Kreatur dieser Art an die Stelle? x, z = Mitte, y = Füße
   passt(welt, k, x, y, z, m = 1) { const d = ARTEN[k], b = d.b * m, h = d.h * m; return (!d.fisch || D.NASS[welt.roh(Math.floor(x), Math.floor(y + h / 2), Math.floor(z))] === 1) && frei(welt, x - b, y + 0.01, z - b, x + b, y + h, z + b); }
@@ -106,7 +106,7 @@ export class Kreaturen {
   boden(welt, x, z, wasser) {                       // Fußhöhe in Spalte x,z oder -1; wasser = Oberfläche muss Wasser sein
     if (!welt.bereit(x, z)) return -1;
     for (let y = D.CH - 2; y > 30; y--) {
-      const b = welt.block(x, y, z);
+      const b = welt.roh(x, y, z);
       if (b === D.LUFT || D.LAUB[b] || (!D.FEST[b] && !D.NASS[b])) continue;   // Pflanzen und Laub stehen nicht im Weg
       if (wasser) return D.NASS[b] ? y + 0.6 : -1;
       return D.BODEN[b] ? y + 1 : -1;
@@ -132,7 +132,7 @@ export class Kreaturen {
   begehbar(w, d, welt, a, nass) {
     const weit = Math.max(0.75, w.b + 0.6), x = Math.floor(w.x - Math.sin(a) * weit), z = Math.floor(w.z - Math.cos(a) * weit), fy = Math.floor(w.y + 0.01); if (!welt.bereit(x, z)) return false;
     for (let k = d.hoch; k >= (d.klettert ? -5 : -3); k--) {
-      const u = welt.roh(x, fy + k - 1, z); if (D.FEST[u] && D.FORM[u] >= D.F_ZAUN) return false;
+      const u = welt.roh(x, fy + k - 1, z); if (D.FEST[u] && (D.FORM[u] >= D.F_ZAUN || u === D.BAU_OFFEN)) return false;   // über Zäune und durch Türen gehen sie nicht
       if (D.NASS[u]) return !!(nass || d.schwimmt || (d.watet && !D.NASS[welt.roh(x, fy + k - 2, z)]));
       if (!D.FEST[u]) continue;
       for (let j = 0, n = Math.ceil(w.h); j < n; j++) if (D.FEST[welt.roh(x, fy + k + j, z)]) return false;

@@ -95,7 +95,7 @@ export class Figur {
   // ganze Figur von außen
   zeichne(sp, id, himmel, glut) {
     const g = this.grafik, m = this.knochen, B = this.basis; g.dingBeginn(); if (sp.rot > 0.5) g.dingTon(1, 0.25, 0.2, 0.5);
-    eins(B); schiebe(B, sp.x - g.kx, sp.y - g.ky, sp.z - g.kz); drehY(B, this.gier); skaliere(B, MASS);
+    eins(B); schiebe(B, sp.x - g.kx, sp.y - (sp.hub || 0) - g.ky, sp.z - g.kz); drehY(B, this.gier); skaliere(B, MASS);
     const sitzt = sp.boot !== null, s = sitzt ? 0 : sp.lage, tr = sitzt ? 0 : this.nass * (1 - s), t0 = this.uhr * 4.4;   // s: schwimmt in Bauchlage, tr: tritt auf der Stelle Wasser
     if (s > 0.01) { schiebe(B, 0, 21 * s, 0); drehX(B, -s * (G2 * 0.93 - (sp.kopfNass ? sp.nick : 0))); drehZ(B, Math.sin(sp.zug) * 0.16 * s); schiebe(B, 0, -21 * s, 0); }
     const a = Math.sin(this.phase) * 0.85 * this.gang, h = this.hieb < 1 ? Math.sin(this.hieb * Math.PI) : 0, e0 = this.mahl, isst = id && e0 > 0.02;

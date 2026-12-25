@@ -24,7 +24,8 @@ export class Natur {
     this.fest = new Set(d.laub || []); this.honig = new Map(d.honig || []); const alt = !d.laub;
     for (const [k, m] of this.welt.aenderungen) {
       const [cx, cz] = ausSchluessel(k);
-      for (const [i, b] of m) {
+      for (const [i, v] of m) {
+        const b = v & 255;
         const x = cx * 16 + (i & 15), y = i >> 8, z = cz * 16 + (i >> 4 & 15);
         if (alt && D.LAUB[b]) this.fest.add(nr(x, y, z));   // in älteren Spielständen stammt geändertes Laub immer vom Spieler
         if (waechst(b)) this.merke(x, y, z); else if (b === D.LUFT && y > 44 && !m.has(i - 256)) this.merke(x, y - 1, z);
@@ -35,7 +36,7 @@ export class Natur {
   merke(x, y, z) { const k = nr(x, y, z); if (!this.wo.has(k)) { this.wo.set(k, true); this.liste.push(x, y, z); } }
 
   // --- Lesen und Schreiben, auch außerhalb der geladenen Gegend (dort nur, was schon einmal geändert wurde) ---
-  lies(x, y, z) { if (this.welt.bereit(x, z)) return this.welt.roh(x, y, z); const m = this.welt.aenderungen.get(schluessel(x >> 4, z >> 4)), b = m && m.get(y << 8 | (z & 15) << 4 | x & 15); return b === undefined ? -1 : b; }
+  lies(x, y, z) { if (this.welt.bereit(x, z)) return this.welt.roh(x, y, z); const m = this.welt.aenderungen.get(schluessel(x >> 4, z >> 4)), b = m && m.get(y << 8 | (z & 15) << 4 | x & 15); return b === undefined ? -1 : b & 255; }
   schreibe(x, y, z, b) {
     if (this.welt.bereit(x, z)) { this.welt.setze(x, y, z, b); return; }
     const k = schluessel(x >> 4, z >> 4), m = this.welt.aenderungen.get(k); if (m) { m.set(y << 8 | (z & 15) << 4 | x & 15, b); this.welt.ungespeichert.add(k); }
@@ -172,7 +173,8 @@ export class Natur {
 // Was beim Abbauen oder Verwelken herauskommt: Liste aus [Gegenstand, Anzahl]
 const zufall = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 function laubBeute(b, mal) { const r = Math.random(), s = D.LAUBSETZLING[b]; if (s && r < 0.06 * mal) return [[s, 1]]; if (b === D.APFELLAUB && r < 0.12 * mal) return [[D.APFEL, 1]]; return r > 1 - 0.03 * mal ? [[D.STOCK, 1]] : []; }
-export function beuteVon(roh) {
+export function beuteVon(roh, zusatz = -1) {        // zusatz: bei Bauteilen
+  if (zusatz >= 0) return [[D.bauDing(zusatz), 1]];
   const b = D.ART[roh], s = D.STUFE[roh];
   if (s >= 0) return b === D.WEIZENPFLANZE ? s > 2 ? [[D.WEIZEN, 1], [D.WEIZENSAMEN, zufall(1, 3)]] : [[D.WEIZENSAMEN, 1]] : [[b === D.KAROTTENPFLANZE ? D.KAROTTE : D.ERDAPFEL, s > 2 ? zufall(2, 4) : 1]];
   if (D.BYTEDING[roh]) return [[D.BYTEDING[roh], 1]];

@@ -1,6 +1,7 @@
 // Symbole für Inventar und Schnellleiste: Blöcke als kleine Würfel, Gegenstände als gezeichnete Pixelbilder.
 import * as D from './daten.js';
 import { T } from './texturen.js';
+import { quaderVon } from './bauteile.js';
 
 const G = 64, B = 32, SPALTEN = 10;
 // Grundfarbe und Flecken je Tier, Reihenfolge wie D.TIERNAMEN
@@ -146,6 +147,20 @@ function wuerfel(g, tafeln, k, x0, y0, hoch = 30) {
   zeige(k[2], s, -h, 0, v, 32, 30, 0.36);
 }
 
+// Treppe, Stufe, Falltür: Quader in derselben Schrägsicht wie die Würfel, von hinten nach vorn
+function quaderbild(g, tafeln, k, teil) {
+  const px = (x, y, z) => [32 + (x - z) / 16 * 26, 4 + (x + z) / 16 * 13 + (16 - y) / 16 * 30], h = teil.art === D.STUFE_ ? -3.5 : teil.art === D.KLAPPE ? -10 : 0;
+  const zeige = (kachel, o, u, v, bu, bv, su, sv, dunkel) => {   // o Ecke, u und v Bildrichtungen je Bildpunkt, su und sv Ausschnitt der Kachel
+    g.setTransform(u[0], u[1], v[0], v[1], o[0], o[1] + h); g.drawImage(tafeln[kachel], su, sv, bu, bv, 0, 0, bu, bv); if (dunkel) { g.fillStyle = `rgba(0,0,0,${dunkel})`; g.fillRect(0, 0, bu, bv); } g.setTransform(1, 0, 0, 1, 0, 0);
+  };
+  const s = 26 / T, q = 13 / T, w = 30 / T;
+  for (const [x0, y0, z0, x1, y1, z1] of quaderVon(D.zusatz(teil.stoff, teil.art, teil.art === D.TREPPE ? 1 : 0), () => -1)) {
+    zeige(k[2], px(x0, y1, z1), [s, q], [0, w], (x1 - x0) * 2, (y1 - y0) * 2, x0 * 2, (16 - y1) * 2, 0.18);
+    zeige(k[2], px(x1, y1, z1), [s, -q], [0, w], (z1 - z0) * 2, (y1 - y0) * 2, (16 - z1) * 2, (16 - y1) * 2, 0.36);
+    zeige(k[0], px(x0, y1, z0), [s, q], [-s, q], (x1 - x0) * 2, (z1 - z0) * 2, x0 * 2, z0 * 2, 0);
+  }
+}
+
 export function baueSymbole(kacheln) {
   const tafeln = D.KACHELN.map((_, i) => { const c = document.createElement('canvas'); c.width = c.height = T; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(kacheln.slice(i * T * T * 4, (i + 1) * T * T * 4)), T), 0, 0); return c; });
   const alle = D.REIHE, c = document.createElement('canvas'); c.width = SPALTEN * G; c.height = Math.ceil(alle.length / SPALTEN) * G;
@@ -153,7 +168,9 @@ export function baueSymbole(kacheln) {
   const klein = document.createElement('canvas'); klein.width = klein.height = G; const g = klein.getContext('2d'), z = c.getContext('2d');
   alle.forEach((d, i) => {
     g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = false;
-    if (d.setzt) g.drawImage(tafeln[D.BYTEKACHEL[d.setzt]], 4, 4, 56, 56);
+    if (d.bau && d.bau.art === D.TUER) { const n = D.HOELZER[d.bau.stoff]; g.drawImage(tafeln[D.KACHEL[`tuer_${n}_oben`]], 17, 2, 30, 30); g.drawImage(tafeln[D.KACHEL[`tuer_${n}_unten`]], 17, 32, 30, 30); }
+    else if (d.bau) { if (d.bau.art === D.GANZ) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0); else quaderbild(g, tafeln, D.BLOECKE[d.id].k, d.bau); }
+    else if (d.setzt) g.drawImage(tafeln[D.BYTEKACHEL[d.setzt]], 4, 4, 56, 56);
     else if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }
     else if (D.FORM[d.id] >= D.F_KREUZ && D.FORM[d.id] !== D.F_TEPPICH && D.FORM[d.id] !== D.F_QUADER && D.FORM[d.id] < D.F_FELD && D.BLOECKE[d.id]) { const k = D.BLOECKE[d.id].k; if (D.HOCH[d.id]) { g.drawImage(tafeln[k[0]], 16, 0, 32, 32); g.drawImage(tafeln[k[2]], 16, 32, 32, 32); } else g.drawImage(tafeln[k[2]], 4, 4, 56, 56); }
     else if (D.BLOECKE[d.id] && D.FORM[d.id] === D.F_TEPPICH) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0, 4);

@@ -9,6 +9,7 @@ export const ausSchluessel = k => [Math.floor(k / 2097152) - 1048576, k % 209715
 class Chunk {
   constructor() {
     this.cx = 0; this.cz = 0; this.bloecke = null; this.licht = new Uint8Array(LICHT); this.hatLicht = false;
+    this.zusatz = null;                              // Bauteile: Stelle -> Zusatz
     this.erzeugt = false; this.schmutzig = false; this.eilig = false; this.laeuft = false; this.hatNetz = false;
     this.stoecke = null; this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0; this.nPflanz = 0; this.nLaub = 0;
     this.kopf = new Int32Array(KOPF / 4);
@@ -73,7 +74,13 @@ export class Welt {
     if (c === null || !c.erzeugt || c.cx !== cx || c.cz !== cz) return D.KERNFELS;
     return c.bloecke[y << 8 | (z & 15) << 4 | x & 15];
   }
-  block(x, y, z) { return D.ART[this.roh(x, y, z)]; }
+  // Zusatz eines Bauteils, -1 = hier steht keines
+  zusatz(x, y, z) {
+    if (y < 0 || y >= D.CH) return -1; const c = this.chunkBei(x >> 4, z >> 4); if (c === null || c.zusatz === null) return -1;
+    const s = c.zusatz.get(y << 8 | (z & 15) << 4 | x & 15); return s === undefined ? -1 : s;
+  }
+  // Blocknummer, bei Bauteilen die Nummer des Gegenstands (ab D.BAU_AB)
+  block(x, y, z) { const b = this.roh(x, y, z); if (b >= D.BAU_OFFEN && b <= D.BAU_DICHT) { const s = this.zusatz(x, y, z); if (s >= 0) return D.bauDing(s); } return D.ART[b]; }
   lichtBei(x, y, z) {                               // Himmelslicht << 4 | Fackellicht
     if (y >= D.CH) return 240;
     if (y < 0) return 0;
@@ -82,17 +89,18 @@ export class Welt {
   }
   bereit(x, z) { const c = this.chunkBei(x >> 4, z >> 4); return c !== null && c.erzeugt; }
 
-  setze(x, y, z, b) {
+  // v: Byte, bei Bauteilen dazu der Zusatz ab Bit 8
+  setze(x, y, z, v) {
     if (y < 0 || y >= D.CH) return;
     const cx = x >> 4, cz = z >> 4, c = this.chunkBei(cx, cz);
     if (c === null || !c.erzeugt) return;
-    const i = y << 8 | (z & 15) << 4 | x & 15, alt = c.bloecke[i];
-    if (alt === b) return;
-    c.bloecke[i] = b;
+    const i = y << 8 | (z & 15) << 4 | x & 15, alt = c.bloecke[i], b = v & 255;
+    if (alt === b && (v > 255 ? c.zusatz !== null && c.zusatz.get(i) === v >> 8 : true)) return;
+    c.bloecke[i] = b; if (v > 255) (c.zusatz ||= new Map()).set(i, v >> 8); else if (c.zusatz !== null) c.zusatz.delete(i);
     const k = schluessel(cx, cz);
     let m = this.aenderungen.get(k);
     if (!m) this.aenderungen.set(k, m = new Map());
-    m.set(i, b); this.ungespeichert.add(k); if (alt === D.BIENENSTOCK || b === D.BIENENSTOCK) this.stoeckeSuchen(c);
+    m.set(i, v); this.ungespeichert.add(k); if (alt === D.BIENENSTOCK || b === D.BIENENSTOCK) this.stoeckeSuchen(c);
     // betroffene Netze: bei Lichtänderung alle in Lichtreichweite, sonst nur angrenzende
     const licht = D.DAEMPFUNG[alt] !== D.DAEMPFUNG[b] || alt === D.FACKEL || b === D.FACKEL, r = licht ? 14 : 1;
     const lx = x & 15, lz = z & 15;
@@ -121,9 +129,11 @@ export class Welt {
     if (!buf) buf = new ArrayBuffer(AUFTRAG_BYTES);
     const ziel = new Uint8Array(buf);
     for (let z = -1; z <= 1; z++) for (let x = -1; x <= 1; x++) ziel.set(this.chunkBei(c.cx + x, c.cz + z).bloecke, ((z + 1) * 3 + x + 1) * D.VOLUMEN);
+    let bau = null;
+    for (let q = 0; q < 9; q++) { const n = this.chunkBei(c.cx + q % 3 - 1, c.cz + (q / 3 | 0) - 1).zusatz; if (n !== null && n.size) { bau ||= []; for (const [i, s] of n) bau.push(q << 16 | i, s); } }
     c.laeuft = true; c.schmutzig = false; c.eilig = false;
     const w = this.waehleArbeiter(); this.last[w]++; this.unterwegs++;
-    this.arbeiter[w].postMessage({ t: 'netz', cx: c.cx, cz: c.cz, k: c.kennung, s: this.sitzung, g: gruppe, buf, alt: null }, [buf]);
+    this.arbeiter[w].postMessage({ t: 'netz', cx: c.cx, cz: c.cz, k: c.kennung, s: this.sitzung, g: gruppe, buf, bau, alt: null }, [buf]);
   }
   fernAuftrag(m) { const w = this.waehleArbeiter(); this.last[w]++; this.arbeiter[w].postMessage(m); }
   antwort(w, m) {
@@ -134,7 +144,7 @@ export class Welt {
       const b = new Uint8Array(m.buf);
       if (!gilt) { this.blockVorrat.push(b); return; }
       const a = this.aenderungen.get(schluessel(c.cx, c.cz));
-      if (a) for (const [i, v] of a) b[i] = v;
+      if (a) for (const [i, v] of a) { b[i] = v; if (v > 255) (c.zusatz ||= new Map()).set(i, v >> 8); }
       c.bloecke = b; this.stoeckeSuchen(c); c.erzeugt = true; c.schmutzig = true; this.geladen++; this.offen = true;
       return;
     }
@@ -160,6 +170,7 @@ export class Welt {
     this.gitter[i] = null; this.grafik.netzFrei(c); this.grafik.deckt(c.cx, c.cz, false);
     if (c.erzeugt) this.geladen--;
     if (c.bloecke) { this.blockVorrat.push(c.bloecke); c.bloecke = null; }
+    c.zusatz = null;
     c.erzeugt = c.schmutzig = c.eilig = c.laeuft = c.hatNetz = c.hatLicht = false; c.kennung = 0;
     this.chunkVorrat.push(c);
   }

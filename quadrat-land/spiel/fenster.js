@@ -18,16 +18,16 @@ export class Fenster {
     this.lage = lage; this.klang = klang; this.e = document.getElementById('fenster'); this.offen = false;
     this.handId = 0; this.handN = 0; this.hand = new Fach(lage); this.hand.e.id = 'hand'; document.body.append(this.hand.e);
     this.tipp = neu(''); this.tipp.id = 'tipp'; document.body.append(this.tipp);
-    this.faecher = []; this.rezepte = []; this.mx = this.my = 0; this.unter = null; this.zug = null; this.zuletzt = null; this.nurMachbar = false; this.reiter = 0; this.sucht = '';
+    this.faecher = []; this.rezepte = []; this.mx = this.my = 0; this.unter = null; this.zug = null; this.griff = null; this.zuletzt = null; this.nurMachbar = false; this.reiter = 0; this.sucht = '';
     this.feld = new Faecher(9); this.breite = 0; this.ergebnis = new Faecher(1); this.rezept = null; this.geist = null;   // Legefeld, erkanntes Rezept, blasse Vorschau
     this.beiHerstellung = () => {};                 // (Ding, Anzahl), für die Statistik
     this.beiRest = () => {};                        // (Ding, Anzahl), was beim Schließen nirgends mehr hineinpasst
     addEventListener('mousemove', e => {
       if (!this.offen) return;
       this.mx = e.clientX; this.my = e.clientY; const f = e.target.closest && e.target.closest('[data-f]'); this.unter = f ? this.faecher[f.dataset.f] : null;
-      this.hand.e.style.transform = `translate(${e.clientX - 22}px,${e.clientY - 22}px)`; if (!e.buttons) this.zug = null; this.ziehe(); this.tippZeigen(e.target);
+      this.hand.e.style.transform = `translate(${e.clientX - 22}px,${e.clientY - 22}px)`; if (!e.buttons) this.zug = this.griff = null; this.ziehe(); this.tippZeigen(e.target);
     });
-    addEventListener('mouseup', () => { this.zug = null; });
+    addEventListener('mouseup', () => { this.zug = this.griff = null; });
     this.e.addEventListener('mousedown', e => {
       if (e.target.classList.contains('suche')) return; e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (e.button === 1) return;
       const f = e.target.closest('[data-f]'), r = e.target.closest('[data-r]'), p = e.target.closest('[data-p]'), w = e.target.closest('[data-w]'), o = e.target.closest('[data-o]');
@@ -47,7 +47,7 @@ export class Fenster {
     if (id) { this.tipp.textContent = D.DINGE[id].name; this.tipp.style.transform = `translate(${Math.min(this.mx + 14, innerWidth - 230)}px,${this.my - 34}px)`; }
   }
   oeffne(art, inv, behaelter, kreativ) {
-    this.offen = true; this.art = art; this.inv = inv; this.b = behaelter; this.faecher = []; this.rezepte = []; this.stand = -1; this.unter = this.zug = this.zuletzt = this.geist = null;
+    this.offen = true; this.art = art; this.inv = inv; this.b = behaelter; this.faecher = []; this.rezepte = []; this.stand = -1; this.unter = this.zug = this.griff = this.zuletzt = this.geist = null;
     const e = this.e; e.textContent = ''; e.className = art;
     const gitter = (fach, von, bis, klasse) => { const g = neu('gitter ' + (klasse || '')); for (let i = von; i < bis; i++) g.append(this.neuesFach(fach, i)); return g; };
     const palette = art === 'inventar' && kreativ, legen = art === 'werkbank' || (art === 'inventar' && !kreativ), rechts = neu('haupt');
@@ -148,7 +148,7 @@ export class Fenster {
     }
     if (!this.handId) {
       if (!id) return;
-      const k = taste === 2 ? Math.ceil(n / 2) : n; this.handId = id; this.handN = k; fach.setze(i, id, n - k); if (taste === 0) this.zuletzt = q;
+      const k = taste === 2 ? Math.ceil(n / 2) : n; this.handId = id; this.handN = k; fach.setze(i, id, n - k); if (taste === 0) this.zuletzt = q; this.griff = { q, taste, seit: performance.now() };
     } else {
       if (folge === 2 && taste === 0 && zuletzt === q) { this.sammle(); ton(); return; }   // Doppelklick: gleiche Dinge einsammeln
       if (!this.passt(q, this.handId)) return;
@@ -157,7 +157,10 @@ export class Fenster {
     ton();
   }
   // Mit gedrückter Maustaste über Fächer ziehen: links gleichmäßig verteilen, rechts je eines
+  // Auch in einem Zug: Stapel anpacken und bei gedrückter Taste gleich über die Fächer führen
   ziehe() {
+    const g = this.griff, u = this.unter;
+    if (g && !this.zug && this.handId && u && u !== g.q && performance.now() - g.seit > 110 && this.passt(u, this.handId) && (!u.fach.id[u.i] || u.fach.id[u.i] === this.handId)) { this.zug = { taste: g.taste, orte: [u], gelegt: [0] }; this.griff = this.zuletzt = null; this.verteile(); this.auffrischen(true); return; }
     const z = this.zug, q = this.unter; if (!z || !q || z.orte.includes(q)) return;
     const id = this.handId || z.id, da = this.handN + z.gelegt.reduce((a, b) => a + b, 0); if (!id || !this.passt(q, id) || (q.fach.id[q.i] && q.fach.id[q.i] !== id) || z.orte.length >= da) return;
     z.orte.push(q); z.gelegt.push(0); this.verteile(); this.auffrischen(true);
@@ -166,7 +169,7 @@ export class Fenster {
     const z = this.zug, id = this.handId || z.id; z.id = id; let da = this.handN;
     z.orte.forEach((q, i) => { da += z.gelegt[i]; q.fach.setze(q.i, id, q.fach.n[q.i] - z.gelegt[i]); });
     const je = z.taste === 2 ? 1 : Math.max(1, Math.floor(da / z.orte.length)), max = D.DINGE[id].stapel;
-    z.orte.forEach((q, i) => { const k = Math.min(je, da, max - q.fach.n[q.i]); z.gelegt[i] = k; da -= k; q.fach.setze(q.i, id, q.fach.n[q.i] + k); });
+    z.orte.forEach((q, i) => { const k = Math.max(0, Math.min(je, da, max - q.fach.n[q.i])); z.gelegt[i] = k; da -= k; q.fach.setze(q.i, id, q.fach.n[q.i] + k); });
     this.handN = da; this.handId = da ? id : 0;
   }
   sammle() {
@@ -208,8 +211,10 @@ export class Fenster {
   // Was gerade am Mauszeiger hängt oder im Legefeld liegt, für das Speichern bei offenem Fenster
   loses() { const a = this.handId ? [[this.handId, this.handN]] : []; for (let i = 0; i < 9; i++) if (this.feld.id[i]) a.push([this.feld.id[i], this.feld.n[i]]); return a; }
   handZurueck() {
-    this.zug = null; if (!this.handId) return;
-    let r = this.inv.lege(this.handId, this.handN);
+    this.zug = this.griff = null; if (!this.handId) return;
+    // zuerst in ein freies Fach der Schnellleiste, damit ein geteilter Stapel geteilt bleibt; ist keines frei, wohin er passt
+    let r = this.handN; const max = D.DINGE[this.handId].stapel; for (let i = 0; i < 9 && r > 0; i++) if (!this.inv.id[i]) { const k = Math.min(r, max); this.inv.setze(i, this.handId, k); r -= k; }
+    if (r) r = this.inv.lege(this.handId, r);
     if (r > 0 && this.art === 'truhe') r = this.b.f.lege(this.handId, r);
     this.handN = r; if (r === 0) this.handId = 0;
   }

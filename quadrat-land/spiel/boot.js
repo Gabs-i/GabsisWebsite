@@ -17,6 +17,10 @@ export class Boote {
       q(holz, -w + 1.6, 0.8 + hoch * 0.6, z, w * 2 - 3.2, 2.6, t);                                                // Boden
       for (const s of [-1, 1]) { const x = s < 0 ? -w : w - 1.2; q(holz, x + s * -0.7, 1 + hoch * 0.6, z, 1.4, 3.4, t); q(holz, x, 3.6 + hoch * 0.6, z, 1.2, 3.4, t); q(rand, x - (s < 0 ? 0.5 : 0.1), 6.8 + hoch, z, 1.8, 0.9, t); }
     }
+    for (let i = 0; i < spant.length - 1; i++) {     // Querstücke schließen den Absatz zwischen zwei verschieden breiten Spanten
+      const [, a] = spant[i], [z, b] = spant[i + 1], g = Math.max(a, b), k = Math.min(a, b), h = i === 0 ? 0.42 : 0; if (g - k < 0.5) continue;
+      for (const s of [-1, 1]) { const x = s < 0 ? -g + 0.05 : k - 1.2; q(holz, x, 1 + h, a < b ? z : z - 1.2, g - k + 1.15, 5.9, 1.2); q(rand, x, 6.85 + h, a < b ? z : z - 1.2, g - k + 1.15, 0.8, 1.2); }
+    }
     q(holz, -4, 1, -17, 8, 6.6, 2.2); q(rand, -4.4, 7.6, -17.4, 8.8, 1.1, 2.6); q(rand, -0.8, 1.5, -18.2, 1.6, 7.8, 1.4);   // Bug
     q(holz, -6, 1, 14.4, 12, 6, 1.3); q(rand, -6.4, 6.8, 14.2, 12.8, 1, 1.8);                                     // Heck
     q(rand, -8, 4, -1.6, 16, 1, 4.6); q(rand, -7.4, 4, 9, 14.8, 1, 4); for (const s of [-1, 1]) q(rand, s * 9 - 0.6, 7.6, -4.6, 1.2, 1.5, 1.2);   // Bänke und Dollen

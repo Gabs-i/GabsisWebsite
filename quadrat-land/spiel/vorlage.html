@@ -44,7 +44,8 @@ input[type=text]{background:#23170e;border:0;box-shadow:0 0 0 3px var(--rand),in
 .wahl{display:flex;gap:12px}.wahl button{flex:1}.wahl button[aria-pressed=false]{background:#503f32;box-shadow:inset 0 3px #675240,inset 0 -4px #382b21,0 0 0 3px var(--rand);color:var(--leise)}
 .reihe{display:flex;gap:14px;flex-wrap:wrap}.reihe button{flex:1}
 #e_grafik{grid-template-columns:1fr 1fr;gap:11px 24px;align-items:center}#e_grafik .auswahl{grid-column:1/-1}@media(max-width:700px){#e_grafik{grid-template-columns:1fr}}
-.sicht{font-weight:400;font-size:15px}.sicht input{accent-color:var(--gold);width:100%}
+.sicht{font-weight:400;font-size:15px}.sicht input{width:100%}
+input[type=range]{appearance:none;-webkit-appearance:none;height:22px;background:transparent;cursor:pointer}input[type=range]::-webkit-slider-runnable-track{height:8px;background:#23170e;box-shadow:0 0 0 2px var(--rand),inset 0 0 0 1px var(--licht)}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:22px;margin-top:-7px;background:var(--gold);border:0;border-radius:0;box-shadow:0 0 0 2px var(--rand),inset 2px 2px 0 #ffffff40,inset -2px -2px 0 #00000040}input[type=range]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .tasten{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0;font-size:14px;color:var(--leise)}.tasten dt{color:var(--text)}.tasten dd{margin:0}
 #pause,#tot{background:rgba(38,22,8,.34);z-index:6}#tot{background:rgba(70,14,8,.6)}
 #pause .tafel,#tot .tafel{width:min(420px,100%)}

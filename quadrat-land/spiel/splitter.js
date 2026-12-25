@@ -1,6 +1,7 @@
 // Splitter: Bröckchen beim Abbauen, Spritzer und Luftblasen im Wasser, Spritzer beim Aufschlag von Regentropfen.
 import * as D from './daten.js';
 import { SPLITTERZAHL as MAX } from './grafik.js';
+import { punktFest } from './physik.js';
 
 const F = 14;                                       // x y z vx vy vz Leben Größe u v Schicht Himmelslicht Fackellicht Art
 const TROPFEN = 1, BLASE = 2, SCHAUM = 3, HERZ = 4;            // Arten, 0 = Bröckchen
@@ -51,7 +52,7 @@ export class Splitter {
         else if (art === HERZ) d[o + 4] = Math.max(0.35, d[o + 4] - dt * 0.5) + 16 * dt;
         else if (nass && d[o + 4] < 0) continue;
       }
-      d[o + 4] -= 16 * dt; const x = d[o] + d[o + 3] * dt, y = d[o + 1] + d[o + 4] * dt, z = d[o + 2] + d[o + 5] * dt, fest = (a, b, c) => D.FEST[welt.roh(Math.floor(a), Math.floor(b), Math.floor(c))] === 1, drin = fest(d[o], d[o + 1], d[o + 2]);
+      d[o + 4] -= 16 * dt; const x = d[o] + d[o + 3] * dt, y = d[o + 1] + d[o + 4] * dt, z = d[o + 2] + d[o + 5] * dt, fest = (a, b, c) => punktFest(welt, a, b, c), drin = fest(d[o], d[o + 1], d[o + 2]);
       if (drin || !fest(x, d[o + 1], d[o + 2])) d[o] = x; else d[o + 3] *= -0.2;
       if (drin || !fest(d[o], y, d[o + 2])) d[o + 1] = y; else { d[o + 4] = 0; d[o + 3] *= 0.6; d[o + 5] *= 0.6; }
       if (drin || !fest(d[o], d[o + 1], z)) d[o + 2] = z; else d[o + 5] *= -0.2;

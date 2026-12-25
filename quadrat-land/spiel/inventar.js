@@ -14,7 +14,7 @@ export class Faecher {
   }
   platzFuer(id, n) {
     const max = D.DINGE[id].stapel; let p = 0;
-    for (let i = 0; i < this.id.length && p < n; i++) p += this.id[i] === 0 ? max : this.id[i] === id ? max - this.n[i] : 0;
+    for (let i = 0; i < this.id.length && p < n; i++) p += this.id[i] === 0 ? max : this.id[i] === id ? Math.max(0, max - this.n[i]) : 0;
     return p >= n;
   }
   zaehle(arten) { let s = 0; for (let i = 0; i < this.id.length; i++) if (this.id[i] && arten.includes(this.id[i])) s += this.n[i]; return s; }
@@ -26,7 +26,9 @@ export class Faecher {
   }
   leer() { for (let i = 0; i < this.id.length; i++) if (this.id[i]) return false; return true; }
   kopie() { const a = []; for (let i = 0; i < this.id.length; i++) a.push(this.id[i], this.n[i]); return a; }
-  lade(a) { for (let i = 0; i < this.id.length; i++) { const id = a[i * 2] || 0; this.setze(i, D.DINGE[id] ? id : 0, D.DINGE[id] ? a[i * 2 + 1] : 0); } }
+  lade(a) { for (let i = 0; i < this.id.length; i++) { const id = a[i * 2] || 0; this.setze(i, D.DINGE[id] ? id : 0, D.DINGE[id] ? a[i * 2 + 1] : 0); } this.zerlege(); }
+  // zu hohe Stapel aus älteren Spielständen (dort gingen 99) auf freie Fächer verteilen; was nicht passt, bleibt liegen
+  zerlege() { for (let i = 0; i < this.id.length; i++) { const id = this.id[i], max = id ? D.DINGE[id].stapel : 0; if (!id || this.n[i] <= max) continue; const zu = this.n[i] - max; this.setze(i, id, max); const rest = this.lege(id, zu); if (rest) this.setze(i, id, max + rest); } }
 }
 
 // Zwei Truhen nebeneinander verhalten sich beim Einräumen wie eine

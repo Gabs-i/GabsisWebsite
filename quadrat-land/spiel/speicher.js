@@ -11,7 +11,7 @@ export class Speicher {
     r.onupgradeneeded = () => {
       const db = r.result;
       db.createObjectStore('welten', { keyPath: 'id' });
-      db.createObjectStore('chunks');              // [Welt, cx, cz] -> Uint32Array (Index << 8 | Block)
+      db.createObjectStore('chunks');              // [Welt, cx, cz] -> Uint32Array (Index << 8 | Block; ist das oberste Byte 1, der Zusatz des Bauteils davor)
       db.createObjectStore('behaelter');           // [Welt, x, y, z] -> Truhen- und Ofeninhalt
     };
     this.db = await versprechen(r);
@@ -22,7 +22,7 @@ export class Speicher {
     const t = this.db.transaction(['welten', 'chunks', 'behaelter']), c = t.objectStore('chunks'), b = t.objectStore('behaelter');
     const [welt, ck, cv, bv] = await Promise.all([versprechen(t.objectStore('welten').get(id)), versprechen(c.getAllKeys(bereich(id))), versprechen(c.getAll(bereich(id))), versprechen(b.getAll(bereich(id)))]);
     const aenderungen = new Map();
-    ck.forEach((k, i) => { const m = new Map(); for (const v of cv[i]) m.set(v >>> 8, v & 255); aenderungen.set(schluessel(k[1], k[2]), m); });
+    ck.forEach((k, i) => { const m = new Map(); let o = 0; for (const v of cv[i]) if (v >>> 24) m.set(o, m.get(o) & 255 | (v & 0xffff) << 8); else m.set(o = v >>> 8, v & 255); aenderungen.set(schluessel(k[1], k[2]), m); });
     return { welt, aenderungen, behaelter: bv };
   }
   // welt: Weltdatensatz; chunks: Set geänderter Schlüssel; behaelter: Map Schlüssel -> Behälter; weg: gelöschte Behälter
@@ -30,7 +30,7 @@ export class Speicher {
     const t = this.db.transaction(['welten', 'chunks', 'behaelter'], 'readwrite'), c = t.objectStore('chunks'), b = t.objectStore('behaelter');
     const fertig = abschluss(t);
     t.objectStore('welten').put(welt);
-    for (const k of chunks) { const m = aenderungen.get(k), d = new Uint32Array(m.size); let i = 0; for (const [o, v] of m) d[i++] = o << 8 | v; c.put(d, [welt.id, ...ausSchluessel(k)]); }
+    for (const k of chunks) { const m = aenderungen.get(k); let n = m.size; for (const v of m.values()) if (v > 255) n++; const d = new Uint32Array(n); let i = 0; for (const [o, v] of m) { d[i++] = o << 8 | v & 255; if (v > 255) d[i++] = 1 << 24 | v >> 8; } c.put(d, [welt.id, ...ausSchluessel(k)]); }
     for (const [x, y, z] of weg) b.delete([welt.id, x, y, z]);
     for (const v of behaelter.values()) b.put(v.daten(), [welt.id, v.x, v.y, v.z]);
     if (t.commit) t.commit();

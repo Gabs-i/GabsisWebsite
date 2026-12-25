@@ -1,5 +1,6 @@
 // Licht und Greedy Meshing. Läuft im Worker, zustandslos: Eingabe sind 3x3 Chunks, Ausgabe das Netz des mittleren.
 import * as D from './daten.js';
+import { quaderVon, griff } from './bauteile.js';
 
 const B = 48, SY = B * B, HY = D.CH + 2;           // Region mit je einer Randschicht unten und oben
 const reg = new Uint8Array(SY * HY), himmel = new Uint8Array(SY * HY), glut = new Uint8Array(SY * HY);
@@ -71,10 +72,23 @@ const EU = [-1, 1, 1, -1], EV = [-1, -1, 1, 1];
 
 // Masken: je Richtung 16 Scheiben zu 16x16
 const maske = new Uint32Array(6 * 16 * 256), belegt = new Uint16Array(6 * 16);
+// Bauteile dieses Auftrags: Stelle in der Region -> Zusatz
+const bau = new Map(); let bauHier = 0;
+const nachbarBau = (dx, dz) => { const n = bau.get(bauHier + dx + dz * B); return n === undefined ? -1 : n; };
+// Dichte Bauteile sind für das Licht zu, ihre offene Hälfte braucht aber welches: das hellste der Nachbarfelder, an die sie offen grenzt
+function bauLicht() {
+  for (const [i, z] of bau) {
+    if (reg[i] !== D.BAU_DICHT) continue; const zu = D.lageVon(z) & 4 ? 2 : 3; let h = 0, g = 0;
+    for (let d = 0; d < 6; d++) { const j = i + NACHBAR[d]; if (d === zu || D.DAEMPFUNG[reg[j]] === 255) continue; if (himmel[j] > h) h = himmel[j]; if (glut[j] > g) g = glut[j]; }
+    himmel[i] = h; glut[i] = g;
+  }
+}
+
 const eH = new Uint8Array(4), eG = new Uint8Array(4), eA = new Uint8Array(4);
 
-function ecken(i, dir) {                           // glattes Licht und Umgebungsverdeckung je Ecke; true = alle gleich
-  const f = i + NACHBAR[dir], du = DU[dir], dv = DV[dir];
+const ecken = (i, dir) => eckenBei(i + NACHBAR[dir], dir);
+function eckenBei(f, dir) {                        // glattes Licht und Umgebungsverdeckung je Ecke im Feld f vor der Fläche; true = alle gleich
+  const du = DU[dir], dv = DV[dir];
   const h0 = himmel[f], g0 = glut[f];
   const u0 = f - du, u1 = f + du, v0 = f - dv, v1 = f + dv;
   const du0 = D.DECKEND[reg[u0]], du1 = D.DECKEND[reg[u1]], dv0 = D.DECKEND[reg[v0]], dv1 = D.DECKEND[reg[v1]];
@@ -82,9 +96,9 @@ function ecken(i, dir) {                           // glattes Licht und Umgebung
     const ru = k === 1 || k === 2, rv = k >= 2, a = ru ? u1 : u0, b = rv ? v1 : v0;
     const da = ru ? du1 : du0, db = rv ? dv1 : dv0, c = a + (rv ? dv : -dv), dc = D.DECKEND[reg[c]];
     let h = h0, g = g0, n = 1;
-    if (!da) { h += himmel[a]; g += glut[a]; n++; }
-    if (!db) { h += himmel[b]; g += glut[b]; n++; }
-    if (!dc && !(da && db)) { h += himmel[c]; g += glut[c]; n++; }
+    if (!da && reg[a] !== D.BAU_DICHT) { h += himmel[a]; g += glut[a]; n++; }
+    if (!db && reg[b] !== D.BAU_DICHT) { h += himmel[b]; g += glut[b]; n++; }
+    if (!dc && !(da && db) && reg[c] !== D.BAU_DICHT) { h += himmel[c]; g += glut[c]; n++; }
     eH[k] = (h / n + 0.5) | 0; eG[k] = (g / n + 0.5) | 0;
     eA[k] = da && db ? 0 : 3 - da - db - dc;
   }
@@ -209,6 +223,42 @@ function kiste(x, y, z, h, g, x0, y0, z0, x1, y1, z1, kachel) {
       }
       opak[o++] = x + (px >> 4) | z + (pz >> 4) << 5 | y + (py >> 4) << 10 | dir << 18 | 3 << 21 | h << 23 | g << 27;
       opak[o++] = wort(kachel) | (px & 15) << 8 | (py & 15) << 12 | (pz & 15) << 16 | k << 20;
+    }
+  }
+}
+
+// Bauteil: seine Quader mit weichem Licht. Flächen am Feldrand nehmen das Licht des Nachbarfeldes, innere das vor ihnen liegende
+const FU = new Float32Array(4);                     // Gewichte der vier Ecken für einen Punkt der Fläche
+function bauteil(x, y, z, i) {
+  const zus = bau.get(i); if (zus === undefined) return; bauHier = i;
+  const art = D.artVon(zus), lage = D.lageVon(zus), stoff = D.stoffVon(zus), k = art === D.TUER ? null : D.BLOECKE[D.bauDing(zus)].k, tuer = art === D.TUER ? D.KACHEL[`tuer_${D.HOELZER[stoff]}_${lage & 4 ? 'oben' : 'unten'}`] : 0;
+  for (const q of quaderVon(zus, nachbarBau)) bauquader(x, y, z, i, q, k, tuer, zus);
+  if (art === D.TUER) { const g = griff(lage); if (g) kiste(x, y, z, himmel[i], glut[i], ...g, D.KACHEL.eisenblock); }
+}
+function bauquader(x, y, z, i, [x0, y0, z0, x1, y1, z1], k, tuer, zus) {
+  for (let dir = 0; dir < 6; dir++) {
+    const rand = dir === 0 ? x1 === 16 : dir === 1 ? x0 === 0 : dir === 2 ? y1 === 16 : dir === 3 ? y0 === 0 : dir === 4 ? z1 === 16 : z0 === 0, j = i + NACHBAR[dir], zu = D.DECKEND[reg[j]];
+    if (rand) {
+      if (zu) continue; const n = bau.get(j);
+      if (n !== undefined && D.artVon(n) === D.STUFE_ && D.artVon(zus) === D.STUFE_ && dir !== 2 && dir !== 3 && (D.lageVon(n) & 4) === (D.lageVon(zus) & 4)) continue;   // Stufe an Stufe: Fuge verdeckt
+    }
+    eckenBei(zu || reg[j] === D.BAU_DICHT ? i : j, dir); let o = platz(false); const kachel = wort(k ? dir === 2 ? k[0] : dir === 3 ? k[1] : k[2] : tuer);
+    for (let e = 0; e < 4; e++) {
+      const pu = e === 1 || e === 2, pv = e >= 2; let px, py, pz;
+      switch (dir) {
+        case 0: px = x1; pz = pu ? z0 : z1; py = pv ? y1 : y0; break;
+        case 1: px = x0; pz = pu ? z1 : z0; py = pv ? y1 : y0; break;
+        case 2: py = y1; px = pu ? x1 : x0; pz = pv ? z0 : z1; break;
+        case 3: py = y0; px = pu ? x1 : x0; pz = pv ? z1 : z0; break;
+        case 4: pz = z1; px = pu ? x1 : x0; py = pv ? y1 : y0; break;
+        default: pz = z0; px = pu ? x0 : x1; py = pv ? y1 : y0;
+      }
+      // Lage der Ecke in der ganzen Fläche, 0..1 entlang u und v
+      const u = (dir === 0 ? 16 - pz : dir === 1 ? pz : dir === 5 ? 16 - px : px) / 16, v = (dir === 2 ? 16 - pz : dir === 3 ? pz : py) / 16;
+      FU[0] = (1 - u) * (1 - v); FU[1] = u * (1 - v); FU[2] = u * v; FU[3] = (1 - u) * v;
+      const mitte = w => w[0] * FU[0] + w[1] * FU[1] + w[2] * FU[2] + w[3] * FU[3] + 0.5 | 0;
+      opak[o++] = x + (px >> 4) | z + (pz >> 4) << 5 | y + (py >> 4) << 10 | dir << 18 | mitte(eA) << 21 | mitte(eH) << 23 | mitte(eG) << 27;
+      opak[o++] = kachel | (px & 15) << 8 | (py & 15) << 12 | (pz & 15) << 16 | e << 20;
     }
   }
 }
@@ -359,6 +409,7 @@ function abschnitt(s) {
         if (form === D.F_BETT) { bett(x, s * 16 + y, z, i, b); continue; }
         if (form === D.F_QUADER) { quader(x, s * 16 + y, z, i, b); continue; }
         if (form === D.F_TEPPICH) { teppich(x, s * 16 + y, z, i, b); continue; }
+        if (form === D.F_BAU) { bauteil(x, s * 16 + y, z, i); continue; }
         if (form === D.F_ZAUN) { zaun(x, s * 16 + y, z, i); continue; }
         if (form === D.F_TOR) { tor(x, s * 16 + y, z, i, b); continue; }
         pflanze(x, s * 16 + y, z, i, b);
@@ -376,7 +427,7 @@ function abschnitt(s) {
           if (nass ? D.NASS[nb] === 1 : nb === b) continue;
           if (nass && D.NASS[reg[i + SY]] === 0 && reg[i + SY] !== D.EIS) spiegel = 1;
         }
-        const kachel = dir === 3 || dir === 2 ? KACHELTAB[b * 6 + dir] : seite(b, i, dir), gleich = ecken(i, dir);
+        const kachel = b === D.BAU_VOLL ? D.VOLLKACHEL[(bau.get(i) || 0) & 63] : dir === 3 || dir === 2 ? KACHELTAB[b * 6 + dir] : seite(b, i, dir), gleich = ecken(i, dir);
         if (!gleich) { rechteck(dir, x, s * 16 + y, z, 1, 1, kachel, !deckt, spiegel * 14); continue; }
         // Maskenachsen: x-Seiten (z,y), y-Seiten (x,z), z-Seiten (x,y)
         let sch, u, v;
@@ -417,7 +468,7 @@ function abschnitt(s) {
 const kopf = new Int32Array(KOPF / 4);
 
 // ein: Uint8Array mit 9 Chunks (Reihenfolge z*3+x). Rückgabe: ArrayBuffer mit Kopf, Licht und Vertexdaten
-export function vernetzen(puffer) {
+export function vernetzen(puffer, bauteile = null) {
   const ein = new Uint8Array(puffer, 0, AUFTRAG_BYTES);
   // höchste belegte Schicht suchen, darüber ist alles leer
   const wort = new Uint32Array(puffer, 0, AUFTRAG_BYTES / 4);
@@ -441,12 +492,18 @@ export function vernetzen(puffer) {
     reg.fill(D.KERNFELS, a, a + B); reg.fill(D.KERNFELS, a + SY - B, a + SY);
     for (let z = 1; z < B - 1; z++) { reg[a + z * B] = D.KERNFELS; reg[a + z * B + B - 1] = D.KERNFELS; }
   }
+  bau.clear();                                      // Bauteile: Paare aus (Chunk << 16 | Stelle) und Zusatz
+  if (bauteile) for (let n = 0; n < bauteile.length; n += 2) {
+    const w = bauteile[n], c = w >> 16, x = (c % 3) * 16 + (w & 15), z = (c / 3 | 0) * 16 + (w >> 4 & 15);
+    if (x > 0 && z > 0 && x < B - 1 && z < B - 1) bau.set(((w >> 8 & 255) + 1) * SY + z * B + x, bauteile[n + 1]);
+  }
   const oben = Math.min(max, D.CH - 1);
   licht(oben);
   // Fackeln
   let q1 = 0;
   for (let i = SY, e = (oben + 2) * SY; i < e; i++) if (reg[i] === D.FACKEL) { glut[i] = D.FACKEL_LICHT; schlange[q1] = i; q1 = q1 + 1 & QM; }
   if (q1) lichtFluten(glut, 0, q1);
+  if (bau.size) bauLicht();
 
   nOpak = nKlar = nPflanz = nBusch = 0;
   kopf.fill(0);

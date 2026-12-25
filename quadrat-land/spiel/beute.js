@@ -1,6 +1,6 @@
 // Gegenstände, die am Boden liegen: fallen, schwimmen, werden angezogen und aufgesammelt.
 import * as D from './daten.js';
-import { bewege } from './physik.js';
+import { bewege, punktFest } from './physik.js';
 import { eins, schiebe, skaliere, drehY } from './raum.js';
 
 const MAX = 240, DAUER = 300, SOG = 1.9, NAH = 0.75;   // Dauer in Sekunden, bis Liegengebliebenes verschwindet
@@ -39,7 +39,7 @@ export class Beute {
         s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; continue;
       }
       const drin = welt.roh(ix, Math.floor(s.y + 0.12), iz);
-      if (D.FEST[drin] && s.y + 0.12 < Math.floor(s.y + 0.12) + D.HOEHE[drin]) { s.y += dt * 5; s.vx = s.vy = s.vz = 0; continue; }   // zugebaut: nach oben heraus
+      if (D.FEST[drin] && s.y + 0.12 < Math.floor(s.y + 0.12) + D.HOEHE[drin] && (D.FORM[drin] !== D.F_BAU || punktFest(welt, s.x, s.y + 0.12, s.z))) { s.y += dt * 5; s.vx = s.vy = s.vz = 0; continue; }   // zugebaut: nach oben heraus
       if (D.NASS[drin]) { const z = Math.min(1, dt * 4); s.vx -= s.vx * z * 0.5; s.vz -= s.vz * z * 0.5; s.vy += ((D.NASS[welt.roh(ix, Math.floor(s.y + 0.4), iz)] ? 1.3 : -0.1) - s.vy) * z; } else {
         s.vy = Math.max(-30, s.vy - 20 * dt); const z = Math.min(1, dt * (s.amBoden ? 9 : 0.6)); s.vx -= s.vx * z; s.vz -= s.vz * z;
       }

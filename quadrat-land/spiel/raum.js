@@ -1,6 +1,7 @@
 // Matrizen (spaltenweise, 16 Werte, ab Stelle o) und Netze für Gegenstände in der Hand und am Boden.
 import * as D from './daten.js';
 import { T } from './texturen.js';
+import { quaderVon } from './bauteile.js';
 
 export function eins(m, o = 0) { for (let i = 0; i < 16; i++) m[o + i] = i % 5 === 0 ? 1 : 0; }
 export function kopiere(m, o, q, p) { for (let i = 0; i < 16; i++) m[o + i] = q[p + i]; }
@@ -36,7 +37,13 @@ export class Dinge {
   constructor(grafik, symbole) { this.grafik = grafik; this.symbole = symbole; this.netze = new Map(); this.knochen = new Float32Array(160); }
   hole(id) {
     let n = this.netze.get(id); if (n) return n;
-    const b = D.BLOECKE[id], form = b ? D.FORM[id] : -1, netz = new Netz();
+    const teil = D.DINGE[id].bau;
+    if (teil && teil.art !== D.TUER) {              // Treppe, Stufe, Falltür, Ziegel: aus Quadern
+      const k = D.BLOECKE[id].k, q = quaderVon(D.zusatz(teil.stoff, teil.art, 2), () => -1), hoch = teil.art === D.STUFE_ ? 0.25 : teil.art === D.KLAPPE ? 0.4 : 0; n = new Netz();
+      for (const [x0, y0, z0, x1, y1, z1] of q) { const b = (x1 - x0) / 16, h = (y1 - y0) / 16, t = (z1 - z0) / 16; n.quader(x0 / 16 - 0.5, y0 / 16 - 0.5 + hoch, z0 / 16 - 0.5, b, h, t, 0, f => f === 2 || f === 3 ? [k[f - 2], b, t] : [k[2], f < 2 ? t : b, h]); }
+      n = n.fertig(this.grafik); n.wuerfel = true; this.netze.set(id, n); return n;
+    }
+    const b = teil ? null : D.BLOECKE[id], form = b ? D.FORM[id] : -1, netz = new Netz();
     if (form === 0 || form === D.F_TEPPICH) { const h = form ? 1 / 16 : 1; netz.quader(-0.5, -0.5, -0.5, 1, h, 1, 0, f => [f === 2 ? b.k[0] : f === 3 ? b.k[1] : f === 5 && b.k.length > 3 ? b.k[3] : b.k[2], 1, f === 2 || f === 3 ? 1 : h]); } else this.bild(netz, this.symbole.schicht[id]);
     n = netz.fertig(this.grafik); n.wuerfel = form === 0 || form === D.F_TEPPICH; this.netze.set(id, n); return n;
   }
