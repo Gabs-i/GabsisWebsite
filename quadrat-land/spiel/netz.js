@@ -282,6 +282,13 @@ function kachelFuer(b, dir) {
 const KACHELTAB = new Uint16Array(256 * 6);
 for (let b = 1; b < 256; b++) if (D.BLOECKE[D.ART[b]]) for (let d = 0; d < 6; d++) KACHELTAB[b * 6 + d] = kachelFuer(b, d);
 
+// Hänge: eine Stufe, vor der es gleich darunter bewachsen weitergeht, bleibt auch an der Seite grün
+const BEWACHSEN = new Uint8Array(256); for (const b of [D.GRAS, D.ALMRASEN, D.TROCKENRASEN, D.PODSOL, D.LAUBBODEN, D.MOOSBLOCK]) BEWACHSEN[b] = 1;
+function seite(b, i, dir) {
+  if (BEWACHSEN[b]) { const j = i + NACHBAR[dir] - SY; if (BEWACHSEN[reg[j]] || (reg[j] === 0 && BEWACHSEN[reg[j - SY]])) return KACHELTAB[b * 6 + 2]; }
+  else if (b === D.ERDE) { const u = reg[i + SY]; if (BEWACHSEN[u] && BEWACHSEN[reg[i + NACHBAR[dir] - SY]]) return KACHELTAB[u * 6 + 2]; }
+  return KACHELTAB[b * 6 + dir];
+}
 const besucht = new Uint8Array(4096), stapel = new Int16Array(4096);
 export const PAAR = new Uint8Array(36);             // Bitnummer je Flächenpaar
 { let n = 0; for (let a = 0; a < 6; a++) for (let b = a + 1; b < 6; b++) PAAR[a * 6 + b] = PAAR[b * 6 + a] = n++; }
@@ -347,7 +354,7 @@ function abschnitt(s) {
           if (nass ? D.NASS[nb] === 1 : nb === b) continue;
           if (nass && D.NASS[reg[i + SY]] === 0 && reg[i + SY] !== D.EIS) spiegel = 1;
         }
-        const kachel = KACHELTAB[b * 6 + dir], gleich = ecken(i, dir);
+        const kachel = dir === 3 || dir === 2 ? KACHELTAB[b * 6 + dir] : seite(b, i, dir), gleich = ecken(i, dir);
         if (!gleich) { rechteck(dir, x, s * 16 + y, z, 1, 1, kachel, !deckt, spiegel * 14); continue; }
         // Maskenachsen: x-Seiten (z,y), y-Seiten (x,z), z-Seiten (x,y)
         let sch, u, v;

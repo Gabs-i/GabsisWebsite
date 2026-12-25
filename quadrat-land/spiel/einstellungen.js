@@ -2,7 +2,7 @@
 import { STILE } from './grafik.js';
 const ORT = 'quadrat-land-einstellungen';
 export const STANDARD = {
-  grafik: { sicht: 10, pflanzen: 8, schaerfe: 100, sichtfeld: 70, helligkeit: 30, stil: 1, schatten: 64, weich: true, laub: true, wolken: true, hell: false },
+  grafik: { sicht: 10, fern: 1500, pflanzen: 8, schaerfe: 100, sichtfeld: 70, helligkeit: 30, stil: 1, schatten: 64, weich: true, laub: true, wolken: true, hell: false },
   toene: { gesamt: 70, tiere: 40, bloecke: 70, schritte: 50, sonst: 70 },
   tasten: {
     vor: 'KeyW', zurueck: 'KeyS', links: 'KeyA', rechts: 'KeyD', springen: 'Space', sinken: 'KeyC', sprinten: 'ShiftLeft', inventar: 'KeyE', chat: 'KeyT', ansicht: 'F5', foto: 'F2', leistung: 'F3',
@@ -11,7 +11,7 @@ export const STANDARD = {
 };
 // Regler: Gruppe, Name, Beschriftung, von, bis, Schritt, Einheit
 const REGLER = {
-  grafik: [['grafik', 'sicht', 'Sichtweite', 4, 16, 1, ' Chunks'], ['grafik', 'pflanzen', 'Gräser sichtbar bis', 2, 16, 1, ' Chunks'], ['grafik', 'schaerfe', 'Bildauflösung', 50, 100, 5, ' %'], ['grafik', 'sichtfeld', 'Sichtfeld', 55, 100, 1, '°'], ['grafik', 'helligkeit', 'Helligkeit', 0, 100, 5, ' %'], ['grafik', 'schatten', 'Sonnenschatten bis', 0, 96, 16, ' Blöcke']],
+  grafik: [['grafik', 'sicht', 'Sichtweite', 4, 16, 1, ' Chunks'], ['grafik', 'fern', 'Fernsicht bis', 0, 2500, 250, ' Blöcke'], ['grafik', 'pflanzen', 'Gräser sichtbar bis', 2, 16, 1, ' Chunks'], ['grafik', 'schaerfe', 'Bildauflösung', 50, 100, 5, ' %'], ['grafik', 'sichtfeld', 'Sichtfeld', 55, 100, 1, '°'], ['grafik', 'helligkeit', 'Helligkeit', 0, 100, 5, ' %'], ['grafik', 'schatten', 'Sonnenschatten bis', 0, 96, 16, ' Blöcke']],
   toene: [['toene', 'gesamt', 'Gesamtlautstärke', 0, 100, 5, ' %'], ['toene', 'tiere', 'Tiere', 0, 100, 5, ' %'], ['toene', 'bloecke', 'Abbauen und Setzen', 0, 100, 5, ' %'], ['toene', 'schritte', 'Schritte', 0, 100, 5, ' %'], ['toene', 'sonst', 'Übriges', 0, 100, 5, ' %']],
   tastatur: [['maus', 'tempo', 'Mausempfindlichkeit', 10, 300, 5, ' %']],
 };

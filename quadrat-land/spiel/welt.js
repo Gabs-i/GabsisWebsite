@@ -125,8 +125,9 @@ export class Welt {
     const w = this.waehleArbeiter(); this.last[w]++; this.unterwegs++;
     this.arbeiter[w].postMessage({ t: 'netz', cx: c.cx, cz: c.cz, k: c.kennung, s: this.sitzung, g: gruppe, buf, alt: null }, [buf]);
   }
+  fernAuftrag(m) { const w = this.waehleArbeiter(); this.last[w]++; this.arbeiter[w].postMessage(m); }
   antwort(w, m) {
-    this.last[w]--; this.unterwegs--;
+    this.last[w]--; if (m.t === 'fern') { this.fern(m); return; } this.unterwegs--;
     const c = this.chunkBei(m.cx, m.cz), gilt = m.s === this.sitzung && c !== null && c.kennung === m.k;
     if (m.t === 'gen') {
       const b = new Uint8Array(m.buf);
@@ -148,14 +149,14 @@ export class Welt {
       c.kopf.set(new Int32Array(m.buf, 0, KOPF / 4));
       c.licht.set(new Uint8Array(m.buf, KOPF, LICHT)); c.hatLicht = true;
       this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1], c.kopf[K_PFLANZ], c.kopf[K_LAUB]);
-      c.laeuft = false; c.hatNetz = true; this.sichtNeu = true;
+      c.laeuft = false; c.hatNetz = true; this.sichtNeu = true; this.grafik.deckt(c.cx, c.cz, true);
       if (c.schmutzig) this.offen = true;
     }
     if (!m.alt && this.auftragVorrat.length < 24) this.auftragVorrat.push(m.buf);
   }
   entlade(i) {
     const c = this.gitter[i];
-    this.gitter[i] = null; this.grafik.netzFrei(c);
+    this.gitter[i] = null; this.grafik.netzFrei(c); this.grafik.deckt(c.cx, c.cz, false);
     if (c.erzeugt) this.geladen--;
     if (c.bloecke) { this.blockVorrat.push(c.bloecke); c.bloecke = null; }
     c.erzeugt = c.schmutzig = c.eilig = c.laeuft = c.hatNetz = c.hatLicht = false; c.kennung = 0;

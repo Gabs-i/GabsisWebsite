@@ -12,6 +12,7 @@ const GROSS = {
   [AUWALD]: [0.62, 0.6, WEIDE, 4, ERLE, 5, AHORN, 1], [BERGWALD]: [0.56, 0.7, LAERCHE, 5, ZIRBE, 4, FICHTE, 1], [FOEHRENWALD]: [0.66, 0.6, FOEHRE, 9, BIRKE, 0.8], [SCHNEEGEBIET]: [0.42, 0.7, FICHTE, 5, TANNE, 2], [BERGE]: [0.34, 0.6, FOEHRE, 3, FICHTE, 3, LAERCHE, 1],
   [WEITE]: [0.012, 0.1, EICHE, 3, AHORN, 2, BIRKE, 1], [HUEGEL]: [0.045, 0.35, EICHE, 3, BUCHE, 2, AHORN, 2, BIRKE, 1], [ALM]: [0.035, 0.25, AHORN, 4, LAERCHE, 3, ZIRBE, 1.5], [MOOR]: [0.12, 0.5, BIRKE, 5, FOEHRE, 3, ERLE, 1], [SEE]: [0.3, 0.6, ERLE, 3, WEIDE, 3, BIRKE, 2, FICHTE, 1.5],
   [SEICHT]: [0.1, 0.3, WEIDE, 4, ERLE, 2], [STEPPE]: [0.006, 0.06, FOEHRE, 1, EICHE, 1], [STREUOBST]: [0.62, 0.2, APFEL, 9, EICHE, 0.3], [ALPEN]: [0, 0.12, LAERCHE, 1, ZIRBE, 2] };
+const FERNBAUM = { [EICHE]: [D.EICHENLAUB, false, 13], [BUCHE]: [D.BUCHENLAUB, false, 18], [BIRKE]: [D.BIRKENLAUB, false, 14], [AHORN]: [D.AHORNLAUB, false, 14], [WEIDE]: [D.WEIDENLAUB, false, 10], [ERLE]: [D.ERLENLAUB, false, 14], [FICHTE]: [D.FICHTENNADELN, true, 21], [TANNE]: [D.TANNENNADELN, true, 22], [LAERCHE]: [D.LAERCHENNADELN, true, 17], [ZIRBE]: [D.ZIRBENNADELN, true, 14], [FOEHRE]: [D.FOEHRENNADELN, false, 16], [APFEL]: [D.APFELLAUB, false, 8] };
 // Unterwuchs aus kleinen Bäumen und Sträuchern, Raster 5
 const KLEIN = {
   [WALD]: [0.2, 0.5, HASEL, 5, HOLUNDER, 1.6, BIRKE, 1, VOGELBEERE, 1], [BUCHENWALD]: [0.05, 0.3, HASEL, 3, HOLUNDER, 0.6], [MISCHWALD]: [0.17, 0.5, HASEL, 2, FICHTE, 3, VOGELBEERE, 1.6, HOLUNDER, 0.6], [FICHTENWALD]: [0.36, 0.6, FICHTE, 8, VOGELBEERE, 0.8, TANNE, 1], [AUWALD]: [0.34, 0.6, HOLUNDER, 4, HASEL, 2, ERLE, 5, WEIDE, 1],
@@ -285,6 +286,9 @@ export class Landschaft extends Generator {
     }
   }
 
+  // Für die Fernsicht: wie dicht der Wald steht und welche Bäume man dort sieht: [Laub, spitze Krone, Höhe]
+  waldanteil(b, h) { const g = GROSS[b]; return !g || h < M + 1 ? 0 : b === ALPEN ? (h < 158 ? 0.05 : 0) : Math.min(0.95, g[0] + g[1] * 0.25); }
+  fernbaum(b, w) { return FERNBAUM[this.wahl(GROSS[b], w)] || FERNBAUM[EICHE]; }
   // --- Bäume ---
   wahl(l, w) { let g = 0; for (let i = 3; i < l.length; i += 2) g += l[i]; w *= g; for (let i = 2; i < l.length; i += 2) { w -= l[i + 1]; if (w < 0) return l[i]; } return l[2]; }
   baeume(ox, oz, out) {

@@ -15,14 +15,16 @@ vec3 himmel(vec3 d) {
   if (uVib > .5 && uTauch < .5) c = max(mix(vec3(dot(c, vec3(.25, .6, .15))), c, uHimSatt), vec3(0.)) * .97;
   return mix(c, uHorizont, uTauch);
 }
+// Dunst nach Entfernung: ohne Fernsicht zwischen zwei Grenzen, mit Fernsicht (y < 0) nimmt die klare Luft langsam zu
+float dunst(float w, vec2 n) { if (n.y < 0.) return 1. - exp(min(0., n.x - w) / -n.y); float f = clamp((w - n.x) / (n.y - n.x), 0., 1.); return f * f * (3. - 2. * f); }
 // Leuchtkraft-Modus: mit linearem Licht über 1 hinaus rechnen; die Farbabstimmung am Ende holt es ins Bild zurück
 vec3 linear(vec3 c) { return uVib < .5 ? c : pow(max(c, vec3(0.)), vec3(2.2)); }`;
 // Lichtstile: Kraft der Sonne, Farbe von Sonne und Himmelslicht, Belichtung, Sättigung, Kontrast, Leuchten, Strahlen, Randabdunklung, Tönung von Schatten und Lichtern, Farbkraft des Himmels, Mondlicht, Dämmerungsglut, Beginn des Dunstes, Farbe der Luft
 export const STILE = [
   { name: 'Standard' },
-  { name: 'Natürlich', kraft: 2.7, sonne: [1, 0.98, 0.93], kuehl: [1.2, 1.28, 1.42], hell: 0.74, satt: 0.92, kontrast: 1.0, blum: 0.2, strahl: 0.5, rand: 0.1, tief: [1, 1, 1], hoch: [1, 1, 1], himmel: 1.18, nacht: 1, glut: 1.1, dunst: 0.5, luft: [1, 1, 1] },
-  { name: 'Kräftig', kraft: 3.7, sonne: [1.04, 0.98, 0.86], kuehl: [1.02, 1.2, 1.52], hell: 0.66, satt: 1.12, kontrast: 1.06, blum: 0.26, strahl: 1, rand: 0.2, tief: [0.97, 1, 1.05], hoch: [1.02, 1, 0.97], himmel: 1.42, nacht: 1.25, glut: 1.5, dunst: 0.66, luft: [0.94, 1.01, 1.06] },
-  { name: 'Stimmungsvoll', kraft: 3.9, sonne: [1.2, 0.95, 0.68], kuehl: [0.8, 0.98, 1.4], hell: 0.68, satt: 0.94, kontrast: 1.12, blum: 0.34, strahl: 1.7, rand: 0.36, tief: [0.88, 1, 1.18], hoch: [1.1, 1, 0.85], himmel: 1.08, nacht: 0.95, glut: 2.1, dunst: 0.18, luft: [1.09, 1, 0.86] }];
+  { name: 'Natürlich', kraft: 2.7, sonne: [1, 0.98, 0.93], kuehl: [1.2, 1.28, 1.42], hell: 0.74, satt: 0.92, kontrast: 1.0, blum: 0.2, strahl: 0.5, rand: 0.1, tief: [1, 1, 1], hoch: [1, 1, 1], himmel: 1.18, nacht: 1, glut: 1.1, dunst: 0.5, luftweite: 1050, luft: [1, 1, 1] },
+  { name: 'Kräftig', kraft: 3.7, sonne: [1.04, 0.98, 0.86], kuehl: [1.02, 1.2, 1.52], hell: 0.66, satt: 1.12, kontrast: 1.06, blum: 0.26, strahl: 1, rand: 0.2, tief: [0.97, 1, 1.05], hoch: [1.02, 1, 0.97], himmel: 1.42, nacht: 1.25, glut: 1.5, dunst: 0.66, luftweite: 1500, luft: [0.94, 1.01, 1.06] },
+  { name: 'Stimmungsvoll', kraft: 3.9, sonne: [1.2, 0.95, 0.68], kuehl: [0.8, 0.98, 1.4], hell: 0.68, satt: 0.94, kontrast: 1.12, blum: 0.34, strahl: 1.7, rand: 0.36, tief: [0.88, 1, 1.18], hoch: [1.1, 1, 0.85], himmel: 1.08, nacht: 0.95, glut: 2.1, dunst: 0.18, luftweite: 600, luft: [1.09, 1, 0.86] }];
 const SONNENKRAFT = 'uKraft';
 // Licht: Himmelslicht von überall (vL), dazu Sonne oder Mond aus einer Richtung (vD), die der Schatten abschneidet
 const LICHT = `
@@ -63,6 +65,29 @@ vec3 beleuchte(vec3 c) {
   return pow(c, vec3(2.2)) * l;
 }`;
 
+// Fernsicht: große Säulen in Einheitsfarben; wo schon ein Chunk steht, wird nichts gezeichnet
+const VS_FERN = `#version 300 es
+precision highp float; precision highp int;
+layout(location=0) in ivec4 aP; layout(location=1) in vec4 aF; uniform mat4 uVP; uniform vec3 uOrt, uFeld; uniform vec2 uNebel; uniform float uRand;
+${HIMMEL}${LICHT}${FLAECHE}
+flat out vec3 vF; out vec4 vN; out highp vec3 vW; out highp vec2 vC; flat out float vArt;
+void main() {
+  vec3 p = vec3(aP.xyz) / 8., r = p + uOrt; int n = aP.w; float weit = length(r); vF = aF.rgb; vArt = floor(aF.a * 255. + .5); vC = (p.xz + uFeld.xz - NO[n].xz * .5) / 16.; vW = r;
+  float k = vArt > 1.5 ? .84 : 1.; vL = umlicht(15., 0., FH[n], FL[n]) * k; vD = direkt(r, NO[n], 15., dot(NO[n], uRichtung)) * k; vSch = vec3(9.); if (uVoll > .5) { vL = vec3(FL[n]); vD = vec3(0.); }
+  float w = length(r.xz); vN = vec4(himmel(r / weit), max(dunst(w, uNebel), smoothstep(uRand * .78, uRand, w))); gl_Position = uVP * vec4(r, 1.);
+}`;
+const FS_FERN = `#version 300 es
+precision highp float; precision highp int;
+flat in vec3 vF; in vec4 vN; in highp vec3 vW; in highp vec2 vC; flat in float vArt; out vec4 aus; uniform highp float uVib, uTauch, uHimSatt; uniform vec3 uKuehl, uSonnig, uRichtung, uDirekt, uZenit, uHorizont, uTagLicht; uniform float uKraft; uniform sampler2D uMaske;${SCHATTEN}
+void main() {
+  ivec2 c = ivec2(floor(vC)) & 63; if (texelFetch(uMaske, c, 0).r > .5) discard;
+  vec3 f, nebel = uVib < .5 ? vN.rgb : pow(vN.rgb, vec3(2.2));
+  if (vArt > .5 && vArt < 1.5) {                    // Wasser spiegelt den Himmel, flach gesehen stärker
+    vec3 v = normalize(vW); float fr = .05 + .95 * pow(1. - max(-v.y, 0.), 5.); vec3 h = mix(uHorizont, uZenit, clamp(-v.y * 2., 0., 1.)); if (uVib > .5) h = pow(h, vec3(2.2));
+    f = mix(beleuchte(uVib > .5 ? vec3(.12, .34, .42) : vF * .8), h, clamp(fr, 0., 1.));
+  } else f = beleuchte(vF);
+  aus = vec4(mix(f, nebel, vN.a), 1.);
+}`;
 const VS_CHUNK = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in uvec2 aD;
@@ -78,7 +103,7 @@ void main() {
   float su = e == 1u || e == 2u ? 1. : -1., sv = e >= 2u ? 1. : -1.;
   if (busch) {                                      // Laubbüschel: schräge Fläche um die Mitte des Laubblocks
     uint w = b >> 8 & 255u; p = vec3(a & 31u, a >> 10 & 255u, a >> 5 & 31u); float dreh = float(w & 7u) * .3927 + float(b >> 16 & 1u) * 1.5708, kipp = (float(w >> 3 & 7u) / 7. - .5) * 1.1; vec3 m = p + .5 + uOrt;
-    uint hin = a >> 18 & 31u; p += (vec3(hin % 3u, hin / 3u % 3u, hin / 9u) - 1.) * .3; float g = (.86 + .08 * float(w >> 6 & 3u)) * smoothstep(uBuschWeit, uBuschWeit * .82, length(m.xz));
+    uint hin = a >> 18 & 31u; p += (vec3(hin % 3u, hin / 3u % 3u, hin / 9u) - 1.) * .3; float g = (.86 + .08 * float(w >> 6 & 3u)) * smoothstep(uBuschWeit, uBuschWeit * .82, length(m.xz)) * smoothstep(.7, 1.9, length(m));
     p += .5 + (vec3(cos(dreh), 0., sin(dreh)) * su + vec3(-sin(dreh) * sin(kipp), cos(kipp), cos(dreh) * sin(kipp)) * sv) * g;
   }
   vec3 r = p + uOrt;
@@ -109,8 +134,7 @@ void main() {
     r += (U[n] * su + V[n] * sv) * weit * uDehn;    // schließt Haarrisse zwischen verschmolzenen Flächen
   }
   vS = float(b & 255u | (b >> 25 & 3u) << 8); vW = r;
-  float f = clamp((max(length(r.xz), weit * uTauch) - uNebel.x) / (uNebel.y - uNebel.x), 0., 1.);
-  vN = vec4(himmel(r / max(weit, .001)), f * f * (3. - 2. * f));
+  vN = vec4(himmel(r / max(weit, .001)), dunst(max(length(r.xz), weit * uTauch), uNebel));
   gl_Position = uVP * vec4(r, 1.);
 }`;
 const FS_CHUNK = `#version 300 es
@@ -212,8 +236,8 @@ void main() {
   vL = umlicht(uHell.x, uHell.y, .63 + .11 * n.y, .76 + .24 * n.y - .06 * abs(n.z)); vD = direkt(r.xyz, n * .7, uHell.x, dot(n, uRichtung));
   if (uVoll > .5) { vL = vec3(.8 + .2 * n.y - .06 * abs(n.z)); vD = vec3(0.); }
   vL = mix(vL, uTon.rgb, uTon.a); vD *= 1. - uTon.a; vL *= 1. - aI.w; vD *= 1. - aI.w * .6;
-  float f = clamp((max(length(r.xz), length(r.xyz) * uTauch) - uNebel.x) / (uNebel.y - uNebel.x), 0., 1.);
-  vN = vec4(himmel(normalize(r.xyz)), f * f * (3. - 2. * f));
+  float f = dunst(max(length(r.xz), length(r.xyz) * uTauch), uNebel);
+  vN = vec4(himmel(normalize(r.xyz)), f);
   gl_Position = uVP * r;
 }`;
 const VS_KANTE = `#version 300 es
@@ -328,7 +352,7 @@ void main() {
   c = mix(vec3(.5), c, uBildwerte.z); vec2 q = vB - .5; c *= 1. - dot(q, q) * uMehr.y;
   aus = vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., 1.);
 }`;
-const EINHEIT = { uTex: 0, uSTex: 1, uSzene: 2, uTiefe: 3, uBildT: 4, uBlum: 5, uStrahl: 6, uGruen: 7 };   // feste Textureinheiten
+const EINHEIT = { uTex: 0, uSTex: 1, uSzene: 2, uTiefe: 3, uBildT: 4, uBlum: 5, uStrahl: 6, uGruen: 7, uMaske: 7 };   // feste Textureinheiten
 export const SKARTE = 2048, SPLITTERZAHL = 900, WETTERZAHL = 600;
 
 export class Grafik {
@@ -337,6 +361,7 @@ export class Grafik {
     const gl = this.gl = leinwand.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
     if (!gl) throw new Error('WebGL2 wird von diesem Gerät nicht unterstützt.');
     this.pChunk = this.programm(VS_CHUNK, mitTon(FS_CHUNK));
+    this.pFern = this.programm(VS_FERN, FS_FERN); this.maske = new Uint8Array(4096); this.maskeNeu = true; this.tMaske = gl.createTexture(); this.fernRand = 0;
     this.pPflanze = this.programm(VS_CHUNK, mitTon(FS_LOCH));
     this.pDing = this.programm(VS_WESEN, FS_LOCH);
     this.pHimmel = this.programm(VS_HIMMEL, FS_HIMMEL);
@@ -437,6 +462,23 @@ export class Grafik {
     c.nOpak = c.nKlar = c.nPflanz = c.nLaub = 0;
   }
 
+  // --- Fernsicht ---
+  deckt(cx, cz, an) { this.maske[(cz & 63) << 6 | cx & 63] = an ? 255 : 0; this.maskeNeu = true; }
+  fernLaden(f, puffer, n) {
+    const gl = this.gl; this.indizes(n); f.vao = gl.createVertexArray(); f.vbo = gl.createBuffer(); gl.bindVertexArray(f.vao); gl.bindBuffer(gl.ARRAY_BUFFER, f.vbo); gl.bufferData(gl.ARRAY_BUFFER, puffer, gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribIPointer(0, 4, gl.SHORT, 12, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 12, 8); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo); gl.bindVertexArray(null);
+  }
+  fern(liste, rand) {
+    if (!liste.length || this.tauch) return; const gl = this.gl, u = this.pFern; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.tMaske);
+    if (this.maskeNeu) { this.maskeNeu = false; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 64, 64, 0, gl.RED, gl.UNSIGNED_BYTE, this.maske); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }
+    gl.useProgram(u.p); this.himmelUniforms(u); gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform2f(u.uNebel, this.nebel0, this.nebel1); gl.uniform1f(u.uRand, rand);
+    for (const f of liste) {
+      if (!f.vao) continue; const B = f.s * 16, x = f.x * B - this.kx, z = f.z * B - this.kz; if (!this.imBild(x, f.unten - this.ky, z, x + B, f.oben - this.ky, z + B)) continue;
+      gl.uniform3f(u.uOrt, x, -this.ky, z); gl.uniform3f(u.uFeld, ((f.x * B) % 1024 + 1024) % 1024, 0, ((f.z * B) % 1024 + 1024) % 1024); gl.bindVertexArray(f.vao); gl.drawElements(gl.TRIANGLES, f.n * 6, gl.UNSIGNED_INT, 0); this.draws++;
+    }
+    gl.bindTexture(gl.TEXTURE_2D, this.tGruen); gl.activeTexture(gl.TEXTURE0);
+  }
+
   // --- Bild ---
   groesse() {
     const l = this.leinwand, d = Math.min(window.devicePixelRatio || 1, 1.5) * this.schaerfe, b = Math.max(1, Math.round(l.clientWidth * d)), h = Math.max(1, Math.round(l.clientHeight * d));
@@ -535,7 +577,7 @@ export class Grafik {
     const N = 48, Z = 12, D4 = 5, gl = this.gl, v = []; let s = 7;
     const zz = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
     const rausch = (x, y, p) => { x = x / N * p; y = y / N * p; const x0 = Math.floor(x), y0 = Math.floor(y); let a = x - x0, b = y - y0; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); const q = (i, j) => zz((i % p) + s * 31, (j % p) + p * 7); return (q(x0, y0) * (1 - a) + q(x0 + 1, y0) * a) * (1 - b) + (q(x0, y0 + 1) * (1 - a) + q(x0 + 1, y0 + 1) * a) * b; };
-    const da = (x, y) => { x = (x + N) % N; y = (y + N) % N; return rausch(x, y, 8) * 0.62 + rausch(x, y, 16) * 0.38 > 0.55; };
+    const da = (x, y) => { x = (x + N) % N; y = (y + N) % N; return rausch(x, y, 8) * 0.62 + rausch(x, y, 16) * 0.38 > 0.575; };
     const flaeche = (n, ecken) => { for (const [x, y, z] of ecken) v.push(x, y, z, n); };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       if (!da(i, j)) continue; const x = i * Z, z = j * Z, a = x + Z, b = z + Z;
@@ -547,13 +589,13 @@ export class Grafik {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo); gl.bindVertexArray(null);
   }
   wolken(zug) {
-    const gl = this.gl, u = this.pWolke, B = this.wolkenBreit, y = 204 - this.ky, x0 = ((this.kx - zug) % B + B) % B, z0 = (this.kz % B + B) % B;
+    const gl = this.gl, u = this.pWolke, B = this.wolkenBreit, y = 226 - this.ky, x0 = ((this.kx - zug) % B + B) % B, z0 = (this.kz % B + B) % B;
     if (this.tauch) return;
-    gl.useProgram(u.p); this.himmelUniforms(u); gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform2f(u.uWeit, 300, 560); gl.uniform1f(u.uTruebe, this.truebe); gl.bindVertexArray(this.vWolke);
+    gl.useProgram(u.p); this.himmelUniforms(u); gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform2f(u.uWeit, 620, 1120); gl.uniform1f(u.uTruebe, this.truebe); gl.bindVertexArray(this.vWolke);
     for (let lauf = 0; lauf < 2; lauf++) {          // erst nur Tiefe, dann Farbe: so scheinen keine Rückwände durch
       if (lauf === 0) gl.colorMask(false, false, false, false); else { gl.colorMask(true, true, true, true); gl.enable(gl.BLEND); }
-      for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
-        const x = -x0 + (i ? (x0 > B / 2 ? B : -B) : 0), z = -z0 + (j ? (z0 > B / 2 ? B : -B) : 0);
+      for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) {
+        const x = -x0 + i * B, z = -z0 + j * B; if (Math.hypot(Math.max(x, -x - B, 0), Math.max(z, -z - B, 0)) > 1120) continue;
         if (!this.imBild(x, y, z, x + B, y + 5, z + B)) continue;
         gl.uniform3f(u.uOrt, x, y, z); gl.drawElements(gl.TRIANGLES, this.wolkenQuads * 6, gl.UNSIGNED_INT, 0); this.draws++;
       }

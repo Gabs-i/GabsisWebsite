@@ -393,7 +393,8 @@ export class Generator {
   stock(out, x, y, z, r) { const d = r >> 3 & 3; this.setze(out, x + [1, -1, 0, 0][d], y, z + [0, 0, 1, -1][d], D.BIENENSTOCK, true); }
 
   // Grünton der Gegend für Gras und Laub: schreibt drei Faktoren (1 = Farbe der Kachel)
-  ton(x, z, aus) { this.spalte(x, z); const t = GRUENTON[this.biom] || GRUENTON[WIESE], f = Math.max(0, Math.min(1, (this.h - 60) / 130)) * 0.12; aus[0] = t[0] * 0.97 - f * 0.4; aus[1] = t[1] * 0.92 - f; aus[2] = t[2] + 0.1 + f * 0.6; }
+  ton(x, z, aus) { this.spalte(x, z); this.tonHier(aus); }
+  tonHier(aus) { const t = GRUENTON[this.biom] || GRUENTON[WIESE], f = Math.max(0, Math.min(1, (this.h - 60) / 130)) * 0.12; aus[0] = t[0] * 0.97 - f * 0.4; aus[1] = t[1] * 0.92 - f; aus[2] = t[2] + 0.1 + f * 0.6; }
 
   // Startpunkt: nächste trockene, flache Stelle in Wiese oder Wald
   start() {
