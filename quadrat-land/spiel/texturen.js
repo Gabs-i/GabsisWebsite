@@ -293,13 +293,83 @@ for (let r = 0; r < 4; r++) { MALER['bett_fuss' + r] = k => bettOben(k, false, r
 MALER.bett_seite_fuss = k => k.alle((x, y) => { if (y < 24) decke(k, x, y, x, 5); else rahmen(k, x, y); if (y === 24) k.hell(x, y, 0.7); });
 MALER.bett_seite_kopf = k => k.alle((x, y) => { if (y < 24) laken(k, x, y); else rahmen(k, x, y); if (y === 24) k.hell(x, y, 0.7); });
 MALER.bett_ende = k => k.alle((x, y) => { rahmen(k, x, y); if (x % 8 === 0 || y === 14 || y === 15) k.hell(x, y, 0.76); });
-for (let i = 0; i < 6; i++) MALER['riss' + i] = k => {     // Abbau-Risse: durchsichtig mit dunklen Linien, je Stufe mehr
-  k.alle((x, y) => k.px(x, y, [0, 0, 0], 0));
-  for (let a = 0; a < 3 + i * 2; a++) {
-    let x = 15.5, y = 15.5, w = a * 2.399 + 0.5; const l = 4 + i * 2.6;
-    for (let j = 0; j < l; j++) { w += (k.r() - 0.5) * 1.1; x += Math.cos(w); y += Math.sin(w); if (x < 0 || y < 0 || x > 31 || y > 31) break; k.px(x | 0, y | 0, [20, 18, 18], 190); if (i > 2 && k.r() < 0.4) k.px((x | 0) + 1, y | 0, [20, 18, 18], 130); }
+// Abbau-Risse: ein einziges Netz aus feinen Brüchen wächst von der Mitte nach außen. Jede Stufe zeigt die Brüche
+// der vorigen und einige mehr, dadurch wandert nichts und überdeckt sich nichts.
+const RISSZAHL = 10;
+let rissfolge = null;
+function rissFolge() {                               // Bildpunkte in der Reihenfolge, in der sie aufbrechen
+  const r = zufallsgeber(4711), alter = new Float32Array(T * T).fill(1e9);
+  const lauf = (x, y, w, zeit, laenge, tiefe) => {
+    for (let j = 0; j < laenge; j++) {
+      const ix = Math.floor(x), iy = Math.floor(y); if (ix < 0 || iy < 0 || ix >= T || iy >= T) return;
+      const t = zeit + j; if (t < alter[iy * T + ix]) alter[iy * T + ix] = t;
+      if (tiefe < 3 && j > 2 && r() < 0.17) lauf(x, y, w + (r() < 0.5 ? 1 : -1) * (0.6 + r() * 0.7), t + 2, laenge * (0.4 + r() * 0.35), tiefe + 1);
+      w += (r() - 0.5) * 0.85; x += Math.cos(w); y += Math.sin(w);
+    }
+  };
+  for (let a = 0; a < 5; a++) lauf(15.5 + (r() - 0.5) * 3, 15.5 + (r() - 0.5) * 3, a * 1.2566 + r() * 0.7, a * 1.6, 20 + r() * 8, 0);
+  for (let a = 0; a < 6; a++) { const w = a * 1.047 + 0.4; lauf(15.5 + Math.cos(w) * (7 + r() * 4), 15.5 + Math.sin(w) * (7 + r() * 4), w + 1.3 + r(), 15 + a * 1.5, 9 + r() * 6, 1); }
+  const alle = []; for (let i = 0; i < T * T; i++) if (alter[i] < 1e9) alle.push(i);
+  return alle.sort((a, b) => alter[a] - alter[b] || a - b);
+}
+for (let i = 0; i < RISSZAHL; i++) MALER['riss' + i] = k => {
+  rissfolge = rissfolge || rissFolge();
+  k.alle((x, y) => k.px(x, y, [16, 14, 13], 0));
+  const bis = Math.round(rissfolge.length * ((i + 1) / RISSZAHL) ** 1.15), an = new Set(rissfolge.slice(0, bis));
+  for (let j = 0; j < bis; j++) {                    // frische Spitzen sind blass, ältere Brüche tiefer; unten rechts eine helle Kante
+    const p = rissfolge[j], x = p % T, y = p / T | 0, alt = Math.min(1, (bis - j) / (rissfolge.length * 0.22));
+    if (x < 31 && y < 31 && !an.has(p + T + 1)) k.px(x + 1, y + 1, [255, 252, 244], 26 + 34 * alt);
+    k.px(x, y, [16, 14, 13], 96 + 124 * alt);
   }
 };
+
+// Pflanzen: durchsichtiger Grund in Blattfarbe, damit die Ränder auch von weitem sauber bleiben
+function leerbild(k, farbe) { k.alle((x, y) => k.px(x, y, farbe, 0)); }
+function halm(k, x, unten, hoch, neigung, farben, breit = 2) {
+  for (let j = 0; j < hoch; j++) {
+    const t = j / hoch, xx = Math.round(x + neigung * t * t), y = unten - j; if (y < 0) break;
+    const c = farben[Math.min(farben.length - 1, Math.floor(t * farben.length))], b = t > 0.72 ? 1 : breit;
+    for (let q = 0; q < b; q++) if (xx + q >= 0 && xx + q < T) { k.px(xx + q, y, c); if (q) k.hell(xx + q, y, 0.84); }
+  }
+}
+const GRASTON = [[62, 98, 38], [78, 119, 47], [96, 140, 58], [118, 162, 74]], SEETON = [[26, 78, 52], [34, 98, 62], [46, 118, 72], [66, 142, 86]];
+Object.assign(MALER, {
+  moos_bruchstein: k => {
+    MALER.bruchstein(k); const n = k.rausch(5), m = k.rausch(10);
+    k.alle((x, y) => { const v = n(x, y) * 0.65 + m(x, y) * 0.35; if (v > 0.53) { k.px(x, y, [[74, 98, 38], [88, 114, 45], [104, 131, 54]][Math.min(2, k.r() * 3 | 0)]); if (v < 0.56) k.hell(x, y, 0.78); } });
+  },
+  liane: k => {
+    leerbild(k, [58, 104, 40]);
+    for (const [x0, s] of [[5, 0], [12, 2], [19, 4], [26, 1]]) for (let y = 0; y < T; y++) {   // Ranken laufen nahtlos nach unten weiter
+      const x = Math.round(x0 + Math.sin((y / T + s / 5) * 6.283) * 2); k.px(x, y, [66, 86, 40]); k.px(x + 1, y, [52, 70, 32]);
+      if ((y + s * 2) % 5 === 0) { const r = (y / 5 | 0) + s & 1 ? 2 : -3; for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) if (a + b > 0) { k.px(x + r + a, y + b, [[70, 122, 46], [86, 142, 56], [60, 106, 40]][(a + b + s) % 3]); } }
+    }
+  },
+  gras_niedrig: k => { leerbild(k, GRASTON[1]); for (let i = 0; i < 15; i++) halm(k, 2 + i * 1.9 + k.r() * 1.4, 31, 9 + k.r() * 10, (k.r() - 0.5) * 11, GRASTON); },
+  gras_hoch_unten: k => { leerbild(k, GRASTON[1]); for (let i = 0; i < 15; i++) halm(k, 2 + i * 1.9 + k.r() * 1.4, 31, i % 2 ? 40 : 14 + k.r() * 12, i % 2 ? 0 : (k.r() - 0.5) * 12, i % 2 ? GRASTON.slice(0, 3) : GRASTON); },
+  gras_hoch_oben: k => { leerbild(k, GRASTON[2]); for (let i = 1; i < 15; i += 2) { const x = 2 + i * 1.9 + k.r(), h = 13 + k.r() * 13, d = (k.r() - 0.5) * 8; halm(k, x, 31, h, d, GRASTON.slice(1)); for (let j = 0; j < 5; j++) k.px(Math.round(x + d) + (j & 1), Math.max(0, Math.round(31 - h) + j), [164, 160, 92]); } },
+  seegras_niedrig: k => { leerbild(k, SEETON[1]); for (let i = 0; i < 11; i++) halm(k, 3 + i * 2.4 + k.r(), 31, 11 + k.r() * 11, Math.sin(i * 1.7) * 5, SEETON, 3); },
+  seegras_hoch_unten: k => { leerbild(k, SEETON[1]); seeband(k, true); },
+  seegras_hoch_oben: k => { leerbild(k, SEETON[2]); seeband(k, false); },
+  seerose: k => {
+    leerbild(k, [58, 112, 48]);
+    k.alle((x, y) => {
+      const dx = x - 15.5, dy = y - 15.5, d = Math.hypot(dx, dy), w = Math.atan2(dy, dx); if (d > 13.6 + Math.sin(w * 5) * 0.5 || (Math.abs(w - 0.7) < 0.24 && d > 2.5)) return;
+      k.px(x, y, d > 12.4 ? [44, 90, 40] : Math.abs(Math.sin(w * 4.5)) < 0.1 && d > 2 ? [104, 156, 78] : [66, 124, 54]); k.hell(x, y, 0.93 + k.r() * 0.14);
+    });
+  },
+  flusskiesel: k => steine(k, [[132, 124, 112], [156, 148, 136], [112, 112, 114], [172, 160, 142], [124, 108, 94], [98, 102, 106]], [66, 60, 54], 26, 1),
+  dunkler_sand: k => { k.grund([[128, 112, 84], [138, 121, 92], [148, 131, 101], [156, 139, 109]], 6, 0.6); k.alle((x, y) => { if ((y + Math.round(Math.sin(x * 0.39) * 1.6)) % 8 === 0) k.hell(x, y, 0.9); }); },
+  algenstein: k => {
+    MALER.stein(k); const n = k.rausch(4), m = k.rausch(11);
+    k.alle((x, y) => { const v = n(x, y) * 0.6 + m(x, y) * 0.4; if (v > 0.44) { k.misch(x, y, [[46, 92, 60], [58, 108, 68], [38, 78, 54]][k.r() * 3 | 0], v > 0.52 ? 0.86 : 0.5); if (v < 0.46) k.hell(x, y, 0.82); } });
+  },
+  torf: k => { k.grund([[52, 38, 27], [61, 45, 32], [70, 52, 37]], 7, 0.6); for (let i = 0; i < 42; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0, l = 2 + k.r() * 5 | 0, c = [[98, 72, 45], [36, 26, 20], [84, 64, 42]][k.r() * 3 | 0]; for (let j = 0; j < l; j++) k.px(x + j, y + (j > 2 ? 1 : 0), c); } },
+});
+// Bänder, die über beide Hälften des hohen Seegrases durchlaufen
+function seeband(k, unten) {
+  for (let i = 0; i < 6; i++) { const x0 = 3 + i * 4.8, h = 44 + (i * 7 % 4) * 5; for (let j = 0; j < h; j++) { if (unten !== j < 32) continue; const x = Math.round(x0 + Math.sin(j * 0.17 + i * 1.3) * 2), y = 31 - j % 32, c = SEETON[Math.min(3, j / h * 4 | 0)], b = j > h - 5 ? 1 : 3; for (let q = 0; q < b; q++) { k.px(x + q, y, c); if (q === 2) k.hell(x + q, y, 0.8); } } }
+}
 
 export function baueKacheln() {
   const aus = new Uint8Array(KACHELN.length * T * T * 4);
@@ -314,7 +384,9 @@ export function baueKacheln() {
 // Felle, Federn und Einzelteile der Kreaturen
 export const FELLE = ['hirsch', 'hirsch_hell', 'horn', 'hase', 'hase_hell', 'keiler', 'keiler_dunkel', 'ruessel', 'wolle', 'schafgesicht', 'kuh', 'kuh_weiss',
   'huf', 'huhn', 'huhn_dunkel', 'kamm', 'schnabel', 'fuchs', 'fuchs_weiss', 'dunkel', 'dachs', 'dachs_weiss', 'dachs_schwarz', 'ente', 'ente_kopf', 'ente_brust', 'ente_hell',
-  'wolf', 'wolf_hell', 'wolf_dunkel', 'baer', 'baer_hell', 'auge', 'augeboese', 'zahn'];
+  'wolf', 'wolf_hell', 'wolf_dunkel', 'baer', 'baer_hell', 'auge', 'augeboese', 'zahn',
+  'specht_schwarz', 'specht_weiss', 'specht_rot', 'spatz', 'spatz_hell', 'spatz_kappe', 'meise_gelb', 'meise_blau', 'meise_weiss', 'schnabel_grau',
+  'forelle', 'forelle_bauch', 'lachs', 'lachs_bauch', 'hecht', 'hecht_bauch', 'karpfen', 'karpfen_flosse'];
 export const FELL = {}; FELLE.forEach((n, i) => { FELL[n] = i; });
 
 function fell(k, farbe, streu, laenge) {
@@ -335,7 +407,16 @@ const FELLMALER = {
   wolf: k => fell(k, [112, 110, 110], 0.38, 5), wolf_hell: k => fell(k, [186, 180, 170], 0.16, 4), wolf_dunkel: k => fell(k, [66, 64, 67], 0.3, 5),
   baer: k => fell(k, [88, 58, 38], 0.32, 5), baer_hell: k => fell(k, [140, 104, 74], 0.18, 3),
   auge: k => k.alle((x, y) => k.px(x, y, [18, 15, 14])), augeboese: k => k.alle((x, y) => k.px(x, y, [244, 196, 62])), zahn: k => k.alle((x, y) => k.px(x, y, [240, 236, 222])),
+  specht_schwarz: k => { fell(k, [34, 32, 36], 0.2, 1); k.alle((x, y) => { if (y % 6 < 2 && x % 4 < 2) k.px(x, y, [226, 222, 212]); }); }, specht_weiss: k => fell(k, [232, 226, 214], 0.06, 1), specht_rot: k => fell(k, [204, 44, 38], 0.12, 1),
+  spatz: k => { fell(k, [140, 98, 62], 0.2, 1); k.alle((x, y) => { if (x % 4 === 0) k.hell(x, y, 0.62); }); }, spatz_hell: k => fell(k, [196, 186, 170], 0.08, 1), spatz_kappe: k => fell(k, [104, 62, 40], 0.14, 1),
+  meise_gelb: k => fell(k, [236, 206, 74], 0.08, 1), meise_blau: k => fell(k, [74, 112, 164], 0.14, 1), meise_weiss: k => fell(k, [240, 240, 236], 0.05, 1), schnabel_grau: k => fell(k, [70, 66, 66], 0.1, 1),
+  forelle: k => { schuppen(k, [134, 126, 84]); punkte(k, [52, 46, 34], 34); punkte(k, [186, 66, 48], 12); }, forelle_bauch: k => schuppen(k, [214, 200, 152]),
+  lachs: k => { schuppen(k, [128, 146, 164]); punkte(k, [48, 56, 66], 14); }, lachs_bauch: k => schuppen(k, [226, 214, 210]),
+  hecht: k => { schuppen(k, [88, 108, 58]); for (let i = 0; i < 26; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0; for (let j = 0; j < 3; j++) k.px(x + j, y, [186, 192, 122]); } }, hecht_bauch: k => schuppen(k, [212, 210, 160]),
+  karpfen: k => { schuppen(k, [172, 126, 62]); k.alle((x, y) => { if ((x + (y >> 2 & 1) * 2) % 4 === 0 || y % 4 === 0) k.hell(x, y, 0.76); }); }, karpfen_flosse: k => fell(k, [136, 80, 48], 0.15, 3),
 };
+function schuppen(k, farbe) { k.alle((x, y) => { k.px(x, y, farbe); k.hell(x, y, 0.93 + k.r() * 0.14); if ((x + (y >> 1 & 1) * 2) % 4 === 0 && y % 2) k.hell(x, y, 0.86); }); }
+function punkte(k, farbe, zahl) { for (let i = 0; i < zahl; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0; k.px(x, y, farbe); if (k.r() < 0.5) k.px(x + 1, y, farbe); } }
 export function baueFelle() {
   const aus = new Uint8Array(FELLE.length * T * T * 4);
   FELLE.forEach((name, i) => { const k = new Kachel(5000 + i * 17); FELLMALER[name](k); aus.set(k.d, i * T * T * 4); });

@@ -50,6 +50,10 @@ const STOFFE = {
   stein: { tief: 3000, hoch: 380, koerner: 2, abkling: 75, ton: 320, tonAnteil: 0.05, tonAbkling: 60 }, holz: { tief: 1300, hoch: 160, koerner: 2, abkling: 70, ton: 190, tonAnteil: 0.13, tonAbkling: 45 },
   laub: { tief: 5200, hoch: 1700, koerner: 8, abkling: 46 }, schnee: { tief: 1900, hoch: 600, koerner: 9, abkling: 60 }, glas: { tief: 7000, hoch: 2400, koerner: 4, abkling: 60, ton: 2100, tonAnteil: 0.1, tonAbkling: 28 },
   metall: { tief: 4000, hoch: 700, koerner: 2, abkling: 60, ton: 760, tonAnteil: 0.12, tonAbkling: 16 }, wasser: { tief: 900, hoch: 200, koerner: 9, abkling: 22 },
+  kies: { tief: 5000, hoch: 900, koerner: 12, abkling: 85 }, schlamm: { tief: 620, hoch: 70, koerner: 6, abkling: 26 }, eis: { tief: 7800, hoch: 1900, koerner: 3, abkling: 75, ton: 1450, tonAnteil: 0.09, tonAbkling: 42 },
+  moos: { tief: 1200, hoch: 260, koerner: 6, abkling: 40 }, kuerbis: { tief: 850, hoch: 110, koerner: 2, abkling: 55, ton: 115, tonAnteil: 0.24, tonAbkling: 34 }, pilz: { tief: 1000, hoch: 130, koerner: 4, abkling: 50, ton: 95, tonAnteil: 0.1, tonAbkling: 40 },
+  ziegel: { tief: 3600, hoch: 520, koerner: 3, abkling: 80, ton: 460, tonAnteil: 0.08, tonAbkling: 52 }, erz: { tief: 4200, hoch: 520, koerner: 3, abkling: 70, ton: 880, tonAnteil: 0.08, tonAbkling: 36 },
+  schiefer: { tief: 1900, hoch: 180, koerner: 3, abkling: 62, ton: 175, tonAnteil: 0.12, tonAbkling: 48 }, pflanze: { tief: 6200, hoch: 2300, koerner: 5, abkling: 80 },
 };
 // Reihenfolge wie ARTEN in kreaturen.js
 const RUFE = [
@@ -64,10 +68,15 @@ const RUFE = [
   { teile: [[0.15, 0.08, [270, 250], 1], [0.13, 0.08, [265, 240], 0.85], [0.12, 0, [255, 230], 0.7]], formanten: [[1150, 6, 1], [2000, 6, 0.8]], hauch: 0.1, puls: 0.14 },         // Ente
   { teile: [[0.6, 0, [92, 105, 98, 84], 1]], formanten: [[380, 3, 1], [900, 4, 0.7], [2100, 5, 0.3]], rau: 1, hauch: 0.35 },                                     // Wolf: knurrt
   { teile: [[0.95, 0, [62, 88, 80, 52], 1]], formanten: [[260, 3, 1], [620, 4, 0.8], [1500, 5, 0.25]], rau: 0.9, hauch: 0.35 },                                  // Bär: brummt
+  { teile: [[0.05, 0.05, [2300, 2900, 2200], 1], [0.05, 0.05, [2300, 2850, 2150], 0.95], [0.05, 0.05, [2250, 2800, 2100], 0.9], [0.06, 0, [2200, 2700, 1950], 0.8]], formanten: [[2600, 3, 1], [4200, 4, 0.4]], rau: 0.15, hauch: 0.12 },  // Specht: lacht
+  { teile: [[0.07, 0.1, [3300, 4300, 3100], 1], [0.06, 0.13, [3500, 4500, 3300], 0.85], [0.08, 0, [3200, 4400, 3000], 1]], formanten: [[3700, 3, 1], [5600, 4, 0.4]], hauch: 0.14 },                                                       // Spatz: tschilpt
+  { teile: [[0.07, 0.04, [5200, 5000], 0.8], [0.07, 0.05, [5200, 5000], 0.8], [0.13, 0.04, [3900, 3800], 1], [0.07, 0.04, [5200, 5000], 0.7], [0.07, 0.05, [5200, 5000], 0.7], [0.13, 0, [3900, 3750], 0.9]], formanten: [[4300, 2.5, 1], [5200, 4, 0.8]], hauch: 0.08 }, // Meise: zi-zi-bäh
 ];
 
 export class Klang {
-  constructor() { this.ctx = null; this.puffer = new Map(); this.ox = this.oy = this.oz = 0; this.rx = 1; this.rz = 0; this.stimmen = 0; }
+  constructor() { this.ctx = null; this.puffer = new Map(); this.ox = this.oy = this.oz = 0; this.rx = 1; this.rz = 0; this.stimmen = 0; this.rufAb = 0; this.regler = { gesamt: 70, tiere: 40, bloecke: 70, schritte: 50, sonst: 70 }; this.kanal = null; }
+  // Lautstärken von 0 bis 100; 70 ist die Grundeinstellung der Töne
+  stelle(r) { this.regler = r; if (this.kanal) for (const k in this.kanal) this.kanal[k].gain.value = (r[k] / 70) ** 1.5; }
   // erst nach einer Eingabe erlaubt
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -75,6 +84,8 @@ export class Klang {
     this.ctx = new K();
     this.ziel = this.ctx.createGain(); this.ziel.gain.value = 0.55;
     const k = this.ctx.createDynamicsCompressor(); this.ziel.connect(k); k.connect(this.ctx.destination);
+    this.kanal = {}; for (const n of ['gesamt', 'tiere', 'bloecke', 'schritte', 'sonst']) { this.kanal[n] = this.ctx.createGain(); this.kanal[n].connect(n === 'gesamt' ? this.ziel : this.kanal.gesamt); }
+    this.stelle(this.regler);
     const lege = (name, d) => { const b = this.ctx.createBuffer(1, d.length, RATE); b.copyToChannel(d, 0); this.puffer.set(name, b); };
     for (const s in STOFFE) for (let i = 0; i < 3; i++) {
       lege('schritt_' + s + i, material({ ...STOFFE[s], dauer: 0.16, abkling: STOFFE[s].abkling * 1.4, tonAnteil: (STOFFE[s].tonAnteil || 0) * 0.35 }));
@@ -86,26 +97,32 @@ export class Klang {
     lege('schmerz', material({ dauer: 0.24, tief: 700, hoch: 90, koerner: 1, abkling: 22, ton: 130, tonAnteil: 0.25, tonAbkling: 20 }));
     lege('hieb', material({ dauer: 0.16, tief: 1500, hoch: 350, koerner: 1, abkling: 34 }));
     lege('platsch', material({ dauer: 0.6, tief: 1700, hoch: 260, koerner: 14, abkling: 14 }));
+    const klopf = material({ ...STOFFE.holz, dauer: 0.055, koerner: 1, abkling: 120, tonAbkling: 90 }), wirbel = new Float32Array(Math.floor(0.66 * RATE)); for (let i = 0; i < 11; i++) for (let j = 0, o = Math.floor(i * 0.055 * RATE); j < klopf.length && o + j < wirbel.length; j++) wirbel[o + j] += klopf[j] * (0.55 + 0.45 * Math.sin((i + 1) / 12 * Math.PI));
+    lege('klopfen', wirbel);
     lege('klick', material({ dauer: 0.05, tief: 2400, hoch: 500, koerner: 1, abkling: 130, ton: 620, tonAnteil: 0.2, tonAbkling: 90 }));
     lege('truhe', material({ dauer: 0.35, tief: 1100, hoch: 150, koerner: 4, abkling: 38, ton: 150, tonAnteil: 0.12, tonAbkling: 24 }));
   }
   halt() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
   weiter() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
   hoerer(x, y, z, gier) { this.ox = x; this.oy = y; this.oz = z; this.rx = Math.cos(gier); this.rz = -Math.sin(gier); }
-  spiele(name, laut, tempo) { this.sende(name, laut, tempo, 0); }
-  sende(name, laut, tempo, seite) {
+  spiele(name, laut, tempo) { this.sende(name, laut, tempo, 0, 'sonst'); }
+  sende(name, laut, tempo, seite, kanal) {
     const b = this.puffer.get(name); if (!b || !this.ctx || this.ctx.state !== 'running' || this.stimmen > 20) return;
     const q = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner();
     q.buffer = b; q.playbackRate.value = tempo; g.gain.value = laut; p.pan.value = seite;
-    q.connect(g); g.connect(p); p.connect(this.ziel); this.stimmen++;
+    q.connect(g); g.connect(p); p.connect(this.kanal[kanal]); this.stimmen++;
     q.onended = () => { this.stimmen--; p.disconnect(); }; q.start();
   }
-  bei(name, x, y, z, laut) {
+  bei(name, x, y, z, laut, kanal = 'sonst') {
     const dx = x - this.ox, dy = y - this.oy, dz = z - this.oz, w = Math.sqrt(dx * dx + dy * dy + dz * dz), s = w > 0.5 ? (dx * this.rx + dz * this.rz) / w : 0;
-    const l = laut / (1 + w * w * 0.02); if (l > 0.015) this.sende(name, l, 0.92 + Math.random() * 0.16, s * 0.7);
+    const l = laut / (1 + w * w * 0.02); if (l > 0.015) this.sende(name, l, 0.92 + Math.random() * 0.16, s * 0.7, kanal);
   }
-  stoff(art, stoff, x, y, z, laut) { this.bei(NAMEN[art][stoff][Math.random() * 3 | 0], x, y, z, laut); }
-  ruf(i, x, y, z, wehe) { this.bei((wehe ? WEHE : RUF)[i], x, y, z, wehe ? 0.8 : 0.6); }
+  stoff(art, stoff, x, y, z, laut) { this.bei(NAMEN[art][stoff][Math.random() * 3 | 0], x, y, z, laut, art === 'schritt' ? 'schritte' : 'bloecke'); }
+  ruf(i, x, y, z, wehe) {
+    if (i >= RUF.length) { if (wehe) this.bei('platsch', x, y, z, 0.4, 'tiere'); return; }   // Fische sind stumm
+    if (!wehe) { const t = performance.now(); if (t < this.rufAb) return; this.rufAb = t + 3000; }   // nie alle durcheinander
+    this.bei((wehe ? WEHE : RUF)[i], x, y, z, wehe ? 0.8 : 0.6, 'tiere');
+  }
 }
 // Namen vorab bauen, damit beim Abspielen keine Zeichenketten entstehen
 const NAMEN = {}; for (const a of ['schritt', 'bruch', 'setz']) { NAMEN[a] = {}; for (const s in STOFFE) NAMEN[a][s] = [0, 1, 2].map(i => a + '_' + s + i); }

@@ -10,7 +10,7 @@ class Chunk {
   constructor() {
     this.cx = 0; this.cz = 0; this.bloecke = null; this.licht = new Uint8Array(LICHT); this.hatLicht = false;
     this.erzeugt = false; this.schmutzig = false; this.eilig = false; this.laeuft = false; this.hatNetz = false;
-    this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0;
+    this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0; this.nPflanz = 0;
     this.kopf = new Int32Array(KOPF / 4);
     this.sichtStempel = 0; this.sMin = 0; this.sMax = 0;
     this.kennung = 0;
@@ -73,7 +73,7 @@ export class Welt {
     if (c === null || !c.erzeugt || c.cx !== cx || c.cz !== cz) return D.KERNFELS;
     return c.bloecke[y << 8 | (z & 15) << 4 | x & 15];
   }
-  block(x, y, z) { return this.roh(x, y, z) & D.ART_MASKE; }
+  block(x, y, z) { return D.ART[this.roh(x, y, z)]; }
   lichtBei(x, y, z) {                               // Himmelslicht << 4 | Fackellicht
     if (y >= D.CH) return 240;
     if (y < 0) return 0;
@@ -94,7 +94,7 @@ export class Welt {
     if (!m) this.aenderungen.set(k, m = new Map());
     m.set(i, b); this.ungespeichert.add(k);
     // betroffene Netze: bei Lichtänderung alle in Lichtreichweite, sonst nur angrenzende
-    const licht = D.DAEMPFUNG[alt] !== D.DAEMPFUNG[b] || (alt & 63) === D.FACKEL || (b & 63) === D.FACKEL, r = licht ? 14 : 1;
+    const licht = D.DAEMPFUNG[alt] !== D.DAEMPFUNG[b] || alt === D.FACKEL || b === D.FACKEL, r = licht ? 14 : 1;
     const lx = x & 15, lz = z & 15;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const wx = dx < 0 ? lx + 1 : dx > 0 ? 16 - lx : 0, wz = dz < 0 ? lz + 1 : dz > 0 ? 16 - lz : 0;
@@ -142,7 +142,7 @@ export class Welt {
     if (m.s === this.sitzung && c.kennung === m.k) {
       c.kopf.set(new Int32Array(m.buf, 0, KOPF / 4));
       c.licht.set(new Uint8Array(m.buf, KOPF, LICHT)); c.hatLicht = true;
-      this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1]);
+      this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1], c.kopf[19]);
       c.laeuft = false; c.hatNetz = true; this.sichtNeu = true;
       if (c.schmutzig) this.offen = true;
     }

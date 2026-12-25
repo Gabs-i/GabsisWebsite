@@ -15,11 +15,11 @@ vec3 himmel(vec3 d) {
   return mix(c, uHorizont, uTauch);
 }`;
 const LICHT = `
-uniform vec3 uTagLicht;
+uniform vec3 uTagLicht; uniform float uMin;
 vec3 beleuchte(float h, float g) {
   vec3 t = uTagLicht * (h < .5 ? 0. : pow(.83, 15. - h));
   vec3 f = vec3(1., .89, .72) * (g < .5 ? 0. : 1.08 * pow(.84, 14. - g));
-  return min(t + f * (1. - t * .85) + .028, vec3(1.08));
+  return min(t + f * (1. - t * .85) + uMin, vec3(1.08));
 }`;
 const FLAECHE = 'const float FL[6] = float[6](.80, .80, 1., .55, .68, .68);';
 
@@ -38,7 +38,10 @@ void main() {
   float su = e == 1u || e == 2u ? 1. : -1., sv = e >= 2u ? 1. : -1.;
   vec3 r = p + uOrt;
   float weit = length(r);
-  if ((b >> 23 & 1u) == 1u) {                       // Fackel
+  if ((b >> 24 & 1u) == 1u) {                       // Pflanze
+    vUV = vec2(.5 + su * .5, .5 - sv * .498);
+    vL = beleuchte(float(a >> 23 & 15u), float(a >> 27 & 15u));
+  } else if ((b >> 23 & 1u) == 1u) {                // Fackel
     vUV = vec2(.5 + su * .0625, n == 2 ? .4 : sv > 0. ? .375 : 1.);
     vL = vec3(1.05);
   } else {
@@ -57,6 +60,8 @@ precision mediump float; precision mediump sampler2DArray;
 uniform sampler2DArray uTex;
 in highp vec2 vUV; flat in float vS; in vec3 vL; in vec4 vN; out vec4 aus;
 void main() { vec4 c = texture(uTex, vec3(vUV, vS), -.6); aus = vec4(mix(c.rgb * vL, vN.rgb, vN.a), mix(c.a, 1., vN.a)); }`;
+// wie FS_CHUNK, aber mit ausgestanzten Stellen: Pflanzen und liegende Gegenstände
+const FS_LOCH = FS_CHUNK.replace('aus = vec4(', 'if (c.a < .4) discard; aus = vec4(').replace('mix(c.a, 1., vN.a)', '1.');
 
 const VS_HIMMEL = `#version 300 es
 precision highp float;
@@ -125,6 +130,8 @@ export class Grafik {
     const gl = this.gl = leinwand.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
     if (!gl) throw new Error('WebGL2 wird von diesem Gerät nicht unterstützt.');
     this.pChunk = this.programm(VS_CHUNK, FS_CHUNK);
+    this.pPflanze = this.programm(VS_CHUNK, FS_LOCH);
+    this.pDing = this.programm(VS_WESEN, FS_LOCH);
     this.pHimmel = this.programm(VS_HIMMEL, FS_HIMMEL);
     this.pWesen = this.programm(VS_WESEN, FS_CHUNK);
     this.pKante = this.programm(VS_KANTE, FS_KANTE);
@@ -140,6 +147,8 @@ export class Grafik {
     this.ebenen = new Float32Array(20); this.dreh = new Float32Array(9);
     this.zenit = new Float32Array(3); this.horizont = new Float32Array(3); this.glut = new Float32Array(3); this.sonne = new Float32Array(3); this.tag = new Float32Array(3);
     this.nebel0 = 0; this.nebel1 = 1; this.tauch = 0; this.sterne = 0; this.zeit = 0;
+    this.schaerfe = 1; this.pflanzenWeit = 8; this.mindest = 0.028;   // Einstellungen: Auflösung, Sichtweite der Pflanzen in Chunks, Grundhelligkeit
+    this.handSicht = new Float32Array(16);
     this.draws = 0; this.nSicht = 0;
     this.sicht = new Array(1200).fill(null);
     this.kx = this.ky = this.kz = 0;
@@ -193,10 +202,10 @@ export class Grafik {
   }
 
   // --- Chunknetze ---
-  netzLaden(c, puffer, nOpak, nKlar) {
+  netzLaden(c, puffer, nOpak, nKlar, nPflanz) {
     this.netzFrei(c);
-    const gl = this.gl, n = nOpak + nKlar;
-    c.nOpak = nOpak; c.nKlar = nKlar;
+    const gl = this.gl, n = nOpak + nKlar + nPflanz;
+    c.nOpak = nOpak; c.nKlar = nKlar; c.nPflanz = nPflanz;
     if (n === 0) return;
     this.indizes(n);
     c.vao = gl.createVertexArray(); c.vbo = gl.createBuffer();
@@ -209,12 +218,12 @@ export class Grafik {
   }
   netzFrei(c) {
     if (c.vao) { this.gl.deleteVertexArray(c.vao); this.gl.deleteBuffer(c.vbo); c.vao = c.vbo = null; }
-    c.nOpak = c.nKlar = 0;
+    c.nOpak = c.nKlar = c.nPflanz = 0;
   }
 
   // --- Bild ---
   groesse() {
-    const l = this.leinwand, d = Math.min(window.devicePixelRatio || 1, 1.5), b = Math.max(1, Math.round(l.clientWidth * d)), h = Math.max(1, Math.round(l.clientHeight * d));
+    const l = this.leinwand, d = Math.min(window.devicePixelRatio || 1, 1.5) * this.schaerfe, b = Math.max(1, Math.round(l.clientWidth * d)), h = Math.max(1, Math.round(l.clientHeight * d));
     if (l.width !== b || l.height !== h) { l.width = b; l.height = h; }
   }
   kamera(x, y, z, gier, nick, fov, weite) {
@@ -245,7 +254,7 @@ export class Grafik {
   }
   himmelUniforms(u) {
     const gl = this.gl;
-    gl.uniform3fv(u.uZenit, this.zenit); gl.uniform3fv(u.uHorizont, this.horizont); gl.uniform3fv(u.uGlut, this.glut); gl.uniform3fv(u.uSonne, this.sonne); gl.uniform1f(u.uTauch, this.tauch);
+    gl.uniform3fv(u.uZenit, this.zenit); gl.uniform3fv(u.uHorizont, this.horizont); gl.uniform3fv(u.uGlut, this.glut); gl.uniform3fv(u.uSonne, this.sonne); gl.uniform1f(u.uTauch, this.tauch); gl.uniform1f(u.uMin, this.mindest);
   }
 
   beginne(welt) {
@@ -270,6 +279,19 @@ export class Grafik {
         gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, a * 24); this.draws++;
       }
     }
+  }
+  pflanzen() {
+    const gl = this.gl, u = this.pPflanze, weit = this.pflanzenWeit * 16; let an = false;
+    for (let i = 0; i < this.nSicht; i++) {
+      const c = this.sicht[i]; if (c.nPflanz === 0) continue;
+      const x = c.cx * 16 - this.kx, z = c.cz * 16 - this.kz; if ((x + 8) * (x + 8) + (z + 8) * (z + 8) > weit * weit) continue;
+      if (!an) {
+        an = true; gl.useProgram(u.p); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tBlock); gl.disable(gl.CULL_FACE);
+        gl.uniformMatrix4fv(u.uVP, false, this.vp); this.himmelUniforms(u); gl.uniform3fv(u.uTagLicht, this.tag); gl.uniform2f(u.uNebel, this.nebel0, this.nebel1);
+      }
+      gl.uniform3f(u.uOrt, x, -this.ky, z); gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.nPflanz * 6, gl.UNSIGNED_INT, (c.nOpak + c.nKlar) * 24); this.draws++;
+    }
+    if (an) gl.enable(gl.CULL_FACE);
   }
   himmel() {
     const gl = this.gl, u = this.pHimmel;
@@ -296,7 +318,7 @@ export class Grafik {
     gl.useProgram(u.p); gl.bindVertexArray(this.vWuerfel); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tBlock);
     gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform3f(u.uOrt, x - this.kx, y - this.ky, z - this.kz); gl.uniform3f(u.uMass, bx, by, bz);
     gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.CULL_FACE);
-    if (riss >= 0) { gl.uniform1f(u.uSchicht, D.KACHEL.riss0 + riss); gl.drawArrays(gl.TRIANGLES, 0, 36); this.draws++; }
+    if (riss >= 0) { gl.uniform1f(u.uSchicht, D.RISSE[riss]); gl.drawArrays(gl.TRIANGLES, 0, 36); this.draws++; }
     gl.uniform1f(u.uSchicht, -1); gl.drawArrays(gl.LINES, 36, 24); this.draws++;
     gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE);
   }
@@ -316,6 +338,25 @@ export class Grafik {
     gl.useProgram(u.p); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tFell);
     gl.uniformMatrix4fv(u.uVP, false, this.vp); this.himmelUniforms(u); gl.uniform3fv(u.uTagLicht, this.tag); gl.uniform2f(u.uNebel, this.nebel0, this.nebel1);
   }
+  // Liegende Gegenstände: Blöcke als kleine Würfel (Blocktexturen), alles andere als Bild (tDing)
+  dingBilder(daten, n) { this.tDing = this.array(daten, n); }
+  dingBeginn() {
+    const gl = this.gl, u = this.pDing;
+    gl.useProgram(u.p); gl.disable(gl.CULL_FACE); gl.uniform4f(u.uTon, 0, 0, 0, 0);
+    gl.uniformMatrix4fv(u.uVP, false, this.vp); this.himmelUniforms(u); gl.uniform3fv(u.uTagLicht, this.tag); gl.uniform2f(u.uNebel, this.nebel0, this.nebel1);
+  }
+  ding(modell, knochen, himmel, glut, textur) {
+    const gl = this.gl, u = this.pDing;
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, textur); gl.uniformMatrix4fv(u.uK, false, knochen); gl.uniform2f(u.uHell, himmel, glut);
+    gl.bindVertexArray(modell.vao); gl.drawElements(gl.TRIANGLES, modell.n * 6, gl.UNSIGNED_INT, 0); this.draws++;
+  }
+  dingTon(r, g, b, a) { this.gl.uniform4f(this.pDing.uTon, r, g, b, a); }
+  handBeginn() {                                    // vor allem anderen, mit eigener Linse, damit die Hand nie in Wänden steckt
+    const gl = this.gl, m = this.handSicht, f = 1 / Math.tan(0.61), n = 0.05, w = 8;
+    m.fill(0); m[0] = f * this.leinwand.height / this.leinwand.width; m[5] = f; m[10] = -(w + n) / (w - n); m[11] = -1; m[14] = -2 * w * n / (w - n);
+    gl.clear(gl.DEPTH_BUFFER_BIT); this.dingBeginn(); gl.uniformMatrix4fv(this.pDing.uVP, false, m);
+  }
+  dingEnde() { this.gl.enable(this.gl.CULL_FACE); }
   wesen(modell, knochen, himmel, glut, getroffen) {
     const gl = this.gl, u = this.pWesen;
     gl.uniformMatrix4fv(u.uK, false, knochen); gl.uniform2f(u.uHell, himmel, glut); gl.uniform4f(u.uTon, 1, 0.25, 0.2, getroffen ? 0.55 : 0);

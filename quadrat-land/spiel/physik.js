@@ -51,8 +51,12 @@ export function bewege(welt, k, dt) {
 // Sichtbarer Kasten der Fackel in Blockkoordinaten, je Lage
 const FK = [[0.4, 0, 0.4, 0.2, 0.63, 0.2], [0, 0.18, 0.38, 0.33, 0.64, 0.24], [0.67, 0.18, 0.38, 0.33, 0.64, 0.24], [0.38, 0.18, 0, 0.24, 0.64, 0.33], [0.38, 0.18, 0.67, 0.24, 0.64, 0.33]];
 export function lageBei(welt, x, y, z) { return fackelLage(welt.roh(x, y - 1, z), welt.roh(x + 1, y, z), welt.roh(x - 1, y, z), welt.roh(x, y, z + 1), welt.roh(x, y, z - 1)); }
-const BK = [0, 0, 0, 1, D.BETTHOEHE, 1];
-export function kasten(welt, x, y, z) { return D.istBett(welt.block(x, y, z)) ? BK : FK[Math.max(0, lageBei(welt, x, y, z))]; }
+const FORMKASTEN = [null, null, [0, 0, 0, 1, D.BETTHOEHE, 1], [0.15, 0, 0.15, 0.7, 0.7, 0.7], null, [0.06, -0.06, 0.06, 0.88, 0.1, 0.88], [0, 0, 0, 1, 1 / 16, 1]];
+const HOCHKASTEN = [0.15, 0, 0.15, 0.7, 1, 0.7], LIANENKASTEN = [[0, 0, 0, 1, 1, 0.1], [0, 0, 0, 0.1, 1, 1], [0, 0, 0.9, 1, 1, 0.1], [0.9, 0, 0, 0.1, 1, 1]];
+export function kasten(welt, x, y, z) {
+  const b = welt.roh(x, y, z), f = D.FORM[b];
+  return f === D.F_FACKEL ? FK[Math.max(0, lageBei(welt, x, y, z))] : f === D.F_LIANE ? LIANENKASTEN[b >> 6] : D.HOCH[b] ? HOCHKASTEN : FORMKASTEN[f];
+}
 
 export const treffer = { da: false, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, block: 0, weit: 0 };
 
@@ -76,7 +80,7 @@ export function strahl(welt, ox, oy, oz, dx, dy, dz, reichweite) {
     const b = welt.block(x, y, z);
     if (b !== D.LUFT && b !== D.WASSER) {
       let ja = welt.bereit(x, z);
-      if (ja && (b === D.FACKEL || D.istBett(b))) {
+      if (ja && D.FORM[b] !== 0) {
         const f = kasten(welt, x, y, z), w = strahlKasten(ox, oy, oz, dx, dy, dz, x + f[0], y + f[1], z + f[2], x + f[0] + f[3], y + f[1] + f[4], z + f[2] + f[5]);
         ja = w >= 0 && w <= reichweite; if (ja) weit = w;
       }

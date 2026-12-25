@@ -18,9 +18,13 @@ button.rot{background:#a8432f;box-shadow:inset 0 3px #c9654f,inset 0 -4px #752c1
 button:disabled{opacity:.5;cursor:default}
 .seite{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;overflow:auto;padding:24px}
 .tafel{background:var(--dunkel);box-shadow:inset 0 0 0 3px var(--licht),0 0 0 4px var(--rand);padding:22px 24px;width:min(560px,100%);display:flex;flex-direction:column;gap:14px;margin:auto;flex:none}
-#menue,#neu,#loeschen{background:linear-gradient(#6ea3cf,#b9d6e8 70%)}
-#menue::after,#neu::after,#loeschen::after{content:"";position:fixed;left:0;right:0;bottom:0;height:min(256px,24vh);background:var(--boden) 0 0/768px 256px repeat-x;image-rendering:pixelated;z-index:-1}
-#menue,#neu,#loeschen{z-index:0}
+#menue,#neu,#loeschen,#figur{background:linear-gradient(#6ea3cf,#b9d6e8 70%)}
+#menue::after,#neu::after,#loeschen::after,#figur::after{content:"";position:fixed;left:0;right:0;bottom:0;height:min(256px,24vh);background:var(--boden) 0 0/768px 256px repeat-x;image-rendering:pixelated;z-index:-1}
+#menue,#neu,#loeschen,#figur{z-index:0}
+#einstellungen{background:rgba(14,18,13,.55);z-index:6}#einstellungen .tafel{width:min(600px,100%)}.blatt{display:flex;flex-direction:column;gap:12px}
+.belegung{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;max-height:min(44vh,380px);overflow-y:scroll;padding:4px 10px 4px 4px}.belegung div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}.belegung button{padding:5px 8px;min-width:104px;font-size:14px}.belegung button.wartet{background:var(--gold);color:#20261f;box-shadow:0 0 0 3px var(--rand)}
+#figur .tafel{width:min(760px,100%)}.malen{display:flex;gap:20px;align-items:center;justify-content:center;flex-wrap:wrap}.malen .blatt{width:min(420px,100%)}#fVorschau{background:var(--feld);box-shadow:0 0 0 3px var(--rand);cursor:grab;touch-action:none}#fGitter{image-rendering:pixelated;cursor:crosshair;touch-action:none;box-shadow:0 0 0 3px var(--rand)}.mitte{display:flex;gap:16px;align-items:center}.feldchen{width:166px;height:246px;flex:none;display:flex;align-items:center;justify-content:center}.zeug{flex:1}#fTeile{display:grid;grid-template-columns:repeat(3,1fr)}#fZeug{display:grid;grid-template-columns:1fr 1fr}
+.klein3{flex-wrap:wrap;gap:8px}.klein3 button{padding:5px 8px;font-size:14px;flex:1 0 auto}#fFarben{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}#fFarben button{padding:0;height:26px;box-shadow:0 0 0 2px var(--rand)}#fFarben button[aria-pressed=true]{box-shadow:0 0 0 2px var(--rand),0 0 0 5px var(--gold)}#figur .frei{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:14px}#fFrei{flex:1;width:auto;height:30px;padding:2px;border:0;background:#151a13;box-shadow:0 0 0 2px var(--rand);cursor:pointer}
 h1{margin:0;font-size:clamp(38px,8vw,68px);line-height:1;letter-spacing:.01em;color:#fff;text-shadow:0 4px 0 #40582a,0 8px 0 rgba(0,0,0,.25);text-align:center}
 h2{margin:0;font-size:22px}
 #menue h1{margin:auto 0 22px}#menue .tafel{margin:0 0 auto}
@@ -94,8 +98,8 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
   <div class="tafel">
     <div id="welten"></div>
     <button id="bNeu">Neue Welt erstellen</button>
-    <label class="sicht"><span>Sichtweite: <b class="sichtzahl"></b> Chunks</span><input type="range" class="sichtregler" min="4" max="16" step="1"></label>
-    <dl class="tasten"><dt>W A S D, Maus</dt><dd>Bewegen, umsehen</dd><dt>Leertaste</dt><dd>Springen, schwimmen; im Kreativmodus zweimal: fliegen (C: sinken)</dd><dt>Umschalt</dt><dd>Sprinten</dd><dt>Linke / rechte Maustaste</dt><dd>Abbauen, angreifen / setzen, benutzen, essen</dd><dt>E</dt><dd>Inventar</dd><dt>1–9, Mausrad</dt><dd>Schnellleiste</dd><dt>T</dt><dd>Chat, Befehle mit /hilfe</dd><dt>F2</dt><dd>Screenshot</dd><dt>Esc / F3</dt><dd>Pause / Leistungsanzeige</dd></dl>
+    <div class="reihe"><button id="bFigur" class="ruhig">Spielfigur</button><button id="bEinstellungen" class="ruhig">Einstellungen</button></div>
+    <dl class="tasten" id="tastenliste"></dl>
   </div>
 </div>
 <form id="neu" class="seite">
@@ -116,9 +120,9 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
   <div class="tafel"><h2>Pause</h2>
     <button id="pWeiter">Weiterspielen</button>
     <button id="pSichern" class="ruhig">Speichern</button>
-    <label class="sicht"><span>Sichtweite: <b class="sichtzahl"></b> Chunks</span><input type="range" class="sichtregler" min="4" max="16" step="1"></label>
+    <div class="feld">Spielmodus<div class="wahl"><button type="button" id="pUeber">Überleben</button><button type="button" id="pKreativ">Kreativ</button></div></div>
     <div class="feld">Schwierigkeit<div class="wahl grade" id="pGrad"></div></div>
-    <button id="pStatistik" class="ruhig">Statistik</button>
+    <div class="reihe"><button id="pStatistik" class="ruhig">Statistik</button><button id="pEinstellungen" class="ruhig">Einstellungen</button></div>
     <button id="pMenue" class="ruhig">Speichern und zum Hauptmenü</button>
   </div>
 </div>
@@ -127,6 +131,14 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
   <div><div class="szeile" id="sKopf"><span></span><span></span><span class="szahl">Abgebaut</span><span class="szahl">Gesetzt</span><span class="szahl">Hergestellt</span></div><div id="sListe"></div><div id="sLeer" class="leise">Noch nichts abgebaut, gesetzt oder hergestellt.</div></div>
   <button id="sZurueck" class="ruhig">Zurück</button></div></div>
 <div id="tot" class="seite"><div class="tafel"><h2>Du bist gestorben</h2><button id="tWeiter">Am Startpunkt weiterspielen</button></div></div>
+<div id="einstellungen" class="seite"><div class="tafel"><h2>Einstellungen</h2>
+  <div class="wahl"><button id="t_grafik">Grafik</button><button id="t_toene">Töne</button><button id="t_tastatur">Tastatur</button></div>
+  <div class="blatt" id="e_grafik"></div><div class="blatt" id="e_toene"></div><div class="blatt" id="e_tastatur"></div>
+  <div class="reihe"><button id="eZurueck">Fertig</button><button id="eWerk" class="ruhig">Werkseinstellungen</button></div></div></div>
+<div id="figur" class="seite"><div class="tafel"><h2>Spielfigur bearbeiten</h2>
+  <div class="malen"><canvas id="fVorschau" width="250" height="370" aria-label="Vorschau, mit der Maus drehen"></canvas>
+    <div class="blatt"><div class="wahl klein3" id="fTeile"></div><div class="wahl klein3" id="fSeiten"></div><div class="mitte"><div class="feldchen"><canvas id="fGitter"></canvas></div><div class="blatt zeug"><div class="wahl klein3" id="fZeug"></div><div id="fFarben"></div><label class="frei">Eigene Farbe<input type="color" id="fFrei"></label></div></div></div></div>
+  <div class="reihe"><button id="fFertig">Übernehmen</button><button id="fStandard" class="ruhig">Standardfigur</button><button id="fAbbrechen" class="ruhig">Abbrechen</button></div></div></div>
 <div id="fehler"></div>
 <script>/*SPIEL*/</script>
 </body>

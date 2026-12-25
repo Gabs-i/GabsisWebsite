@@ -19,6 +19,7 @@ export class Fenster {
     this.tipp = neu(''); this.tipp.id = 'tipp'; document.body.append(this.tipp);
     this.faecher = []; this.rezepte = []; this.mx = this.my = 0;
     this.beiHerstellung = () => {};                 // (Ding, Anzahl), für die Statistik
+    this.beiRest = () => {};                        // (Ding, Anzahl), was beim Schließen nirgends mehr hineinpasst
     addEventListener('mousemove', e => {
       if (!this.offen) return;
       this.mx = e.clientX; this.my = e.clientY;
@@ -55,7 +56,7 @@ export class Fenster {
       o.append(links, pf, mit('Ergebnis', this.neuesFach(behaelter.f, 2))); e.append(o);
     } else if (palette) {
       const g = neu('gitter palette');
-      for (const d of D.DINGE) if (d) { const f = new Fach(this.lage); f.e.dataset.p = d.id; f.zeige(d.id, 1); g.append(f.e); }
+      for (const d of D.REIHE) { const f = new Fach(this.lage); f.e.dataset.p = d.id; f.zeige(d.id, 1); g.append(f.e); }
       e.append(g);
     } else {
       const l = neu('rezepte');
@@ -133,7 +134,7 @@ export class Fenster {
     this.handN = r; if (r === 0) this.handId = 0;
   }
   schliesse() {
-    this.handZurueck(); this.handId = 0; this.handN = 0; this.hand.e.style.display = 'none'; this.tipp.style.display = 'none';
+    this.handZurueck(); if (this.handId) this.beiRest(this.handId, this.handN); this.handId = 0; this.handN = 0; this.hand.e.style.display = 'none'; this.tipp.style.display = 'none';
     this.offen = false; this.e.style.display = 'none'; this.e.textContent = ''; this.faecher = []; this.rezepte = []; this.b = null;
   }
 }

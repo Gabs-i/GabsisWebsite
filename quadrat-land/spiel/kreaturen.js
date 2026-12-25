@@ -2,7 +2,7 @@
 import * as D from './daten.js';
 import { FELL } from './texturen.js';
 import { bewege, strahlKasten, frei } from './physik.js';
-import { WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE } from './welt-gen.js';
+import { WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE, MOOR } from './welt-gen.js';
 
 // Maße in 1/16 Block, Blickrichtung -z. Knochen: 0 Rumpf, 1 Kopf, 2-5 Beine, 6 Schwanz, 7/8 Flügel
 class Bau {
@@ -86,31 +86,63 @@ function modelle() {
   m.push(b().achse(1, 0, 17, -10).beine('baer', 4, -6.8, 7.6, 4.2, 8.5, 'dunkel')                                                    // Bär
     .q1(0, 'baer', -6, 8, -10, 12, 12, 21).q1(0, 'baer', -4.6, 19.6, -8.6, 9.2, 2, 8).q1(0, 'baer', -1.2, 15, 10.6, 2.4, 2.4, 1.4)
     .q1(1, 'baer', -3.9, 13, -17, 7.8, 7.6, 7.6).q1(1, 'baer_hell', -2.1, 13.2, -20.6, 4.2, 3.8, 4).q1(1, 'dunkel', -1, 15.6, -21, 2, 1.5, 0.9).q2(1, 'augeboese', 1.6, 17.6, -17.3, 1.1, 0.9, 0.5).q2(1, 'baer', 2.2, 20, -13.4, 2.4, 2.3, 1.2).q2(1, 'zahn', 1, 12.7, -20.4, 0.7, 1.1, 0.6));
+  // Vögel: Knochen 7/8 Flügel, sonst wie Huhn und Ente
+  const vogel = (rumpf, bauch, kopf, wange, kappe, schnabel, fluegel, g, sl) => b().achse(1, 0, 3.6 * g, -1.6 * g).achse(2, -0.6 * g, 1.2 * g, 0).achse(3, 0.6 * g, 1.2 * g, 0).achse(7, -1.4 * g, 3.4 * g, 0).achse(8, 1.4 * g, 3.4 * g, 0)
+    .q1(0, rumpf, -1.4 * g, 1.8 * g, -2 * g, 2.8 * g, 2.2 * g, 4 * g).q1(0, bauch, -1.3 * g, 1.1 * g, -2.2 * g, 2.6 * g, 1.6 * g, 3.6 * g).q1(0, fluegel, -0.8 * g, 2.6 * g, 1.8 * g, 1.6 * g, 0.6 * g, 2.6 * g)
+    .q1(1, kopf, -1.15 * g, 3.4 * g, -3.4 * g, 2.3 * g, 2.1 * g, 2.3 * g).q1(1, kappe, -1.2 * g, 4.9 * g, -3.45 * g, 2.4 * g, 0.75 * g, 2.4 * g).q2(1, wange, 0.7 * g, 3.6 * g, -3.2 * g, 0.55 * g, 1 * g, 1.7 * g).q1(1, schnabel, -0.3 * g, 4 * g, (-3.4 - sl) * g, 0.6 * g, 0.6 * g, sl * g).q2(1, 'auge', 0.95 * g, 4.5 * g, -3 * g, 0.35 * g, 0.55 * g, 0.55 * g)
+    .q1(7, fluegel, -1.8 * g, 2 * g, -1.4 * g, 0.5 * g, 1.7 * g, 3.8 * g).q1(8, fluegel, 1.3 * g, 2 * g, -1.4 * g, 0.5 * g, 1.7 * g, 3.8 * g)
+    .q1(2, 'schnabel_grau', -0.8 * g, 0, -0.5 * g, 0.4 * g, 1.3 * g, 0.4 * g).q1(3, 'schnabel_grau', 0.4 * g, 0, -0.5 * g, 0.4 * g, 1.3 * g, 0.4 * g);
+  m.push(vogel('specht_schwarz', 'specht_weiss', 'specht_weiss', 'specht_weiss', 'specht_rot', 'schnabel_grau', 'specht_schwarz', 1.45, 1.7));
+  m.push(vogel('spatz', 'spatz_hell', 'spatz_hell', 'spatz_kappe', 'spatz_kappe', 'schnabel_grau', 'spatz', 1.15, 0.8));
+  m.push(vogel('meise_blau', 'meise_gelb', 'dunkel', 'meise_weiss', 'dunkel', 'schnabel_grau', 'meise_blau', 1.1, 0.7));
+  // Fische: Knochen 6 Schwanz. l = Länge, b = Breite, h = Höhe
+  const fisch = (fell, bauch, flosse, l, br, h, maul) => b().achse(6, 0, h / 2, l * 0.3)
+    .q1(0, fell, -br / 2, h * 0.3, -l * 0.3, br, h * 0.7, l * 0.6).q1(0, bauch, -br * 0.42, 0, -l * 0.27, br * 0.84, h * 0.4, l * 0.52).q1(0, fell, -br * 0.38, h * 0.2, -l * 0.3 - maul, br * 0.76, h * 0.55, maul).q1(0, bauch, -br * 0.34, h * 0.12, -l * 0.29 - maul * 0.9, br * 0.68, h * 0.18, maul * 0.9)
+    .q1(0, flosse, -0.15, h * 0.95, l * 0.02, 0.3, h * 0.38, l * 0.18).q2(0, flosse, br / 2, h * 0.12, -l * 0.16, br * 0.35, 0.25, l * 0.1).q2(0, 'auge', br * 0.36, h * 0.5, -l * 0.33, 0.35, 0.6, 0.6)
+    .q1(6, fell, -br * 0.3, h * 0.22, l * 0.29, br * 0.6, h * 0.56, l * 0.14).q1(6, flosse, -0.15, h * 0.52, l * 0.42, 0.3, h * 0.5, l * 0.14).q1(6, flosse, -0.15, h * 0.02, l * 0.42, 0.3, h * 0.5, l * 0.14);
+  m.push(fisch('forelle', 'forelle_bauch', 'forelle', 9, 1.9, 3, 1.4));
+  m.push(fisch('lachs', 'lachs_bauch', 'lachs', 13, 2.6, 4, 2.2));
+  m.push(fisch('hecht', 'hecht_bauch', 'karpfen_flosse', 16, 2.3, 3, 4));
+  m.push(fisch('karpfen', 'lachs_bauch', 'karpfen_flosse', 11, 3.4, 5.4, 1.4));
   return m;
 }
 
 const art = (name, leben, tempo, b, h, fleisch, biome, mehr) => Object.assign({ name, leben, tempo, b, h, fleisch, biome, boese: false, schaden: 0, aeser: false, rudel: 1 }, mehr);
 export const ARTEN = [
-  art('Hirsch', 10, 1.7, 0.42, 1.8, 2, [WALD, BERGE, SCHNEEGEBIET, SEE], { aeser: true, rudel: 4 }),
-  art('Hase', 4, 2.2, 0.18, 0.5, 1, [WIESE, WALD, SCHNEEGEBIET, WUESTE, SEE], { huepft: true, rudel: 4 }),
-  art('Wildschwein', 12, 1.5, 0.4, 0.95, 3, [WALD], { aeser: true, rudel: 4 }),
-  art('Schaf', 8, 1.2, 0.42, 1.15, 2, [WIESE, BERGE, SCHNEEGEBIET], { aeser: true, rudel: 5, wolle: 1 }),
-  art('Kuh', 12, 1.1, 0.45, 1.35, 3, [WIESE, SEE], { aeser: true, rudel: 4 }),
-  art('Huhn', 4, 1.3, 0.2, 0.75, 1, [WIESE], { aeser: true, fluegel: true, rudel: 5 }),
-  art('Fuchs', 6, 2.1, 0.25, 0.75, 1, [WALD, WIESE, SCHNEEGEBIET, WUESTE, SEE], { rudel: 2 }),
-  art('Dachs', 7, 1.2, 0.28, 0.55, 1, [WALD, BERGE], { rudel: 2 }),
-  art('Ente', 4, 1.1, 0.2, 0.6, 1, [], { schwimmt: true, fluegel: true, rudel: 6 }),
-  art('Wolf', 14, 5, 0.36, 1.1, 0, [WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE], { boese: true, schaden: 3, reichweite: 1.5, takt: 0.9 }),
-  art('Bär', 30, 3.7, 0.5, 1.45, 0, [WIESE, WALD, BERGE, SCHNEEGEBIET, SEE], { boese: true, schaden: 6, reichweite: 1.9, takt: 1.5 }),
+  art('Hirsch', 10, 1.7, 0.42, 1.8, 2, [WALD, BERGE, SCHNEEGEBIET, SEE, MOOR], { aeser: true, rudel: 3 }),
+  art('Hase', 4, 2.2, 0.18, 0.5, 1, [WIESE, WALD, SCHNEEGEBIET, WUESTE, SEE], { huepft: true, rudel: 3 }),
+  art('Wildschwein', 12, 1.5, 0.4, 0.95, 3, [WALD, MOOR], { aeser: true, rudel: 3 }),
+  art('Schaf', 8, 1.2, 0.42, 1.15, 2, [WIESE, BERGE, SCHNEEGEBIET], { aeser: true, rudel: 4, wolle: 1 }),
+  art('Kuh', 12, 1.1, 0.45, 1.35, 3, [WIESE, SEE], { aeser: true, rudel: 3 }),
+  art('Huhn', 4, 1.3, 0.2, 0.75, 1, [WIESE], { aeser: true, fluegel: true, rudel: 4 }),
+  art('Fuchs', 6, 2.1, 0.25, 0.75, 1, [WALD, WIESE, SCHNEEGEBIET, WUESTE, SEE, MOOR], {}),
+  art('Dachs', 7, 1.2, 0.28, 0.55, 1, [WALD, BERGE], {}),
+  art('Ente', 4, 1.1, 0.2, 0.6, 1, [], { schwimmt: true, fluegel: true, rudel: 4 }),
+  art('Wolf', 14, 5, 0.36, 1.1, 0, [WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE, MOOR], { boese: true, schaden: 3, reichweite: 1.5, takt: 0.9 }),
+  art('Bär', 30, 3.7, 0.5, 1.45, 0, [WIESE, WALD, BERGE, SCHNEEGEBIET, SEE, MOOR], { boese: true, schaden: 6, reichweite: 1.9, takt: 1.5 }),
+  art('Specht', 3, 5, 0.14, 0.45, 0, [WALD, MOOR], { vogel: true }),
+  art('Spatz', 2, 5.5, 0.12, 0.36, 0, [WIESE, WALD, SEE], { vogel: true, rudel: 4 }),
+  art('Meise', 2, 5.5, 0.12, 0.36, 0, [WALD, WIESE, SEE, MOOR, SCHNEEGEBIET], { vogel: true, rudel: 3 }),
+  art('Forelle', 3, 1.6, 0.16, 0.2, 1, [], { fisch: true, rudel: 4 }),
+  art('Lachs', 4, 1.8, 0.2, 0.26, 1, [], { fisch: true, rudel: 3 }),
+  art('Hecht', 6, 1.3, 0.2, 0.2, 1, [], { fisch: true }),
+  art('Karpfen', 5, 0.9, 0.2, 0.34, 1, [], { fisch: true, rudel: 2 }),
 ];
 export const ENTE = 8, WOLF = 9, BAER = 10;
+// Vier Gruppen mit eigenen Höchstzahlen: Landtiere und Enten, Gegner, Vögel, Fische
+const LAND = 0, GEGNER = 1, VOGEL = 2, FISCH = 3, ZAHL = [26, 10, 8, 12];
+for (const d of ARTEN) d.gruppe = d.boese ? GEGNER : d.vogel ? VOGEL : d.fisch ? FISCH : LAND;
+const VOEGEL = [], FISCHE = []; ARTEN.forEach((d, i) => { if (d.vogel) VOEGEL.push(i); else if (d.fisch) FISCHE.push(i); });
 // Wilde Tiere und Gegner entstehen und verschwinden von selbst; dazu kommen Plätze für Tiere aus Spawn-Eiern
-const MAX_TIERE = 70, MAX_GEGNER = 10, MAX = MAX_TIERE + MAX_GEGNER + 60, FERN = 100;
+const MAX = ZAHL[0] + ZAHL[1] + ZAHL[2] + ZAHL[3] + 60, FERN = 92;
+const STAMM = b => b === D.EICHENSTAMM || b === D.BIRKENSTAMM || b === D.TANNENSTAMM;
+const RX = [1, -1, 0, 0], RZ = [0, 0, 1, -1];
 
 class Wesen {
   constructor() {
     this.da = false; this.art = 0; this.x = this.y = this.z = 0; this.vx = this.vy = this.vz = 0; this.b = 0.3; this.h = 1; this.amBoden = false; this.stoss = false;
     this.gier = 0; this.ziel = 0; this.leben = 1; this.uhr = 0; this.geht = 0; this.flucht = 0; this.phase = 0; this.schwung = 0; this.getroffen = 0; this.tot = 0; this.angriff = 0; this.ruf = 0; this.kopf = 0; this.kopfZiel = 0; this.hell = 240; this.blass = 0; this.bleibt = false;
+    this.fliegt = false; this.haengt = false; this.zx = this.zy = this.zz = 0; this.stamm = -1; this.klopft = 0; this.steigt = 0;
   }
 }
 
@@ -128,15 +160,15 @@ export class Kreaturen {
   lade(tiere) { for (const w of this.liste) w.da = false; this.schlaf = (tiere || []).filter(t => ARTEN[t.art]); this.leeren(); }
   lege(w) { if (w.tot <= 0) this.schlaf.push({ art: w.art, x: w.x, y: w.y, z: w.z, leben: w.leben }); }
   bewahrte() { const a = this.schlaf.slice(); for (const w of this.liste) if (w.da && w.bleibt && w.tot <= 0) a.push({ art: w.art, x: w.x, y: w.y, z: w.z, leben: w.leben }); return a; }
-  zaehle(boese) { let n = 0; for (let i = 0; i < MAX; i++) { const w = this.liste[i]; if (w.da && !w.bleibt && ARTEN[w.art].boese === boese) n++; } return n; }
+  zaehle(gruppe) { let n = 0; for (let i = 0; i < MAX; i++) { const w = this.liste[i]; if (w.da && !w.bleibt && ARTEN[w.art].gruppe === gruppe) n++; } return n; }
   platz() { for (let i = 0; i < MAX; i++) if (!this.liste[i].da) return this.liste[i]; return null; }
   setze(w, k, x, y, z, bleibt) {
     const d = ARTEN[k];
     w.da = true; w.art = k; w.x = x; w.y = y; w.z = z; w.vx = w.vy = w.vz = 0; w.b = d.b; w.h = d.h; w.leben = d.leben; w.bleibt = bleibt;
-    w.gier = w.ziel = Math.random() * 6.28; w.uhr = Math.random() * 4; w.geht = 0; w.flucht = 0; w.phase = Math.random() * 6; w.schwung = 0; w.getroffen = 0; w.tot = 0; w.angriff = 0.5; w.ruf = 2 + Math.random() * 14; w.kopf = w.kopfZiel = 0; w.blass = 0;
+    w.gier = w.ziel = Math.random() * 6.28; w.uhr = Math.random() * 4; w.geht = 0; w.flucht = 0; w.phase = Math.random() * 6; w.schwung = 0; w.getroffen = 0; w.tot = 0; w.angriff = 0.5; w.ruf = 4 + Math.random() * 40; w.kopf = w.kopfZiel = 0; w.blass = 0; w.fliegt = w.haengt = false; w.stamm = -1; w.klopft = 0; w.steigt = 0;
   }
   // Passt eine Kreatur dieser Art an die Stelle? x, z = Mitte, y = Füße
-  passt(welt, k, x, y, z) { const d = ARTEN[k]; return frei(welt, x - d.b, y + 0.01, z - d.b, x + d.b, y + d.h, z + d.b); }
+  passt(welt, k, x, y, z) { const d = ARTEN[k]; return (!d.fisch || D.NASS[welt.roh(Math.floor(x), Math.floor(y + d.h / 2), Math.floor(z))] === 1) && frei(welt, x - d.b, y + 0.01, z - d.b, x + d.b, y + d.h, z + d.b); }
   ausEi(welt, k, x, y, z) {
     const w = this.platz(); if (w === null || !this.passt(welt, k, x, y, z)) return false;
     this.setze(w, k, x, y, z, true); this.klang.ruf(k, x, y, z, false); return true;
@@ -154,11 +186,29 @@ export class Kreaturen {
     if (!welt.bereit(x, z)) return -1;
     for (let y = D.CH - 2; y > 30; y--) {
       const b = welt.block(x, y, z);
-      if (b === D.LUFT) continue;
-      if (wasser) return b === D.WASSER ? y + 0.6 : -1;
+      if (b === D.LUFT || (!D.FEST[b] && !D.NASS[b])) continue;   // Pflanzen stehen nicht im Weg
+      if (wasser) return D.NASS[b] ? y + 0.6 : -1;
       return D.BODEN[b] ? y + 1 : -1;
     }
     return -1;
+  }
+  // höchster fester Block einer Spalte (auch Laub) als Landeplatz für Vögel; -1 = Wasser oder nicht geladen
+  gipfel(welt, x, z) { if (!welt.bereit(x, z)) return -1; for (let y = D.CH - 2; y > 30; y--) { const b = welt.roh(x, y, z); if (D.NASS[b]) return -1; if (D.FEST[b]) return y + 1; } return -1; }
+  // Vögel (auf Bäumen oder am Boden) und Fische (in tiefem Wasser)
+  erscheineKlein(welt, gen, sp, gruppe, nah, fern, frisch) {
+    const a = Math.random() * 6.283, r = nah + Math.random() * (fern - nah), mx = Math.floor(sp.x + Math.cos(a) * r), mz = Math.floor(sp.z + Math.sin(a) * r), g = this.grafik;
+    gen.spalte(mx, mz); const biom = gen.biom; let k = -1, n = 0;
+    if (gruppe === FISCH) { if (gen.h > D.MEER - 3 || biom === SCHNEEGEBIET) return; k = FISCHE[Math.random() * FISCHE.length | 0]; }
+    else for (const i of VOEGEL) if (ARTEN[i].biome.includes(biom) && Math.random() * ++n < 1) k = i;
+    if (k < 0) return;
+    for (let i = 1 + Math.floor(Math.random() * ARTEN[k].rudel); i > 0; i--) {
+      const x = mx + Math.floor(Math.random() * 7) - 3, z = mz + Math.floor(Math.random() * 7) - 3; let y;
+      if (gruppe === FISCH) { if (!welt.bereit(x, z)) continue; let u = D.MEER; while (u > 30 && D.NASS[welt.roh(x, u, z)]) u--; if (D.MEER - u < 2) continue; y = u + 1.1 + Math.random() * (D.MEER - u - 1.4); }
+      else { y = this.gipfel(welt, x, z); if (y < 0) continue; }
+      if (!this.passt(welt, k, x + 0.5, y, z + 0.5)) continue;
+      if (!frisch && Math.hypot(x - sp.x, z - sp.z) < 36 && g.imBild(x - 1 - g.kx, y - g.ky, z - 1 - g.kz, x + 2 - g.kx, y + 2 - g.ky, z + 2 - g.kz)) continue;
+      const w = this.platz(); if (w === null) return; this.setze(w, k, x + 0.5, y, z + 0.5, false);
+    }
   }
   erscheine(welt, gen, sp, boese, nah, fern, frisch) {
     const r = nah + Math.random() * (fern - nah), eilt = Math.hypot(sp.vx, sp.vz) > 7;
@@ -170,6 +220,7 @@ export class Kreaturen {
     else if (see) k = ENTE;
     else { let n = 0; for (let i = 0; i < ENTE; i++) if (ARTEN[i].biome.includes(biom) && Math.random() * ++n < 1) k = i; }
     if (k < 0 || (boese && see)) return;
+    if (k === ENTE) { let n = 0; for (const w of this.liste) if (w.da && w.art === ENTE) n++; if (n > 5) return; }   // Seen sollen nicht voller Enten sein
     const g = this.grafik, zahl = 1 + Math.floor(Math.random() * ARTEN[k].rudel);
     for (let i = 0; i < zahl; i++) {                // Rudel und Herden stehen beieinander
       const x = mx + (i ? Math.floor(Math.random() * 11) - 5 : 0), z = mz + (i ? Math.floor(Math.random() * 11) - 5 : 0), y = this.boden(welt, x, z, k === ENTE);
@@ -185,25 +236,33 @@ export class Kreaturen {
     this.uhr -= dt;
     if (this.uhr <= 0) {
       this.uhr = 0.5; this.wecke(welt, sp);
-      const n = this.zaehle(false);
-      if (this.erstes > 0) { this.erstes--; this.uhr = 0; if (n < MAX_TIERE - 8) this.erscheine(welt, gen, sp, false, 10, 80, true); }
-      else {
-        if (n < MAX_TIERE - 5) for (let i = 0; i < 2; i++) this.erscheine(welt, gen, sp, false, 26, 84, false);
-        if (nacht && this.zaehle(true) < this.gegner && Math.random() < 0.037 * this.gegner) this.erscheine(welt, gen, sp, true, 22, 46, false);
+      const n = this.zaehle(LAND), v = this.zaehle(VOGEL), f = this.zaehle(FISCH);
+      if (this.erstes > 0) {
+        this.erstes--; this.uhr = 0;
+        if (n < ZAHL[LAND] - 4) this.erscheine(welt, gen, sp, false, 10, 62, true);
+        if (v < ZAHL[VOGEL] - 3) this.erscheineKlein(welt, gen, sp, VOGEL, 8, 50, true);
+        if (f < ZAHL[FISCH] - 3) this.erscheineKlein(welt, gen, sp, FISCH, 4, 40, true);
+      } else {
+        if (n < ZAHL[LAND] - 3) this.erscheine(welt, gen, sp, false, 24, 66, false);
+        if (v < ZAHL[VOGEL] - 3) this.erscheineKlein(welt, gen, sp, VOGEL, 18, 52, false);
+        if (f < ZAHL[FISCH] - 3) for (let i = 0; i < 3; i++) this.erscheineKlein(welt, gen, sp, FISCH, 9, 42, false);
+        if (nacht && this.zaehle(GEGNER) < this.gegner && Math.random() < 0.037 * this.gegner) this.erscheine(welt, gen, sp, true, 22, 46, false);
       }
     }
     for (let i = 0; i < MAX; i++) { const w = this.liste[i]; if (w.da) this.schritt(w, dt, welt, sp, nacht, jagd); }
   }
   schritt(w, dt, welt, sp, nacht, jagd) {
     const d = ARTEN[w.art], dx = sp.x - w.x, dz = sp.z - w.z, weit = Math.hypot(dx, dz);
-    if (weit > FERN || !welt.bereit(Math.floor(w.x), Math.floor(w.z)) || w.y < -5 || (d.boese && this.gegner === 0)) { if (w.bleibt && w.y >= -5) this.lege(w); w.da = false; return; }
+    if (weit > (d.fisch && !w.bleibt ? 56 : FERN) || !welt.bereit(Math.floor(w.x), Math.floor(w.z)) || w.y < -5 || (d.boese && this.gegner === 0)) { if (w.bleibt && w.y >= -5) this.lege(w); w.da = false; return; }
     if (w.getroffen > 0) w.getroffen -= dt;
     if (w.tot > 0) { w.tot += dt; if (w.tot > 0.9) w.da = false; w.vx *= 0.9; w.vz *= 0.9; w.vy -= 24 * dt; bewege(welt, w, dt); return; }
     if (d.boese && !nacht && !w.bleibt) { w.blass += dt; if (w.blass > 1.2) { w.da = false; return; } } else w.blass = 0;   // Gegner gibt es nur nachts, außer aus Spawn-Eiern
 
     const ix = Math.floor(w.x), iz = Math.floor(w.z);
     w.hell = welt.lichtBei(ix, Math.floor(w.y + w.h * 0.7), iz);
-    const nass = welt.block(ix, Math.floor(w.y + Math.min(0.35, w.h * 0.4)), iz) === D.WASSER;
+    if (d.vogel) { this.vogelSchritt(w, d, dt, welt, sp, weit); return; }
+    if (d.fisch) { this.fischSchritt(w, d, dt, welt, sp, weit); return; }
+    const nass = D.NASS[welt.roh(ix, Math.floor(w.y + Math.min(0.35, w.h * 0.4)), iz)];
     let tempo = 0;
     w.uhr -= dt;
     const jagt = d.boese && jagd && weit < 26 && Math.abs(sp.y - w.y) < 12;
@@ -226,8 +285,8 @@ export class Kreaturen {
       // vorausschauen: Stufe hochspringen, tiefe Kanten und (außer Enten) Wasser meiden
       const vorX = Math.floor(w.x + vx * (w.b + 0.55)), vorZ = Math.floor(w.z + vz * (w.b + 0.55)), fy = Math.floor(w.y + 0.01);
       if (!jagt) {
-        let tief = 0; while (tief < 4 && !D.FEST[welt.roh(vorX, fy - 1 - tief, vorZ)] && welt.block(vorX, fy - 1 - tief, vorZ) !== D.WASSER) tief++;
-        const wasser = welt.block(vorX, fy - 1 - tief, vorZ) === D.WASSER || welt.block(vorX, fy, vorZ) === D.WASSER;
+        let tief = 0; while (tief < 4 && !D.FEST[welt.roh(vorX, fy - 1 - tief, vorZ)] && !D.NASS[welt.roh(vorX, fy - 1 - tief, vorZ)]) tief++;
+        const wasser = D.NASS[welt.roh(vorX, fy - 1 - tief, vorZ)] || D.NASS[welt.roh(vorX, fy, vorZ)];
         if (!nass && (tief >= 4 || (wasser && !d.schwimmt))) { tempo = 0; w.ziel = w.gier + 2 + Math.random() * 2; w.uhr = Math.max(w.uhr, 1); }
       }
       if (w.stoss && (w.amBoden || nass)) {
@@ -238,7 +297,7 @@ export class Kreaturen {
     const zug = Math.min(1, dt * (w.amBoden || nass ? 9 : 2.5));
     if (nass) tempo *= d.schwimmt ? 0.9 : 0.55;
     w.vx += (vx * tempo - w.vx) * zug; w.vz += (vz * tempo - w.vz) * zug;
-    if (nass) { const auf = d.schwimmt ? 0.9 : 2.2; w.vy += ((welt.block(ix, Math.floor(w.y + (d.schwimmt ? 0.35 : w.h * 0.62)), iz) === D.WASSER ? auf : -0.6) - w.vy) * Math.min(1, dt * 6); }
+    if (nass) { const auf = d.schwimmt ? 0.9 : 2.2; w.vy += ((D.NASS[welt.roh(ix, Math.floor(w.y + (d.schwimmt ? 0.35 : w.h * 0.62)), iz)] ? auf : -0.6) - w.vy) * Math.min(1, dt * 6); }
     else { w.vy -= 26 * dt; if (d.fluegel && w.vy < -2.5) w.vy = -2.5; if (w.vy < -40) w.vy = -40; }
     bewege(welt, w, dt);
     // Kreaturen schieben sich auseinander und stehen nicht im Spieler
@@ -246,7 +305,70 @@ export class Kreaturen {
     const v = Math.hypot(w.vx, w.vz);
     w.phase += v * dt * (d.b < 0.3 ? 7.5 : 4.6); w.schwung += (Math.min(1, v / 2.2) - w.schwung) * Math.min(1, dt * 8);
     w.kopf += (w.kopfZiel - w.kopf) * Math.min(1, dt * 4);
-    w.ruf -= dt; if (w.ruf <= 0) { w.ruf = 10 + Math.random() * 26; if (weit < 34) this.klang.ruf(w.art, w.x, w.y, w.z, false); }
+    w.ruf -= dt; if (w.ruf <= 0) { w.ruf = 28 + Math.random() * 55; if (weit < 30) this.klang.ruf(w.art, w.x, w.y, w.z, false); }
+  }
+
+  // Ziel eines Fluges: ein Baumstamm (Specht), sonst eine Baumkrone oder der Boden
+  suchePlatz(w, welt, weg) {
+    for (let i = 0; i < 24; i++) {
+      const a = weg === null ? Math.random() * 6.283 : weg + (Math.random() - 0.5) * 2, r = 5 + Math.random() * 14, x = Math.floor(w.x + Math.cos(a) * r), z = Math.floor(w.z + Math.sin(a) * r), y = this.gipfel(welt, x, z);
+      if (y < 0 || Math.abs(y - w.y) > 16) continue;
+      if (w.art === VOEGEL[0] && i < 20) {
+        for (let q = y - 1; q > y - 12; q--) if (STAMM(welt.block(x, q, z))) { const s = Math.random() * 4 | 0; if (welt.roh(x + RX[s], q, z + RZ[s]) !== D.LUFT || D.FEST[welt.roh(x + RX[s], q + 1, z + RZ[s])]) continue; w.stamm = s; w.zx = x + 0.5 + RX[s] * (0.52 + w.b); w.zy = q + 0.2; w.zz = z + 0.5 + RZ[s] * (0.52 + w.b); return true; }
+        continue;
+      }
+      w.stamm = -1; w.zx = x + 0.3 + Math.random() * 0.4; w.zy = y; w.zz = z + 0.3 + Math.random() * 0.4; return true;
+    }
+    return false;
+  }
+  vogelSchritt(w, d, dt, welt, sp, weit) {
+    w.uhr -= dt; w.phase += dt * (w.fliegt ? 26 : 5);
+    const scheu = weit < 4 && Math.abs(sp.y - w.y) < 4, dx = w.zx - w.x, dy = w.zy - w.y, dz = w.zz - w.z, h = Math.hypot(dx, dz);
+    if (!w.fliegt && (w.uhr <= 0 || scheu || w.flucht > 0)) {
+      if ((scheu || w.flucht > 0 || Math.random() < 0.45) && this.suchePlatz(w, welt, scheu || w.flucht > 0 ? Math.atan2(w.z - sp.z, w.x - sp.x) : null)) { w.fliegt = true; w.haengt = false; w.flucht = 0; w.uhr = 9; w.vy = 3; w.kopfZiel = 0; w.klopft = 0; }
+      else { w.uhr = 1.5 + Math.random() * 4; w.kopfZiel = !w.haengt && Math.random() < 0.6 ? 1 : 0; if (w.haengt && Math.random() < 0.6) { w.klopft = 0.62; if (weit < 34) this.klang.bei('klopfen', w.x, w.y, w.z, 0.55, 'tiere'); } else if (w.amBoden) { w.vy = 2.6; w.ziel = w.gier = Math.random() * 6.283; w.vx = -Math.sin(w.gier) * 1.6; w.vz = -Math.cos(w.gier) * 1.6; } }
+    }
+    if (w.klopft > 0) w.klopft -= dt;
+    if (w.fliegt) {
+      const bogen = Math.min(3.2, h * 0.45), l = Math.hypot(dx, dy + bogen, dz) || 1, v = d.tempo * Math.min(1, 0.35 + h * 0.4), z = Math.min(1, dt * 5);
+      w.vx += (dx / l * v - w.vx) * z; w.vy += ((dy + bogen) / l * v - w.vy) * z; w.vz += (dz / l * v - w.vz) * z;
+      if (w.stoss) { w.vy = 4; if (h < 0.7) w.uhr -= 1; }
+      if (h > 0.2) w.gier = Math.atan2(-w.vx, -w.vz);
+      bewege(welt, w, dt);
+      if (h < 0.3 && Math.abs(dy) < 0.45) {
+        w.fliegt = false; w.uhr = 2 + Math.random() * 7; w.vx = w.vy = w.vz = 0;
+        if (w.stamm >= 0) { w.haengt = true; w.x = w.zx; w.y = w.zy; w.z = w.zz; w.gier = Math.atan2(RX[w.stamm], RZ[w.stamm]); }
+      } else if (w.uhr <= 0) { w.fliegt = false; w.uhr = 1; }
+    } else if (w.haengt) {
+      w.vx = w.vy = w.vz = 0;
+      if (!STAMM(welt.block(Math.floor(w.x - RX[w.stamm] * 0.7), Math.floor(w.y), Math.floor(w.z - RZ[w.stamm] * 0.7)))) { w.haengt = false; w.uhr = 0; }
+    } else {
+      const nass = D.NASS[welt.roh(Math.floor(w.x), Math.floor(w.y + 0.1), Math.floor(w.z))]; if (nass) { w.vy = 3; w.uhr = Math.min(w.uhr, 0.2); w.flucht = 1; } else w.vy = Math.max(-3, w.vy - 14 * dt);
+      const z = Math.min(1, dt * (w.amBoden ? 10 : 1)); w.vx -= w.vx * z; w.vz -= w.vz * z; bewege(welt, w, dt);
+    }
+    w.kopf += (w.kopfZiel * (0.5 + 0.5 * Math.sin(w.phase * 1.6)) - w.kopf) * Math.min(1, dt * 12);
+    w.ruf -= dt; if (w.ruf <= 0) { w.ruf = 22 + Math.random() * 40; if (weit < 30) this.klang.ruf(w.art, w.x, w.y, w.z, false); }
+  }
+  fischSchritt(w, d, dt, welt, sp, weit) {
+    const drin = (x, y, z) => D.NASS[welt.roh(Math.floor(x), Math.floor(y + d.h / 2), Math.floor(z))] === 1;
+    if (!drin(w.x, w.y, w.z)) {                     // an Land: zappelt und stirbt bald
+      w.phase += dt * 30; w.leben -= dt * 0.7; if (w.leben <= 0) { w.tot = 0.001; return; }
+      if (w.amBoden && Math.random() < dt * 4) { w.vy = 3.4; w.vx = (Math.random() - 0.5) * 3; w.vz = (Math.random() - 0.5) * 3; }
+      w.vy -= 20 * dt; if (w.amBoden) { w.vx *= 0.8; w.vz *= 0.8; } bewege(welt, w, dt); return;
+    }
+    w.uhr -= dt; if (w.flucht > 0) w.flucht -= dt;
+    if (w.uhr <= 0) { w.uhr = 1.5 + Math.random() * 4; w.geht = Math.random() < 0.8 ? 1 : 0; w.ziel = w.gier + (Math.random() - 0.5) * 2.4; w.steigt = (Math.random() - 0.5) * 0.8; }
+    if (weit < 2.6 && Math.abs(sp.y - w.y) < 3 && w.flucht <= 0) { w.flucht = 1.3; w.ziel = Math.atan2(sp.x - w.x, sp.z - w.z) + (Math.random() - 0.5); }
+    let vx = -Math.sin(w.gier), vz = -Math.cos(w.gier); const vor = d.b + 0.55;
+    if (!drin(w.x + vx * vor, w.y, w.z + vz * vor)) { w.ziel = w.gier + (drin(w.x + vz * vor, w.y, w.z - vx * vor) ? 1.3 : drin(w.x - vz * vor, w.y, w.z + vx * vor) ? -1.3 : 3); w.geht = 1; w.uhr = Math.max(w.uhr, 0.8); }
+    if (!drin(w.x, w.y + d.h / 2 + 0.3, w.z)) w.steigt = -0.35; else if (!drin(w.x, w.y - d.h / 2 - 0.2, w.z)) w.steigt = 0.35;
+    let dreh = w.ziel - w.gier; dreh -= Math.round(dreh / 6.283185) * 6.283185; w.gier += dreh * Math.min(1, dt * 4);
+    vx = -Math.sin(w.gier); vz = -Math.cos(w.gier);
+    const v = d.tempo * (w.flucht > 0 ? 2.6 : w.geht ? 0.7 : 0.08), z = Math.min(1, dt * 3), x0 = w.x, y0 = w.y, z0 = w.z;
+    w.vx += (vx * v - w.vx) * z; w.vz += (vz * v - w.vz) * z; w.vy += (w.steigt * (0.3 + v * 0.4) - w.vy) * z;
+    bewege(welt, w, dt);
+    if (!drin(w.x, w.y, w.z)) { w.x = x0; w.y = y0; w.z = z0; w.vx = w.vy = w.vz = 0; w.ziel = w.gier + 2.5; w.steigt = -0.2; }
+    w.phase += dt * (3 + v * 7);
   }
 
   // anvisierte Kreatur suchen
@@ -277,19 +399,26 @@ export class Kreaturen {
       if (!g.imBild(x - r, y - 0.2, z - r, x + r, y + 2.6, z + r)) continue;
       if (!an) { an = true; g.wesenBeginn(); }
       const m = this.modelle[w.art], a = m.achsen, s = Math.max(0.01, 1 - Math.max(0, w.blass - 0.2)) / 16, kipp = w.tot > 0 ? Math.min(1, w.tot * 3) * 1.5 : 0;
-      const cg = Math.cos(w.gier), sg = Math.sin(w.gier), ck = Math.cos(kipp), sk = Math.sin(kipp), d = ARTEN[w.art];
+      const hang = w.haengt ? 1.25 : 0, cp = Math.cos(hang), sp = Math.sin(hang), cg = Math.cos(w.gier), sg = Math.sin(w.gier), ck = Math.cos(kipp), sk = Math.sin(kipp), d = ARTEN[w.art];
       for (let b = 0; b < 10; b++) {
-        let rx = 0, rz = 0;
-        if (b === 1) rx = -w.kopf * 0.9 + Math.sin(w.phase * 0.5) * 0.04 * w.schwung;
+        let rx = 0, rz = 0, ry = 0;
+        if (d.fisch) ry = Math.sin(w.phase - (b === 6 ? 0.9 : 0)) * (b === 6 ? 0.5 : 0.09);
+        else if (d.vogel) {
+          if (b === 1) rx = w.klopft > 0 ? Math.sin(w.klopft * 57) * 0.5 : -w.kopf * 1.1;
+          else if (b === 2 || b === 3) rx = w.fliegt ? 1.1 : 0;
+          else if (b >= 7 && w.fliegt) rz = (b === 7 ? -1 : 1) * (1.45 + Math.sin(w.phase) * 0.85);
+        } else if (b === 1) rx = -w.kopf * 0.9 + Math.sin(w.phase * 0.5) * 0.04 * w.schwung;
         else if (b >= 2 && b <= 5) rx = d.huepft ? (w.amBoden ? 0 : b < 4 ? 0.8 : -0.8) : Math.sin(w.phase + (d.fluegel ? (b === 2 ? 0 : Math.PI) : b === 2 || b === 5 ? 0 : Math.PI)) * 0.75 * w.schwung;
         else if (b === 6) rx = -0.25 + Math.sin(w.phase * 0.7) * 0.15 * w.schwung;
         else if (b >= 7) rz = (b === 7 ? -1 : 1) * (!w.amBoden && d.fluegel && w.vy < -1 ? 0.7 + Math.sin(w.phase * 3 + w.y * 14) * 0.6 : 0);
         const c = Math.cos(rx), n = Math.sin(rx), cz = Math.cos(rz), nz = Math.sin(rz), px = a[b * 3], py = a[b * 3 + 1], pz = a[b * 3 + 2], o = b * 16;
         // lokal: L = Rx(rx) * Rz(rz), dann Kippen um z, dann Gieren um y
-        const l00 = cz, l01 = -nz, l02 = 0, l10 = c * nz, l11 = c * cz, l12 = -n, l20 = n * nz, l21 = n * cz, l22 = c;
+        let l00 = cz, l01 = -nz, l02 = 0, l10 = c * nz, l11 = c * cz, l12 = -n, l20 = n * nz, l21 = n * cz, l22 = c;
+        if (ry !== 0) { const cy = Math.cos(ry), ny = Math.sin(ry); l00 = cy; l01 = 0; l02 = ny; l10 = 0; l11 = 1; l12 = 0; l20 = -ny; l21 = 0; l22 = cy; }
         const tx = px - (l00 * px + l01 * py + l02 * pz), ty = py - (l10 * px + l11 * py + l12 * pz), tz = pz - (l20 * px + l21 * py + l22 * pz);
         for (let q = 0; q < 4; q++) {
-          const vx = q === 0 ? l00 : q === 1 ? l01 : q === 2 ? l02 : tx, vy = q === 0 ? l10 : q === 1 ? l11 : q === 2 ? l12 : ty, vz = q === 0 ? l20 : q === 1 ? l21 : q === 2 ? l22 : tz;
+          let vx = q === 0 ? l00 : q === 1 ? l01 : q === 2 ? l02 : tx, vy = q === 0 ? l10 : q === 1 ? l11 : q === 2 ? l12 : ty, vz = q === 0 ? l20 : q === 1 ? l21 : q === 2 ? l22 : tz;
+          if (hang !== 0) { const t = vy * cp - vz * sp; vz = vy * sp + vz * cp - (q === 3 ? 1.6 : 0); vy = t; }   // am Stamm: Kopf nach oben
           const wx = vx * ck - vy * sk, wy = vx * sk + vy * ck;
           k[o + q * 4] = (wx * cg + vz * sg) * s; k[o + q * 4 + 1] = wy * s; k[o + q * 4 + 2] = (-wx * sg + vz * cg) * s; k[o + q * 4 + 3] = 0;
         }

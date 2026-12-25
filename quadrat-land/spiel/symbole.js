@@ -19,7 +19,8 @@ GEGENSTAENDE[D.BETT] = ['................', '................', '...............
 const EI = ['................', '......EEEE......', '.....EEEEEE.....', '....EEFEEEEE....', '....EFFEEEEE....', '...EEEFEEEFEE...', '...EEEEEEFFFE...', '...EFEEEEEFEE...', '..EFFFEEEEEEEE..', '..EEFEEEFEEEEE..', '..EEEEEFFFEEFE..', '..EEEEEEFEEFFE..', '...EEFEEEEEEE...', '....EEEEEEEE....', '......EEEE......', '................'];
 // Grundfarbe und Flecken je Tier, Reihenfolge wie D.TIERNAMEN
 const EIFARBEN = [[[142, 92, 54], [222, 200, 166]], [[186, 160, 126], [240, 230, 214]], [[84, 70, 58], [160, 120, 106]], [[238, 232, 220], [92, 80, 72]], [[240, 233, 222], [146, 82, 44]], [[196, 118, 60], [206, 48, 40]],
-  [[210, 108, 44], [246, 240, 230]], [[120, 118, 116], [36, 34, 36]], [[34, 106, 72], [228, 164, 58]], [[120, 118, 118], [244, 196, 62]], [[92, 62, 42], [158, 118, 84]]];
+  [[210, 108, 44], [246, 240, 230]], [[120, 118, 116], [36, 34, 36]], [[34, 106, 72], [228, 164, 58]], [[120, 118, 118], [244, 196, 62]], [[92, 62, 42], [158, 118, 84]],
+  [[36, 34, 38], [206, 48, 40]], [[142, 100, 66], [196, 190, 180]], [[232, 206, 72], [52, 78, 116]], [[142, 132, 92], [196, 82, 62]], [[176, 186, 196], [226, 138, 110]], [[92, 112, 62], [206, 206, 142]], [[174, 128, 62], [236, 204, 134]]];
 for (let i = 0; i < D.TIERNAMEN.length; i++) GEGENSTAENDE[D.EI_AB + i] = EI;
 GEGENSTAENDE[D.FLEISCH_GEBRATEN] = GEGENSTAENDE[D.FLEISCH_ROH].map(z => z.replace(/W/g, 'H'));
 const BARREN = ['................', '................', '................', '................', '.....MMMMMMMMM..', '....MMMMMMMMMMM.', '...MMMMMMMMMMDD.', '..MMMMMMMMMMDDD.', '.MMMMMMMMMMDDDD.', '.DDDDDDDDDDDDD..', '.DDDDDDDDDDDD...', '.DDDDDDDDDDD....', '................', '................', '................', '................'];
@@ -48,13 +49,13 @@ function pixelbild(g, bild, id, x0, y0) {
     g.fillStyle = `rgb(${f.map(v => Math.min(255, v * l) | 0)})`; g.fillRect(x0 + x * 4, y0 + y * 4, 4, 4);
   }
 }
-function wuerfel(g, tafeln, k, x0, y0) {
+function wuerfel(g, tafeln, k, x0, y0, hoch = 30) {
   const zeige = (kachel, a, b, c, d, e, f, dunkel) => {
     g.setTransform(a, b, c, d, x0 + e, y0 + f); g.drawImage(tafeln[kachel], 0, 0);
     if (dunkel) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(0,0,0,${dunkel})`; g.fillRect(0, 0, T, T); g.globalCompositeOperation = 'source-over'; }
     g.setTransform(1, 0, 0, 1, 0, 0);
   };
-  const s = 26 / T, h = 13 / T, v = 30 / T;
+  const s = 26 / T, h = 13 / T, v = hoch / T; y0 += (30 - hoch) / 2;
   zeige(k[0], s, h, -s, h, 32, 4, 0);
   zeige(k.length > 3 ? k[3] : k[2], s, h, 0, v, 6, 17, 0.18);
   zeige(k[2], s, -h, 0, v, 32, 30, 0.36);
@@ -62,13 +63,17 @@ function wuerfel(g, tafeln, k, x0, y0) {
 
 export function baueSymbole(kacheln) {
   const tafeln = D.KACHELN.map((_, i) => { const c = document.createElement('canvas'); c.width = c.height = T; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(kacheln.slice(i * T * T * 4, (i + 1) * T * T * 4)), T), 0, 0); return c; });
-  const alle = D.DINGE.filter(Boolean), c = document.createElement('canvas'); c.width = SPALTEN * G; c.height = Math.ceil(alle.length / SPALTEN) * G;
-  const lage = [], klein = document.createElement('canvas'); klein.width = klein.height = G; const g = klein.getContext('2d'), z = c.getContext('2d');
+  const alle = D.REIHE, c = document.createElement('canvas'); c.width = SPALTEN * G; c.height = Math.ceil(alle.length / SPALTEN) * G;
+  const lage = [], schicht = [], bilder = new Uint8Array(alle.length * T * T * 4), mini = document.createElement('canvas'); mini.width = mini.height = T; const mg = mini.getContext('2d', { willReadFrequently: true });
+  const klein = document.createElement('canvas'); klein.width = klein.height = G; const g = klein.getContext('2d'), z = c.getContext('2d');
   alle.forEach((d, i) => {
     g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = false;
     if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }
-    else if (d.id <= D.ANZAHL_BLOECKE && d.id !== D.BETT) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
+    else if (D.FORM[d.id] >= D.F_KREUZ && D.FORM[d.id] < D.F_TEPPICH && D.BLOECKE[d.id]) { const k = D.BLOECKE[d.id].k; if (D.HOCH[d.id]) { g.drawImage(tafeln[k[0]], 16, 0, 32, 32); g.drawImage(tafeln[k[2]], 16, 32, 32, 32); } else g.drawImage(tafeln[k[2]], 4, 4, 56, 56); }
+    else if (d.id === D.MOOSTEPPICH) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0, 4);
+    else if (D.BLOECKE[d.id] && d.id !== D.BETT) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
     else pixelbild(g, d.werkzeug ? WERKZEUGE[d.werkzeug.art] : GEGENSTAENDE[d.id], d.id, 0, 0);
+    mg.clearRect(0, 0, T, T); mg.imageSmoothingEnabled = !!D.BLOECKE[d.id] && d.id !== D.BETT; mg.drawImage(klein, 0, 0, T, T); bilder.set(mg.getImageData(0, 0, T, T).data, i * T * T * 4); schicht[d.id] = i;
     z.drawImage(klein, i % SPALTEN * G, Math.floor(i / SPALTEN) * G);
     lage[d.id] = `${i % SPALTEN / (SPALTEN - 1) * 100}% ${Math.floor(i / SPALTEN) / (c.height / G - 1) * 100}%`;
   });
@@ -78,5 +83,5 @@ export function baueSymbole(kacheln) {
   const b = document.createElement('canvas'); b.width = 64 * 12; b.height = 64 * 4; const h = b.getContext('2d'); h.imageSmoothingEnabled = false;
   for (let y = 0; y < 4; y++) for (let x = 0; x < 12; x++) { const n = (x * 5 + y * 7 + x * y) % 11; h.drawImage(tafeln[y === 0 ? D.KACHEL.gras_seite : y === 1 ? D.KACHEL.erde : n === 0 ? D.KACHEL.kohleerz : n === 3 && y === 3 ? D.KACHEL.golderz : n === 6 && y === 3 ? D.KACHEL.kristallerz : D.KACHEL.stein], x * 64, y * 64, 64, 64); }
   document.documentElement.style.setProperty('--boden', `url(${b.toDataURL()})`);
-  return lage;
+  return { lage, schicht, bilder, zahl: alle.length };
 }

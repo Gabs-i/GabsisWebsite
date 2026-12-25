@@ -1,9 +1,9 @@
 // Weltgenerierung: rein aus dem Seed, jede Spalte unabhängig berechenbar.
 import * as D from './daten.js';
 
-export const WIESE = 0, WALD = 1, BERGE = 2, WUESTE = 3, SCHNEEGEBIET = 4, SEE = 5;
-// Fassung 1: bis Dezember 2026. Fassung 2: Seen als Biom, große Höhlen. Welten behalten ihre Fassung, damit Bauwerke nicht überflutet werden.
-export const FASSUNG = 2;
+export const WIESE = 0, WALD = 1, BERGE = 2, WUESTE = 3, SCHNEEGEBIET = 4, SEE = 5, MOOR = 6;
+// Fassung 1: bis Dezember 2026. Fassung 2: Seen als Biom, große Höhlen. Fassung 3: Moor, Pflanzen, Gewässergrund. Welten behalten ihre Fassung, damit Bauwerke nicht überflutet werden.
+export const FASSUNG = 3;
 
 export function seedZahl(text) {
   let h = 2166136261;
@@ -64,12 +64,12 @@ const W = 16 + 2 * R;
 
 export class Generator {
   constructor(seed, fassung = FASSUNG) {
-    this.seed = seed >>> 0; this.neu = fassung >= 2;
+    this.seed = seed >>> 0; this.neu = fassung >= 2; this.bunt = fassung >= 3;
     this.n = [];
-    for (let i = 0; i < 14; i++) this.n.push(new Rauschen(hash(this.seed, i, 101, 57)));
-    this.h = 0; this.biom = 0; this.temp = 0; this.berg = 0;       // Ergebnis von spalte()
+    for (let i = 0; i < 16; i++) this.n.push(new Rauschen(hash(this.seed, i, 101, 57)));
+    this.h = 0; this.biom = 0; this.temp = 0; this.berg = 0; this.fluss = 1;       // Ergebnis von spalte()
     this.hh = new Int16Array(W * W);
-    this.bb = new Uint8Array(W * W);
+    this.bb = new Uint8Array(W * W); this.ff = new Uint8Array(W * W);   // Biom; 1 = Flussbett
     this.pilze = new Int32Array(9 * 5); this.pilzZahl = 0;          // x, Boden, z, Stielhöhe, Block
     this.tt = new Float32Array(W * W);
     this.g1 = new Float32Array(5 * 5 * 33); this.g2 = new Float32Array(5 * 5 * 33); this.g3 = new Float32Array(5 * 5 * 33); this.g4 = new Float32Array(5 * 5 * 33);
@@ -99,14 +99,20 @@ export class Generator {
       gross = stufe(0.31, 0.5, n[12].z2(x / 430, z / 430) + 0.1 * n[12].z2(x / 85 + 60, z / 85)) * (1 - berg);
       if (gross > 0) h = mix(h, 35.5 + 3 * n[2].z2(x / 34 + 80, z / 34) + 17 * stufe(0.42, 0.72, n[12].z2(x / 52 + 20, z / 52 + 20)), gross);
     }
+    let moor = 0;
+    if (this.bunt) {                                 // Moor: flaches, nasses Land mit vielen kleinen Tümpeln
+      const t = n[8].z2(x / 760, z / 760) + 0.1 * n[8].z2(x / 170 + 9, z / 170);
+      moor = stufe(0.24, 0.38, n[14].z2(x / 340, z / 340) + 0.08 * n[14].z2(x / 70 + 30, z / 70)) * (1 - berg) * (1 - gross) * stufe(-0.24, -0.16, t) * (1 - stufe(0.14, 0.22, t));
+      if (moor > 0) h = mix(h, 46.3 + 2.6 * n[14].z2(x / 15 + 9, z / 15) + 1.2 * n[2].z2(x / 48 + 11, z / 48), moor);
+    }
     h = Math.round(h);
     h = h < 30 ? 30 : h > 118 ? 118 : h;
 
     const streu = 0.02 * n[2].z2(x / 9, z / 9);
     const temp = n[8].z2(x / 760, z / 760) + 0.1 * n[8].z2(x / 170 + 9, z / 170) + streu - Math.max(0, h - 68) * 0.0125;
     const feucht = n[9].z2(x / 420, z / 420) + 0.22 * n[9].z2(x / 100 + 5, z / 100) + streu;
-    this.h = h; this.temp = temp; this.berg = berg;
-    this.biom = temp < -0.27 ? SCHNEEGEBIET : gross > 0.3 || (this.neu && see > 0.35) ? SEE : berg > 0.3 && h > 62 ? BERGE : temp > 0.17 && feucht < 0.12 ? WUESTE : feucht > 0.02 ? WALD : WIESE;
+    this.h = h; this.temp = temp; this.berg = berg; this.fluss = fluss;
+    this.biom = moor > 0.5 ? MOOR : temp < -0.27 ? SCHNEEGEBIET : gross > 0.3 || (this.neu && see > 0.35) ? SEE : berg > 0.3 && h > 62 ? BERGE : temp > 0.17 && feucht < 0.12 ? WUESTE : feucht > 0.02 ? WALD : WIESE;
     return h;
   }
 
@@ -115,7 +121,7 @@ export class Generator {
     out.fill(0);
     for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
       const i = z * W + x;
-      hh[i] = this.spalte(ox + x - R, oz + z - R); bb[i] = this.biom; tt[i] = this.temp;
+      hh[i] = this.spalte(ox + x - R, oz + z - R); bb[i] = this.biom; this.ff[i] = this.fluss < 0.045 ? 1 : 0; tt[i] = this.temp;
     }
     // Höhlenrauschen im groben Gitter
     for (let gy = 0; gy < 33; gy++) for (let gz = 0; gz < 5; gz++) for (let gx = 0; gx < 5; gx++) {
@@ -134,10 +140,14 @@ export class Generator {
       // Oberfläche
       const flur = n[4].z2(wx / 19 + 70, wz / 19), temp = tt[i];
       let oben, unten, dicke = 4, sockel = 0;
-      if (biom === WALD && h >= D.MEER - 2 && h <= MEERRAND && n[9].z2(wx / 70 + 33, wz / 70) > 0.08) { oben = unten = D.SCHLAMM; dicke = 3; }
+      if (biom === MOOR) {
+        if (h < D.MEER) { oben = unten = fleck > 0.12 ? D.TORF : D.SCHLAMM; dicke = 3; }
+        else { oben = fleck > 0.2 ? D.TORF : h === D.MEER && fleck < -0.1 ? D.SCHLAMM : flur > 0.26 ? D.MOOSBLOCK : D.GRAS; unten = fleck > 0 ? D.TORF : D.ERDE; }
+      } else if (biom === WALD && h >= D.MEER - 2 && h <= MEERRAND && n[9].z2(wx / 70 + 33, wz / 70) > 0.08) { oben = unten = D.SCHLAMM; dicke = 3; }
       else if (h <= MEERRAND) {
         oben = unten = h < MEERRAND - 1 ? (fleck > 0.28 ? D.LEHM : fleck < -0.3 ? D.KIES : D.SAND) : (biom === SCHNEEGEBIET ? D.KIES : D.SAND);
         dicke = 3;
+        if (this.bunt && h < MEERRAND - 1 && biom !== SCHNEEGEBIET) oben = this.grund(wx, wz, h, this.ff[i] === 1, fleck, flur);
       } else if (biom === WUESTE) { oben = unten = D.SAND; dicke = 5; sockel = 5; }
       else if (biom === SCHNEEGEBIET) {
         if (hang > 4) { oben = unten = D.STEIN; } else { oben = D.SCHNEE; unten = h > 80 ? D.STEIN : D.ERDE; }
@@ -193,6 +203,51 @@ export class Generator {
     this.baeume(ox, oz, out);
     for (let i = 0; i < this.pilzZahl; i++) this.riesenpilz(out, ox, oz, i * 5);
     this.fruechte(cx, cz, out);
+    if (this.bunt) { this.moosfels(cx, cz, out); this.pflanzen(ox, oz, out); }
+  }
+
+  // Grund von Flüssen und Seen: Flecken verschiedener Böden, dazwischen einzelne Algensteine
+  grund(x, z, h, fluss, fleck, flur) {
+    const s = this.seed ^ 0x4b1d09a7, w = zufall(s, x, 1, z);
+    if (w < 0.012 + 0.05 * stufe(0.15, 0.4, flur)) return D.ALGENSTEIN;
+    if (fluss) return fleck > 0.2 ? (flur > 0 ? D.LEHM : D.KIES) : fleck > -0.24 ? D.FLUSSKIESEL : w < 0.5 ? D.KIES : D.SAND;
+    if (h < 41 && fleck > -0.1) return flur > 0.24 ? D.SCHLAMM : D.DUNKLER_SAND;
+    return fleck > 0.3 ? D.LEHM : fleck < -0.36 ? D.FLUSSKIESEL : flur < -0.24 ? D.DUNKLER_SAND : D.SAND;
+  }
+
+  // Bemooste Felsbrocken in Wald und Moor
+  moosfels(cx, cz, out) {
+    const s = this.seed ^ 0x7a31c5e9; if (zufall(s, cx, 1, cz) > 0.07) return;
+    const mx = 3 + hash(s, cx, 2, cz) % 10, mz = 3 + hash(s, cx, 3, cz) % 10, i = (mz + R) * W + mx + R, biom = this.bb[i], h = this.hh[i];
+    if ((biom !== WALD && biom !== MOOR) || h < D.MEER || h > 84 || !D.ERDIG[out[h << 8 | mz << 4 | mx]]) return;
+    const r = 1.2 + zufall(s, cx, 4, cz) * 1.1;
+    for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) for (let x = -2; x <= 2; x++) {
+      if (x * x + z * z + y * y * 1.5 > r * r - zufall(s, cx * 16 + x, y, cz * 16 + z) * 0.9) continue;
+      const idx = h + 1 + y << 8 | mz + z << 4 | mx + x, b = out[idx];
+      if (b === D.LUFT || D.ERDIG[b]) out[idx] = zufall(s, cx * 16 + x, y + 40, cz * 16 + z) < 0.75 ? D.MOOS_BRUCHSTEIN : D.BRUCHSTEIN;
+    }
+  }
+
+  // Gräser, Seegras, Seerosen und Moosteppiche; jede Spalte entscheidet für sich
+  pflanzen(ox, oz, out) {
+    const s = this.seed ^ 0x35d8f07b, n = this.n;
+    for (let z = 0; z < 16; z++) for (let x = 0; x < 16; x++) {
+      const i = (z + R) * W + x + R, h = this.hh[i], biom = this.bb[i], wx = ox + x, wz = oz + z, col = z << 4 | x, da = h + 1 << 8 | col, b = out[h << 8 | col], w = zufall(s, wx, 1, wz);
+      if (h < D.MEER) {
+        if (biom === SCHNEEGEBIET || !D.HALT[b] || out[da] !== D.WASSER) continue;
+        const wiese = n[15].z2(wx / 14, wz / 14), tief = D.MEER - h;
+        if (b !== D.ALGENSTEIN && w < 0.05 + 0.4 * stufe(0.1, 0.45, wiese)) {
+          if (tief >= 3 && zufall(s, wx, 2, wz) < 0.45) { out[da] = D.SEEGRAS_HOCH; out[da + 256] = D.SEEGRAS_HOCH | D.OBEN; } else if (tief >= 2 || w < 0.05) out[da] = D.SEEGRAS_NIEDRIG;
+        }
+        if (biom === MOOR && zufall(s, wx, 3, wz) < 0.03 + 0.4 * stufe(0.05, 0.4, n[15].z2(wx / 9 + 60, wz / 9))) { const auf = D.MEER + 1 << 8 | col; if (out[auf] === D.LUFT) out[auf] = D.SEEROSE; }
+        continue;
+      }
+      if (out[da] !== D.LUFT || !D.ERDIG[b]) continue;
+      if ((b === D.MOOSBLOCK || b === D.PODSOL || b === D.TORF) && zufall(s, wx, 4, wz) < 0.07) { out[da] = D.MOOSTEPPICH; continue; }
+      if (b !== D.GRAS && b !== D.MOOSBLOCK) continue;
+      const dichte = (biom === WIESE ? 0.03 : 0.02) + (biom === MOOR ? 0.2 : biom === WIESE || biom === SEE ? 0.17 : 0.09) * stufe(0.12, 0.42, n[15].z2(wx / 17 + 120, wz / 17));
+      if (w < dichte) { if (h < 124 && zufall(s, wx, 2, wz) < 0.24 && out[da + 256] === D.LUFT) { out[da] = D.GRAS_HOCH; out[da + 256] = D.GRAS_HOCH | D.OBEN; } else out[da] = D.GRAS_NIEDRIG; }
+    }
   }
 
   // Gesteinsnester, nahtlos über Chunkgrenzen; Basalt umschließt einen Kern aus Kalzit
@@ -279,20 +334,20 @@ export class Generator {
       const lx = x - ox, lz = z - oz;
       if (lx < -3 || lx > 18 || lz < -3 || lz > 18) continue;
       const i = (lz + R) * W + lx + R, h = this.hh[i], biom = this.bb[i], temp = this.tt[i];
-      if (h <= MEERRAND || h > 84 || biom === WUESTE) continue;
+      if ((biom === MOOR ? h < D.MEER : h <= MEERRAND) || h > 84 || biom === WUESTE) continue;
       const hang = Math.max(Math.abs(this.hh[i - 1] - this.hh[i + 1]), Math.abs(this.hh[i - W] - this.hh[i + W]));
       if (hang > 3 || n[1].z2(x / 44 + 300, z / 44) > 0.3) continue;
       let frei = true;
       for (let p = 0; p < this.pilzZahl; p++) if (Math.abs(this.pilze[p * 5] - x) < 6 && Math.abs(this.pilze[p * 5 + 2] - z) < 6) frei = false;
       if (!frei) continue;
       const dichte = n[5].z2(x / 60 + 90, z / 60);
-      const chance = biom === WALD ? 0.62 + dichte * 0.5 : biom === WIESE ? 0.025 + Math.max(0, dichte - 0.3) * 0.4 : biom === BERGE ? 0.22 + dichte * 0.4 : biom === SEE ? 0.12 + dichte * 0.4 : 0.16 + dichte * 0.45;
+      const chance = biom === WALD ? 0.62 + dichte * 0.5 : biom === WIESE ? 0.025 + Math.max(0, dichte - 0.3) * 0.4 : biom === BERGE ? 0.22 + dichte * 0.4 : biom === SEE || biom === MOOR ? 0.12 + dichte * 0.4 : 0.16 + dichte * 0.45;
       if (zufall(s, zx, 3, zz) > chance) continue;
       const r = hash(s, zx, 4, zz);
-      const art = zufall(s, zx, 5, zz);
+      const art = zufall(s, zx, 5, zz), ranken = this.bunt && zufall(s, zx, 6, zz) < (biom === MOOR ? 0.3 : biom === WALD ? 0.05 : 0);
       if (biom === SCHNEEGEBIET || biom === BERGE || (biom === WALD && temp + art * 0.12 < 0)) this.tanne(out, lx, h + 1, lz, r);
       else if (n[7].z2(x / 90 + 400, z / 90) + art * 0.5 > 0.32) this.laubbaum(out, lx, h + 1, lz, r, D.BIRKENSTAMM, D.BIRKENLAUB, 5 + r % 3, false);
-      else this.laubbaum(out, lx, h + 1, lz, r, D.EICHENSTAMM, D.EICHENLAUB, 4 + r % 3, true);
+      else this.laubbaum(out, lx, h + 1, lz, r, D.EICHENSTAMM, D.EICHENLAUB, 4 + r % 3, true, ranken);
     }
   }
   setze(out, x, y, z, b, stamm) {
@@ -300,13 +355,23 @@ export class Generator {
     const i = y << 8 | z << 4 | x, alt = out[i];
     if (alt === D.LUFT || (stamm && (alt === D.EICHENLAUB || alt === D.BIRKENLAUB || alt === D.TANNENNADELN))) out[i] = b;
   }
-  laubbaum(out, x, y, z, r, stamm, laub, hoehe, breit) {
+  laubbaum(out, x, y, z, r, stamm, laub, hoehe, breit, ranken) {
     const m = y + hoehe - 1;                     // Mitte der Krone
     const rx = breit ? 2.75 : 2.2, ry = breit ? 2.1 : 2.7;
     for (let dy = -2; dy <= 3; dy++) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
-      const d = (dx * dx + dz * dz) / (rx * rx) + dy * dy / (ry * ry);
-      if (d > 1.12 || (d > 0.72 && (hash(r, dx, dy, dz) & 3) === 0)) continue;
-      this.setze(out, x + dx, m + dy, z + dz, laub, false);
+      if (kroneDa(r, dx, dy, dz, rx, ry)) this.setze(out, x + dx, m + dy, z + dz, laub, false);
+    }
+    if (ranken) for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) for (let w = 0; w < 4; w++) {   // Lianen hängen außen an der Krone
+      if ((hash(r, dx + 20, w, dz + 20) & 7) > 2) continue;
+      const nx = dx + (w === 1 ? -1 : w === 3 ? 1 : 0), nz = dz + (w === 0 ? -1 : w === 2 ? 1 : 0);
+      let y0 = -9; for (let dy = 1; dy >= -2; dy--) if (!kroneDa(r, dx, dy, dz, rx, ry) && kroneDa(r, nx, dy, nz, rx, ry)) { y0 = dy; break; }
+      if (y0 === -9 || (dx === 0 && dz === 0)) continue;
+      for (let j = 0, l = 2 + (hash(r, dx, w + 9, dz) & 3); j < l; j++) {
+        if (y0 - j < 1 && kroneDa(r, dx, y0 - j, dz, rx, ry)) break;
+        const lx = x + dx, ly = m + y0 - j, lz = z + dz; if (lx < 0 || lz < 0 || lx > 15 || lz > 15) break;
+        if (out[ly << 8 | lz << 4 | lx] !== D.LUFT) break;
+        out[ly << 8 | lz << 4 | lx] = D.LIANE | w << 6;
+      }
     }
     for (let i = 0; i < hoehe; i++) this.setze(out, x, y + i, z, stamm, true);
   }
@@ -335,6 +400,8 @@ export class Generator {
   }
 }
 const MEERRAND = D.MEER + 1;
+// Steht an dieser Stelle der Laubkrone ein Blatt? (dx, dy, dz) vom Mittelpunkt aus
+function kroneDa(r, dx, dy, dz, rx, ry) { const d = (dx * dx + dz * dz) / (rx * rx) + dy * dy / (ry * ry); return d <= 1.12 && !(d > 0.72 && (hash(r, dx, dy, dz) & 3) === 0); }
 function tri(g, i, tx, ty, tz) {
   const a = g[i] + (g[i + 1] - g[i]) * tx, b = g[i + 5] + (g[i + 6] - g[i + 5]) * tx;
   const c = g[i + 25] + (g[i + 26] - g[i + 25]) * tx, d = g[i + 30] + (g[i + 31] - g[i + 30]) * tx;
