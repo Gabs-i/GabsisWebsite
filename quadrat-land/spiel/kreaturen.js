@@ -623,8 +623,11 @@ export class Kreaturen {
     const dx = w.zx - w.x, dy = w.zy - w.y, dz = w.zz - w.z, h = Math.hypot(dx, dz), bogen = Math.min(hoch, h * 0.45), l = Math.hypot(dx, dy + bogen, dz) || 1, v = tempo * Math.min(1, 0.35 + h * 0.4), z = Math.min(1, dt * 5);
     w.vx += (dx / l * v - w.vx) * z; w.vy += ((dy + bogen) / l * v - w.vy) * z; w.vz += (dz / l * v - w.vz) * z;
     if (w.stoss) { w.vy = 4; if (h < 0.7) w.uhr -= 1; } if (h > 0.2) w.gier = w.ziel = Math.atan2(-w.vx, -w.vz);
-    bewege(welt, w, dt); if (h < 0.3 && Math.abs(dy) < 0.45) return true;
-    if (w.uhr <= 0) { w.fliegt = false; w.uhr = 1; w.stamm = -1; } return false;
+    w.laub = d.gruppe === VOGEL; bewege(welt, w, dt); w.laub = false; if (h < 0.3 && Math.abs(dy) < 0.45) return true;
+    if (w.uhr <= 0) {                               // aufgegeben: nicht mitten im Laub sitzen bleiben
+      w.fliegt = false; w.uhr = 1; w.stamm = -1; for (let i = 0; i < 24 && !frei(welt, w.x - w.b, w.y + 0.01, w.z - w.b, w.x + w.b, w.y + w.h, w.z + w.b); i++) w.y = Math.floor(w.y) + 1;
+    }
+    return false;
   }
   vogelSchritt(w, d, dt, welt, sp, weit) {
     const u = d.eule ? { nacht: !this.um.nacht, regen: this.um.regen, zeit: 0.5 } : this.um; w.phase += dt * (w.fliegt ? 26 : 5); w.denk -= dt;
@@ -647,7 +650,7 @@ export class Kreaturen {
     if (w.fliegt) {
       if (this.fluggang(w, d, dt, welt, 3.2, d.tempo * (w.klein > 0 ? 0.8 : 1))) {
         w.fliegt = false; w.tun = STEHT; w.uhr = zufall(1.5, 6); w.vx = w.vy = w.vz = 0;
-        if (w.stamm >= 0) { w.haengt = true; w.x = w.zx; w.y = w.zy; w.z = w.zz; w.gier = Math.atan2(RX[w.stamm], RZ[w.stamm]); }
+        if (w.stamm >= 0) { w.haengt = true; w.x = w.zx; w.y = w.zy; w.z = w.zz; w.gier = Math.atan2(RX[w.stamm], RZ[w.stamm]); } else w.y = Math.max(w.y, w.zy);
       }
     } else if (w.haengt) {
       w.vx = w.vy = w.vz = 0; const tx = Math.floor(w.x - RX[w.stamm] * 0.7), tz = Math.floor(w.z - RZ[w.stamm] * 0.7);
@@ -667,7 +670,7 @@ export class Kreaturen {
       if (!imBaum && this.suchePlatz(w, welt, null, true)) { this.hebAb(w); return; }
       w.tun = u.nacht ? SCHLAEFT : STEHT; w.kopfZiel = u.nacht ? 0.35 : 0; w.schauZiel = 0; w.uhr = zufall(5, 14); return;
     }
-    const l = this.leiter(w); if (Math.random() < (l && Math.hypot(l.x - w.x, l.z - w.z) > 7 ? 0.8 : w.haengt ? 0.16 : 0.2) && this.suchePlatz(w, welt, null, false)) { this.hebAb(w); return; }
+    const l = this.leiter(w); if (Math.random() < (l && Math.hypot(l.x - w.x, l.z - w.z) > 7 ? 0.8 : w.haengt ? 0.1 : w.art === SPECHT ? 0.55 : 0.2) && this.suchePlatz(w, welt, null, false)) { this.hebAb(w); return; }
     w.tun = STEHT; w.uhr = zufall(1.2, 4);
     if (d.eule) { w.uhr = zufall(5, 14); w.schauZiel = zufall(-2.4, 2.4); return; }   // dreht den Kopf fast bis nach hinten
     if (w.haengt) { if (Math.random() < 0.55) { w.klopft = 0.62; if (weit < 34) this.klang.bei('klopfen', w.x, w.y, w.z, 0.55, 'tiere'); w.uhr = zufall(1.4, 3.5); } else w.steigt = zufall(0.3, 0.9); return; }   // Specht: klopfen, ein Stück höher rutschen, lauschen

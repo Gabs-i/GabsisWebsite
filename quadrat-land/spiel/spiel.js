@@ -585,14 +585,15 @@ function himmelStellen(dt) {
 let schleife = 0;                                   // nur die zuletzt gestartete Schleife läuft weiter
 function starte() { if (laeuft) return; laeuft = true; vorher = performance.now(); const n = ++schleife, naechstes = t => { if (!laeuft || n !== schleife) return; requestAnimationFrame(naechstes); bild(t); }; requestAnimationFrame(naechstes); }
 let ruhe = 0;
-// Bleibt das Bild längere Zeit unter 50 FPS, sinkt die Auflösung schrittweise; läuft es wieder flüssig, steigt sie. Bringt das nichts, bleibt sie voll.
-const takt = { t: 0, n: 0, gut: 0, zuvor: 0, schritte: 0, sperre: 0, gestiegen: false };
+// Bleibt das Bild längere Zeit unter 50 FPS, sinkt die Auflösung schrittweise; läuft es wieder flüssig, steigt sie. Bringt das nichts, wird stattdessen
+// in zwei Stufen Fernsicht, Bewuchs und Schatten zurückgenommen, bis die Einstellungen geändert werden oder das Spiel neu startet.
+const takt = { t: 0, n: 0, gut: 0, zuvor: 0, schritte: 0, sperre: 0, gestiegen: false, spar: 0 };
 function anpassen(dt) {
-  const g = grafik, k = takt; if (!E.w.grafik.fluessig) { g.auto = 1; return; } if (zustand !== 'spiel' || welt.offen) { k.t = k.n = 0; return; }
+  const g = grafik, k = takt; if (!E.w.grafik.fluessig) return; if (zustand !== 'spiel' || welt.offen) { k.t = k.n = 0; return; }
   k.sperre -= dt; k.t += dt; k.n++; if (k.t < 1.5) return; const fps = k.n / k.t; k.t = k.n = 0; if (k.sperre > 0) return;
   if (fps < 50) {
     k.gut = 0; if (k.gestiegen) { k.gestiegen = false; k.sperre = 300; }
-    if (k.schritte >= 2 && fps < k.zuvor * 1.06) { g.auto = 1; k.schritte = 0; k.sperre = 180; return; }   // nicht die Grafikkarte bremst
+    if (k.schritte >= 2 && fps < k.zuvor * 1.06) { g.auto = 1; k.schritte = 0; if (k.spar < 2) { k.spar++; wendeAn(); k.sperre = 5; } else k.sperre = 180; return; }
     if (k.schritte === 0) k.zuvor = fps; if (g.auto > 0.56) { g.auto = Math.max(0.55, g.auto * 0.88); k.schritte++; }
   } else { k.schritte = 0; if (fps > 56 && g.auto < 1 && ++k.gut >= 20) { k.gut = 0; g.auto = Math.min(1, g.auto / 0.88); k.gestiegen = true; } else if (k.gut > 3) k.gestiegen = false; }
 }
@@ -729,9 +730,10 @@ function eingaben() {
   E.baue(); E.beiAenderung = einstellen; einstellen(); ladeBelegung().then(() => { E.zeige(); tastenZeigen(); });
   $('bild').addEventListener('webglcontextlost', e => { e.preventDefault(); if (akte) sichern().catch(() => {}); fehler(new Error('Die Grafikkarte hat die Verbindung verloren. Bitte das Spiel neu starten.')); });
 }
-function einstellen() {                              // Einstellungen anwenden
+function einstellen() { takt.spar = takt.schritte = takt.gut = takt.sperre = 0; grafik.auto = 1; wendeAn(); }
+function wendeAn() {                                // Einstellungen anwenden
   const g = E.w.grafik; if (welt.sichtweite !== g.sicht) welt.setzeSichtweite(g.sicht);
-  fernsicht.reichweite = g.fern ? Math.max(g.fern, g.sicht * 16 + 200) : 0; fernsicht.uhr = 0; grafik.schaerfe = g.schaerfe / 100; grafik.pflanzenWeit = g.pflanzen; grafik.mindest = 0.006 + g.helligkeit * 0.0012; grafik.schattenWeit = g.schatten; grafik.voll = g.hell ? 1 : 0; grafik.stil = g.stil; grafik.gamma = g.helligkeit / 125; grafik.weich = g.weich ? 1 : 0; grafik.buschig = g.laub; klang.stelle(E.w.toene);
+  const spar = takt.spar; fernsicht.reichweite = g.fern ? Math.max(Math.min(g.fern, [2500, 900, 500][spar]), g.sicht * 16 + 200) : 0; fernsicht.uhr = 0; grafik.schaerfe = g.schaerfe / 100; grafik.pflanzenWeit = Math.min(g.pflanzen, [16, 6, 4][spar]); grafik.mindest = 0.006 + g.helligkeit * 0.0012; grafik.schattenWeit = spar > 1 ? Math.min(g.schatten, 32) : g.schatten; grafik.voll = g.hell ? 1 : 0; grafik.stil = g.stil; grafik.gamma = g.helligkeit / 125; grafik.weich = g.weich ? 1 : 0; grafik.buschig = g.laub && spar < 2; klang.stelle(E.w.toene);
 }
 function fehler(e) { laeuft = false; if (document.pointerLockElement) document.exitPointerLock(); $('fehler').style.display = 'block'; $('fehler').textContent = 'Es ist ein Fehler aufgetreten:\n\n' + (e && e.message || e); console.error(e); }
 

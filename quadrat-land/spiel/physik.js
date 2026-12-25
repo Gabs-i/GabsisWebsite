@@ -4,9 +4,10 @@ import { fackelLage } from './netz.js';
 
 const E = 1e-4;
 
-export function frei(welt, x0, y0, z0, x1, y1, z1) {
+// laub = true: Laub hält nicht auf (fliegende Singvögel schlüpfen durch die Kronen)
+export function frei(welt, x0, y0, z0, x1, y1, z1, laub = false) {
   for (let y = Math.floor(y0); y <= Math.floor(y1); y++) for (let z = Math.floor(z0); z <= Math.floor(z1); z++) for (let x = Math.floor(x0); x <= Math.floor(x1); x++)
-    if (sperrt(welt.roh(x, y, z), y, y0)) return false;
+    { const q = welt.roh(x, y, z); if (sperrt(q, y, y0) && !(laub && D.LAUB[q] === 1)) return false; }
   return true;
 }
 const sperrt = (b, y, y0) => D.FEST[b] === 1 && y0 < y + D.HOEHE[b];   // Betten sind niedriger als ein ganzer Block
@@ -22,28 +23,28 @@ function landung(welt, k, n) {
 
 // Körper k: x,y,z (Mitte der Füße), vx,vy,vz, b (halbe Breite), h (Höhe)
 export function bewege(welt, k, dt) {
-  const b = k.b, h = k.h;
+  const b = k.b, h = k.h, l = k.laub === true;
   k.stoss = false; k.amBoden = false;
   let d = k.vx * dt;
   if (d !== 0) {
     const n = k.x + d, s = d > 0 ? n + b : n - b;
-    if (frei(welt, s, k.y + E, k.z - b + E, s, k.y + h - E, k.z + b - E)) k.x = n;
+    if (frei(welt, s, k.y + E, k.z - b + E, s, k.y + h - E, k.z + b - E, l)) k.x = n;
     else { k.x = d > 0 ? Math.floor(s) - b - E : Math.floor(s) + 1 + b + E; k.vx = 0; k.stoss = true; }
   }
   d = k.vz * dt;
   if (d !== 0) {
     const n = k.z + d, s = d > 0 ? n + b : n - b;
-    if (frei(welt, k.x - b + E, k.y + E, s, k.x + b - E, k.y + h - E, s)) k.z = n;
+    if (frei(welt, k.x - b + E, k.y + E, s, k.x + b - E, k.y + h - E, s, l)) k.z = n;
     else { k.z = d > 0 ? Math.floor(s) - b - E : Math.floor(s) + 1 + b + E; k.vz = 0; k.stoss = true; }
   }
   d = k.vy * dt;
   if (d > 0) {
     const n = k.y + d, s = n + h;
-    if (frei(welt, k.x - b + E, s, k.z - b + E, k.x + b - E, s, k.z + b - E)) k.y = n;
+    if (frei(welt, k.x - b + E, s, k.z - b + E, k.x + b - E, s, k.z + b - E, l)) k.y = n;
     else { k.y = Math.floor(s) - h - E; k.vy = 0; }
   } else {
     const n = k.y + d;
-    if (frei(welt, k.x - b + E, n - E, k.z - b + E, k.x + b - E, d < -0.5 ? k.y : n - E, k.z + b - E)) k.y = n;
+    if (frei(welt, k.x - b + E, n - E, k.z - b + E, k.x + b - E, d < -0.5 ? k.y : n - E, k.z + b - E, l)) k.y = n;
     else { k.y = landung(welt, k, n); k.vy = 0; k.amBoden = true; }
   }
 }

@@ -58,9 +58,9 @@ export class Landschaft extends Generator {
   spalte(x, z) {
     const n = this.n, klein = n[2].z2(x / 21 + 40, z / 21), mittelR = n[2].z2(x / 62, z / 62);
     const vx = x + 70 * n[1].z2(x / 310, z / 310) + 15 * n[5].z2(x / 70 + 9, z / 70), vz = z + 70 * n[1].z2(x / 310 + 50, z / 310 + 50) + 15 * n[5].z2(x / 70 + 40, z / 70 + 7);
-    const e = n[0].z2(vx / 2300, vz / 2300) + 0.27 * n[0].z2(vx / 800 + 40, vz / 800), alp = stufe(0.15, 0.32, e), berg = stufe(-0.06, 0.13, e), nieder = 1 - berg;
-    const feucht = n[9].z2(vx / 1350, vz / 1350) + 0.2 * n[9].z2(vx / 370 + 5, vz / 370), klima = n[8].z2(vx / 2100, vz / 2100) + 0.16 * n[8].z2(vx / 500 + 9, vz / 500), art = n[22].z2(vx / 1000, vz / 1000);
-    const huegel = stufe(-0.14, 0.16, n[17].z2(x / 900, z / 900)) * (1 - alp);
+    const e = n[0].z2(vx / 2900, vz / 2900) + 0.25 * n[0].z2(vx / 1050 + 40, vz / 1050), alp = stufe(0.15, 0.32, e), berg = stufe(-0.06, 0.13, e), nieder = 1 - berg;
+    const feucht = n[9].z2(vx / 1950, vz / 1950) + 0.14 * n[9].z2(vx / 480 + 5, vz / 480), klima = n[8].z2(vx / 2800, vz / 2800) + 0.12 * n[8].z2(vx / 640 + 9, vz / 640), art = n[22].z2(vx / 1700, vz / 1700);
+    const huegel = stufe(-0.14, 0.16, n[17].z2(x / 1250, z / 1250)) * (1 - alp);
     let h = 53.4 + 2.6 * n[1].z2(x / 210, z / 210) + 1.7 * mittelR + 0.6 * klein;
     if (huegel > 0) h += huegel * (5 + 12 * Math.max(-0.3, n[17].z2(x / 124 + 30, z / 124)) + 4 * n[2].z2(x / 41 + 70, z / 41));
     if (berg > 0 && alp < 1) {                       // Mittelgebirge: bewaldete Kuppen und Rücken
@@ -84,13 +84,13 @@ export class Landschaft extends Generator {
     if (fluss < weite) { const t = stufe(0.24, 1, (fluss - 0.014) / (weite - 0.014)), b = 50.4 + 1.4 * mittelR; h = mix(Math.min(h, b), h, t); grund = Math.min(grund, h); }
     const imTal = 1 - Math.max(berg * 0.6, alp) * stufe(weite * 0.5, weite * 0.85, fluss);
     const see = stufe(0.46, 0.6, n[7].z2(x / 310, z / 310)) * imTal; if (see > 0) h = mix(h, 34.5 + 2 * n[2].z2(x / 30, z / 30), see);
-    const gross = stufe(0.41, 0.56, n[12].z2(x / 640, z / 640) + 0.1 * n[12].z2(x / 85 + 60, z / 85)) * nieder * (1 - see);
+    const gross = stufe(0.45, 0.6, n[12].z2(x / 760, z / 760) + 0.1 * n[12].z2(x / 85 + 60, z / 85)) * nieder * (1 - see);
     if (gross > 0) h = mix(h, 35.5 + 3 * n[2].z2(x / 34 + 80, z / 34) + 17 * stufe(0.4, 0.7, n[12].z2(x / 58 + 20, z / 58 + 20)), gross);
     const moor = stufe(0.24, 0.36, n[14].z2(x / 480, z / 480) + 0.08 * n[14].z2(x / 70 + 30, z / 70)) * nieder * (1 - gross) * (1 - see) * stufe(-0.4, -0.3, klima) * (1 - stufe(0.12, 0.2, klima));
     if (moor > 0) h = mix(h, 46.4 + 2.5 * n[14].z2(x / 15 + 9, z / 15) + 1.2 * n[2].z2(x / 48 + 11, z / 48), moor);
     const steppe = stufe(0.16, 0.24, klima) * (1 - stufe(0.0, 0.08, feucht)) * nieder * (1 - moor);
     if (steppe > 0) h += steppe * 6 * stufe(0.22, 0.5, n[23].z2(x / 76, z / 58));   // Binnendünen
-    const schilf = stufe(steppe > 0.5 ? 0.16 : 0.32, steppe > 0.5 ? 0.3 : 0.44, n[20].z2(x / 230, z / 230) + 0.07 * n[20].z2(x / 24 + 9, z / 24)) * nieder * (1 - gross) * (1 - see) * (1 - moor) * stufe(0.05, 0.08, fluss);
+    const schilf = stufe(steppe > 0.5 ? 0.16 : 0.37, steppe > 0.5 ? 0.3 : 0.49, n[20].z2(x / 250, z / 250) + 0.07 * n[20].z2(x / 24 + 9, z / 24)) * nieder * (1 - gross) * (1 - see) * (1 - moor) * stufe(0.05, 0.08, fluss);
     if (schilf > 0) h = mix(h, 45 + 1.3 * n[20].z2(x / 17 + 40, z / 17), Math.min(1, schilf * 1.9));
     // Auen: nasses Tiefland am Fluss mit Altarmen, Tümpeln und kleinen Inseln
     const auen = (1 - stufe(0.05, 0.1, fluss + 0.04 * n[13].z2(x / 95, z / 95))) * (1 - alp) * (1 - 0.7 * berg) * (1 - gross) * (1 - see) * (1 - moor) * (1 - steppe * 0.6) * stufe(-0.2, -0.02, n[22].z2(x / 760 + 33, z / 760));
@@ -105,7 +105,7 @@ export class Landschaft extends Generator {
     h = h < 30 ? 30 : h > OBEN - 4 ? OBEN - 4 : h; this.hf = h; h = Math.round(h);
     this.h = h; this.temp = klima; this.berg = berg; this.fluss = fluss; this.alp = alp; this.auen = auen; this.steppe = steppe; this.alm = alm; this.eis = Math.min(h, Math.round(grund)); this.kalk = n[13].z2(vx / 1100 + 20, vz / 1100) > -0.03;
     this.bach = h < M && (rinne > 0.8 || (auen > 0.4 && arm < 0.06));
-    const grenze = 136 + 9 * n[2].z2(x / 90 + 60, z / 90), licht = n[24].z2(vx / 420 + 70, vz / 420);
+    const grenze = 136 + 9 * n[2].z2(x / 90 + 60, z / 90), licht = n[24].z2(vx / 720 + 70, vz / 720);
     let b;
     if (moor > 0.5) b = MOOR;
     else if (gletscher > 0.3 && h - this.eis > 1) b = GLETSCHER;
@@ -299,7 +299,7 @@ export class Landschaft extends Generator {
       const w = zufall(s, zx, 3, zz); if (w > t[0] + t[1] * 0.75 || h < M + (biom === MOOR || biom === AUWALD || biom === SEICHT ? 0 : 2) || o[2] > (biom === FICHTENWALD || biom === BERGWALD ? 9 : 6)) continue;
       const dichte = n[5].z2(x / 62 + 90, z / 62) + 0.5 * n[24].z2(x / 23, z / 23); if (w > t[0] + dichte * t[1] || n[1].z2(x / 44 + 300, z / 44) > 0.31 || this.nassBei(x, z)) continue;   // Lichtungen und Dickicht
       const r = hash(s, zx, 4, zz), art = this.wahl(t, zufall(s, zx, 5, zz)); l.push(x, z, biom, 1); this.baum(out, x - ox, h + 1, z - oz, r, art, biom, 1);
-      if (zufall(s, zx, 7, zz) < 0.04 && art !== LAERCHE && art !== ZIRBE) this.stock(out, x - ox, h + 4 + r % 2, z - oz, r);
+      if (zufall(s, zx, 7, zz) < 0.066 && art !== LAERCHE && art !== ZIRBE) this.stock(out, x - ox, h + 4 + r % 2, z - oz, r);
     }
     const K = 5;
     for (let zz = Math.floor((oz - 4) / K); zz <= Math.floor((oz + 19) / K); zz++) for (let zx = Math.floor((ox - 4) / K); zx <= Math.floor((ox + 19) / K); zx++) {
