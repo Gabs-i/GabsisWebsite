@@ -1,6 +1,6 @@
 // Hauptprogramm: Zustände, Eingabe, Spieler, Spielschleife.
 import * as D from './daten.js';
-import { Grafik } from './grafik.js';
+import { Grafik, STILE } from './grafik.js';
 import { Welt } from './welt.js';
 import { seedZahl, FASSUNG } from './welt-gen.js';
 import { neuerGenerator } from './landschaft.js';
@@ -569,8 +569,13 @@ function himmelStellen(dt) {
   g.direkt[0] = kraft * (sonnig ? 1 : 0.62); g.direkt[1] = kraft * (sonnig ? 0.96 - 0.2 * warm : 0.76); g.direkt[2] = kraft * (sonnig ? 0.88 - 0.42 * warm : 1);
   g.klar = 1 - wolkig; g.truebe = wolkig;
   if (wolkig > 0) { const grau = 0.05 + 0.55 * tag; for (let i = 0; i < 3; i++) { g.zenit[i] += (grau * [0.82, 0.88, 0.96][i] - g.zenit[i]) * wolkig * 0.85; g.horizont[i] += (grau * [1, 1.04, 1.1][i] - g.horizont[i]) * wolkig * 0.85; g.tag[i] *= 1 - 0.2 * wolkig; g.glut[i] *= 1 - wolkig * 0.9; } }
+  const st0 = g.stil > 0 && g.kannVib ? STILE[g.stil] : null;
+  if (st0) {                                        // Lichtstile: tiefblaue Nächte, kräftigere Dämmerung, eigene Farbe der Luft
+    const n = (1 - tag) * st0.nacht * (1 - 0.5 * wolkig);
+    for (let i = 0; i < 3; i++) { g.zenit[i] += n * [0.03, 0.08, 0.145][i]; g.horizont[i] = g.horizont[i] * (1 + (st0.luft[i] - 1) * tag) + n * [0.06, 0.1, 0.18][i]; g.tag[i] *= 1 + 0.55 * n; g.glut[i] *= st0.glut * [1.05, 0.92, 0.8][i]; if (!sonnig) g.direkt[i] *= 1 + 0.9 * n; }
+  }
   const weit = (welt.sichtweite * 16 - 6) * (1 - 0.25 * wolkig);
-  if (tauch) { const h = 0.1 + 0.9 * tag; g.horizont[0] = 0.05 * h; g.horizont[1] = 0.21 * h; g.horizont[2] = 0.34 * h; g.glut.fill(0); g.nebel0 = 1; g.nebel1 = 26; } else { g.nebel0 = weit * 0.58; g.nebel1 = weit; }
+  if (tauch) { const h = 0.1 + 0.9 * tag; g.horizont[0] = 0.05 * h; g.horizont[1] = 0.21 * h; g.horizont[2] = 0.34 * h; g.glut.fill(0); g.nebel0 = 1; g.nebel1 = 26; } else { g.nebel0 = weit * (st0 ? st0.dunst : 0.58); g.nebel1 = weit; }
   g.tauch = tauch ? 1 : 0; g.sterne = 1 - glatt(-0.2, 0.06, hoehe);
 }
 

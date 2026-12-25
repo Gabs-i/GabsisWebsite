@@ -295,7 +295,7 @@ export class Landschaft extends Generator {
       const w = zufall(s, zx, 3, zz); if (w > t[0] + t[1] * 0.75 || h < M + (biom === MOOR || biom === AUWALD || biom === SEICHT ? 0 : 2) || o[2] > (biom === FICHTENWALD || biom === BERGWALD ? 9 : 6)) continue;
       const dichte = n[5].z2(x / 62 + 90, z / 62) + 0.5 * n[24].z2(x / 23, z / 23); if (w > t[0] + dichte * t[1] || n[1].z2(x / 44 + 300, z / 44) > 0.31 || this.nassBei(x, z)) continue;   // Lichtungen und Dickicht
       const r = hash(s, zx, 4, zz), art = this.wahl(t, zufall(s, zx, 5, zz)); l.push(x, z, biom, 1); this.baum(out, x - ox, h + 1, z - oz, r, art, biom, 1);
-      if (zufall(s, zx, 7, zz) < 0.05 && art !== LAERCHE && art !== ZIRBE) this.stock(out, x - ox, h + 4 + r % 2, z - oz, r);
+      if (zufall(s, zx, 7, zz) < 0.04 && art !== LAERCHE && art !== ZIRBE) this.stock(out, x - ox, h + 4 + r % 2, z - oz, r);
     }
     const K = 5;
     for (let zz = Math.floor((oz - 4) / K); zz <= Math.floor((oz + 19) / K); zz++) for (let zx = Math.floor((ox - 4) / K); zx <= Math.floor((ox + 19) / K); zx++) {

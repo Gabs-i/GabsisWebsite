@@ -17,12 +17,12 @@ vec3 himmel(vec3 d) {
 }
 // Leuchtkraft-Modus: mit linearem Licht über 1 hinaus rechnen; die Farbabstimmung am Ende holt es ins Bild zurück
 vec3 linear(vec3 c) { return uVib < .5 ? c : pow(max(c, vec3(0.)), vec3(2.2)); }`;
-// Lichtstile: Kraft der Sonne, Farbe von Sonne und Himmelslicht, Belichtung, Sättigung, Kontrast, Leuchten, Strahlen, Randabdunklung, Tönung von Schatten und Lichtern
+// Lichtstile: Kraft der Sonne, Farbe von Sonne und Himmelslicht, Belichtung, Sättigung, Kontrast, Leuchten, Strahlen, Randabdunklung, Tönung von Schatten und Lichtern, Farbkraft des Himmels, Mondlicht, Dämmerungsglut, Beginn des Dunstes, Farbe der Luft
 export const STILE = [
   { name: 'Standard' },
-  { name: 'Natürlich', kraft: 2.7, sonne: [1, 0.98, 0.93], kuehl: [1.2, 1.28, 1.42], hell: 0.74, satt: 0.92, kontrast: 1.0, blum: 0.2, strahl: 0.5, rand: 0.1, tief: [1, 1, 1], hoch: [1, 1, 1], himmel: 1.18 },
-  { name: 'Kräftig', kraft: 3.7, sonne: [1.04, 0.98, 0.86], kuehl: [1.02, 1.2, 1.52], hell: 0.66, satt: 1.12, kontrast: 1.06, blum: 0.34, strahl: 1, rand: 0.2, tief: [0.97, 1, 1.05], hoch: [1.02, 1, 0.97], himmel: 1.42 },
-  { name: 'Stimmungsvoll', kraft: 3.9, sonne: [1.2, 0.95, 0.68], kuehl: [0.8, 0.98, 1.4], hell: 0.68, satt: 0.94, kontrast: 1.12, blum: 0.6, strahl: 2.6, rand: 0.42, tief: [0.9, 1, 1.14], hoch: [1.08, 1, 0.88], himmel: 1.05 }];
+  { name: 'Natürlich', kraft: 2.7, sonne: [1, 0.98, 0.93], kuehl: [1.2, 1.28, 1.42], hell: 0.74, satt: 0.92, kontrast: 1.0, blum: 0.2, strahl: 0.5, rand: 0.1, tief: [1, 1, 1], hoch: [1, 1, 1], himmel: 1.18, nacht: 1, glut: 1.1, dunst: 0.5, luft: [1, 1, 1] },
+  { name: 'Kräftig', kraft: 3.7, sonne: [1.04, 0.98, 0.86], kuehl: [1.02, 1.2, 1.52], hell: 0.66, satt: 1.12, kontrast: 1.06, blum: 0.26, strahl: 1, rand: 0.2, tief: [0.97, 1, 1.05], hoch: [1.02, 1, 0.97], himmel: 1.42, nacht: 1.25, glut: 1.5, dunst: 0.66, luft: [0.94, 1.01, 1.06] },
+  { name: 'Stimmungsvoll', kraft: 3.9, sonne: [1.2, 0.95, 0.68], kuehl: [0.8, 0.98, 1.4], hell: 0.68, satt: 0.94, kontrast: 1.12, blum: 0.34, strahl: 1.7, rand: 0.36, tief: [0.88, 1, 1.18], hoch: [1.1, 1, 0.85], himmel: 1.08, nacht: 0.95, glut: 2.1, dunst: 0.18, luft: [1.09, 1, 0.86] }];
 const SONNENKRAFT = 'uKraft';
 // Licht: Himmelslicht von überall (vL), dazu Sonne oder Mond aus einer Richtung (vD), die der Schatten abschneidet
 const LICHT = `
@@ -160,7 +160,7 @@ void main() {
     }
   }
   vec3 f = mix(unten, spiegel, ob > .5 ? fr : fr * .5);
-  f += uDirekt * uSonnig * uKraft * sonne * ob * (pow(max(dot(r, uRichtung), 0.), 420.) * 18. + pow(max(dot(r, uRichtung), 0.), 40.) * .25);
+  f += uDirekt * (uSonne.y < 0. ? vec3(.055, .065, .08) : uSonnig) * uKraft * sonne * ob * (pow(max(dot(r, uRichtung), 0.), 420.) * 12. + pow(max(dot(r, uRichtung), 0.), 40.) * .25);
   f += vec3(.55, .65, .7) * (licht + S * .4) * .35 * ob * (1. - smoothstep(0., .22, t - hier)) * step(t, hier + .5);   // heller Saum am Ufer
   aus = vec4(mix(f, nebel, vN.a), 1.);
 }`;
@@ -585,7 +585,7 @@ export class Grafik {
     u = this.pGroesser; gl.useProgram(u.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = 4; i > 0; i--) lauf(u, B[i - 1], B[i]); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); gl.disable(gl.BLEND);
     if (this.schattenDa && !this.tauch) { u = this.pStrahl; gl.useProgram(u.p); gl.uniformMatrix4fv(u.uInv, false, this.inv); gl.uniformMatrix4fv(u.uSMat, false, this.sMat); gl.uniform3f(u.uSOrt, this.kx - this.sx, this.ky - this.sy, this.kz - this.sz); gl.uniform3fv(u.uRichtung, this.richtung); gl.uniform3fv(u.uDirekt, this.direkt); gl.uniform2f(u.uNF, this.nah, this.weite); gl.uniform1f(u.uReich, this.schattenWeit * 0.92); lauf(u, z.strahl, null); }
     else { gl.bindFramebuffer(gl.FRAMEBUFFER, z.strahl.f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
-    const S = STILE[this.stil]; u = this.pFertig; gl.useProgram(u.p); gl.uniform4f(u.uBildwerte, S.hell, S.satt, S.kontrast, S.blum); gl.uniform4f(u.uMehr, S.strahl, S.rand, 0, 0); gl.uniform3fv(u.uTief, S.tief); gl.uniform3fv(u.uHoch, S.hoch); gl.uniform1f(u.uKraft, S.kraft); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, B[0].t); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, z.strahl.t); gl.uniform2f(u.uSchritt, 1 / z.strahl.b, 1 / z.strahl.h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, z.bild.t); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, z.b, z.h); gl.drawArrays(gl.TRIANGLES, 0, 3); this.draws++;
+    const S = STILE[this.stil]; u = this.pFertig; gl.useProgram(u.p); gl.uniform4f(u.uBildwerte, S.hell, S.satt, S.kontrast, S.blum); gl.uniform4f(u.uMehr, S.strahl * (this.sonne[1] < 0 ? 0.22 : 1), S.rand, 0, 0); gl.uniform3fv(u.uTief, S.tief); gl.uniform3fv(u.uHoch, S.hoch); gl.uniform1f(u.uKraft, S.kraft); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, B[0].t); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, z.strahl.t); gl.uniform2f(u.uSchritt, 1 / z.strahl.b, 1 / z.strahl.h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, z.bild.t); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, z.b, z.h); gl.drawArrays(gl.TRIANGLES, 0, 3); this.draws++;
     gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.depthMask(true);
   }
 
