@@ -33,7 +33,7 @@ class Wesen {
     this.leit = null; this.leitNr = 0; this.eltern = null; this.elternNr = 0; this.beute = null; this.beuteNr = 0;
     this.phase = 0; this.schwung = 0; this.kopf = 0; this.kopfZiel = 0; this.schau = 0; this.schauZiel = 0; this.liegt = 0; this.auf = 0; this.aufZiel = 0; this.nick = 0; this.sink = 0; this.weg = false;
     this.getroffen = 0; this.tot = 0; this.angriff = 0; this.wut = 0; this.ruf = 0; this.hell = 240; this.blass = 0;
-    this.fliegt = false; this.haengt = false; this.richt = 1; this.stamm = -1; this.sx = this.sz = 0; this.klopft = 0; this.steigt = 0; this.taucht = false; this.stock = null; this.bluete = 0; this.geht = 0; this.revier = null; this.laut = 0;
+    this.fliegt = false; this.haengt = false; this.richt = 1; this.stamm = -1; this.sx = this.sz = 0; this.klopft = 0; this.steigt = 0; this.taucht = false; this.stock = null; this.bluete = 0; this.geht = 0; this.revier = null; this.laut = 0; this.warNass = false;
   }
 }
 
@@ -460,6 +460,8 @@ export class Kreaturen {
     if (d.biene) { this.bieneSchritt(w, d, dt, welt, weit); return; }
     if (w.haengt) { this.klettere(w, d, dt, welt, sp, weit); return; }
     const nass = D.NASS[welt.roh(ix, Math.floor(w.y + Math.min(0.35, w.h * 0.4)), iz)] === 1;
+    if (nass !== w.warNass) { w.warNass = nass; if (this.platsch && weit < 40 && nass && w.vy < -0.5) this.platsch(w.x, D.MEER + 0.9 > w.y ? Math.floor(w.y + 0.35) + 0.9 : w.y + 0.3, w.z, klemme(w.b * 1.2, 0.1, 0.7)); }
+    if (nass && w.taucht && this.blase && weit < 26 && Math.random() < dt * 5) this.blase(w.x, w.y + w.h, w.z);
     const jagt = d.boese && jagd && w.klein <= 0 && weit < 26 && Math.abs(sp.y - w.y) < 12;
     w.denk -= dt; let denkt = false; if (w.denk <= 0) { w.denk = zufall(0.22, 0.34); denkt = true; this.denke(w, d, dt, welt, sp, weit, nass); }
     if (w.tun === VERSTECKT) {                      // im Bau verschwinden und später vorsichtig wieder herausschauen

@@ -1,7 +1,7 @@
 // Spielfigur: Aussehen (Haut) als kleine Pixelbilder je Körperfläche, Modell, Bewegung und die Hand in der Ich-Ansicht.
 import * as D from './daten.js';
 import { T } from './texturen.js';
-import { Netz, eins, kopiere, schiebe, skaliere, drehX, drehY, drehZ } from './raum.js';
+import { Netz, N, U, V, eins, kopiere, schiebe, skaliere, drehX, drehY, drehZ } from './raum.js';
 
 // Körperteile in Pixeln: Breite, Höhe, Tiefe; Ort der kleinsten Ecke; Drehpunkt. Die Figur blickt nach -z, rechts ist +x.
 export const TEILE = [
@@ -47,26 +47,44 @@ const ORT = 'quadrat-land-figur';
 export function ladeHaut() { try { const t = atob(localStorage.getItem(ORT) || ''); if (t.length === laenge) return Uint8Array.from(t, c => c.charCodeAt(0)); } catch { /* dann gilt die Standardfigur */ } return standardHaut(); }
 export function merkeHaut(d) { let t = ''; for (const v of d) t += String.fromCharCode(v); localStorage.setItem(ORT, btoa(t)); }
 
+// Zweite Lage über einzelnen Pixelreihen, damit Haare, Schal, Ärmel und Stiefel abstehen. Sie nimmt die Farben der Haut darunter,
+// eigene Figuren sehen also genauso aus, nur plastischer. [Teil, von Reihe, bis Reihe, Dicke, Deckel oben, Deckel unten]
+const LAGEN = [[0, 0, 3, 0.45, true, false], [1, 0, 2, 0.7, true, true], [1, 8, 11, 0.3, false, true], [2, 0, 8, 0.28, true, true], [3, 0, 8, 0.28, true, true], [4, 8, 12, 0.35, true, true], [5, 8, 12, 0.35, true, true], [4, 0, 5, 0.12, false, true], [5, 0, 5, 0.12, false, true]];
+function lagen(n, teil, ox, oy, oz, knochen, schicht) {
+  const t = TEILE[teil], B = [t.b, t.h, t.t];
+  for (const [p, r0, r1, d, oben, unten] of LAGEN) {
+    if (p !== teil) continue; const lo = [ox - d, oy + t.h - r1 - (r1 === t.h ? d * 0.4 : 0), oz - d], hi = [ox + B[0] + d, oy + t.h - r0 + (r0 === 0 ? d : 0), oz + B[2] + d];
+    for (let f = 0; f < 6; f++) {
+      if ((f === 2 && !oben) || (f === 3 && !unten)) continue; const [b, h] = masse(teil, f), deckel = f === 2 || f === 3, m = lo.map((v, a) => (v + hi[a]) / 2), g = lo.map((v, a) => (hi[a] - v) / 2);
+      // Deckel mitten am Körper nehmen die Farbe der Reihe darunter
+      const innen = deckel && !((f === 2 && r0 === 0) || (f === 3 && r1 === t.h)), s = innen ? schicht + 5 : schicht + f, v0 = innen ? (f === 2 ? r0 : r1 - 1) + 0.1 : deckel ? 0 : r0, v1 = innen ? v0 + 0.8 : deckel ? h : r1, w = innen ? t.b : b;
+      for (let e = 0; e < 4; e++) { const su = e === 1 || e === 2 ? 1 : -1, sv = e >= 2 ? 1 : -1; for (let a = 0; a < 3; a++) n.v.push(m[a] + (N[f][a] + U[f][a] * su + V[f][a] * sv) * g[a]); n.v.push((su + 1) / 2 * w / T, (sv > 0 ? v0 : v1) / T, s, knochen, f, 0); }
+    }
+  }
+}
 const MASS = 1.8 / 31, G2 = Math.PI / 2;
 
 export class Figur {
   constructor(grafik, dinge) {
     this.grafik = grafik; this.dinge = dinge; this.knochen = new Float32Array(160); this.basis = new Float32Array(16);
     const n = new Netz();
-    TEILE.forEach((t, p) => { const [ax, ay, az] = t.achse, [x, y, z] = t.ort; n.quader(x - ax, y - ay, z - az, t.b, t.h, t.t, p, f => { const [b, h] = masse(p, f); return [p * 6 + f, b / T, h / T]; }); });
+    TEILE.forEach((t, p) => { const [ax, ay, az] = t.achse, [x, y, z] = t.ort; n.quader(x - ax, y - ay, z - az, t.b, t.h, t.t, p, f => { const [b, h] = masse(p, f); return [p * 6 + f, b / T, h / T]; }); lagen(n, p, x - ax, y - ay, z - az, p, p * 6); });
+    n.quader(-0.9, 1.9, -4.75, 1.8, 1.3, 0.9, 0, () => [36, 1, 1]);   // Nase
     this.modell = n.fertig(grafik);
-    const arm = new Netz(), a = TEILE[2]; arm.quader(-a.b / 2, -a.h, -a.t / 2, a.b, a.h, a.t, 0, f => { const [b, h] = masse(2, f); return [12 + f, b / T, h / T]; }); this.arm = arm.fertig(grafik);
+    const arm = new Netz(), a = TEILE[2]; arm.quader(-a.b / 2, -a.h, -a.t / 2, a.b, a.h, a.t, 0, f => { const [b, h] = masse(2, f); return [12 + f, b / T, h / T]; }); lagen(arm, 2, -a.b / 2, -a.h, -a.t / 2, 0, 12); this.arm = arm.fertig(grafik);
     this.tHaut = null; this.ziehe(ladeHaut());
-    this.gier = 0; this.phase = 0; this.gang = 0; this.hieb = 1; this.dauer = 0.3;   // hieb: 0..1 Fortschritt eines Schlages, 1 = Ruhe
+    this.gier = 0; this.phase = 0; this.gang = 0; this.uhr = 0; this.nass = 0; this.hieb = 1; this.dauer = 0.3;   // hieb: 0..1 Fortschritt eines Schlages, 1 = Ruhe
   }
   ziehe(haut) {                                     // Haut anlegen: jede Fläche füllt die linke obere Ecke einer Texturschicht
-    const d = new Uint8Array(36 * T * T * 4);
+    const d = new Uint8Array(37 * T * T * 4);
     for (let p = 0; p < 6; p++) for (let s = 0; s < 6; s++) { const [b, h] = masse(p, s); for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const q = stelle(p, s, Math.min(x, b - 1), Math.min(y, h - 1)), o = ((p * 6 + s) * T * T + y * T + x) * 4; d[o] = haut[q]; d[o + 1] = haut[q + 1]; d[o + 2] = haut[q + 2]; d[o + 3] = 255; } }
+    { const q = stelle(0, 5, 3, 5); for (let i = 0; i < T * T; i++) { const o = (36 * T * T + i) * 4; d[o] = haut[q]; d[o + 1] = haut[q + 1]; d[o + 2] = haut[q + 2]; d[o + 3] = 255; } }
     if (this.tHaut) this.grafik.gl.deleteTexture(this.tHaut);
-    this.haut = haut; this.tHaut = this.grafik.array(d, 36);
+    this.haut = haut; this.tHaut = this.grafik.array(d, 37);
   }
   schlag(dauer) { this.hieb = 0; this.dauer = dauer; }
   schritt(dt, sp) {
+    this.uhr += dt; this.nass += ((sp.nass && !sp.fliegt && !sp.amBoden ? 1 : 0) - this.nass) * Math.min(1, dt * 5);
     if (this.hieb < 1) this.hieb = Math.min(1, this.hieb + dt / this.dauer);
     const v = Math.hypot(sp.vx, sp.vz); this.phase += Math.min(v, 9) * dt * 1.55; this.gang += ((sp.fliegt || (!sp.amBoden && !sp.nass) ? 0.15 : Math.min(1, v / 5)) - this.gang) * Math.min(1, dt * 9);
     // der Körper dreht sich dem Kopf und der Laufrichtung nach
@@ -77,11 +95,17 @@ export class Figur {
   zeichne(sp, id, himmel, glut) {
     const g = this.grafik, m = this.knochen, B = this.basis; g.dingBeginn(); if (sp.rot > 0.5) g.dingTon(1, 0.25, 0.2, 0.5);
     eins(B); schiebe(B, sp.x - g.kx, sp.y - g.ky, sp.z - g.kz); drehY(B, this.gier); skaliere(B, MASS);
+    const s = sp.lage, tr = this.nass * (1 - s), t0 = this.uhr * 4.4;   // s: schwimmt in Bauchlage, tr: tritt auf der Stelle Wasser
+    if (s > 0.01) { schiebe(B, 0, 21 * s, 0); drehX(B, -s * (G2 * 0.93 - (sp.kopfNass ? sp.nick : 0))); drehZ(B, Math.sin(sp.zug) * 0.16 * s); schiebe(B, 0, -21 * s, 0); }
     const a = Math.sin(this.phase) * 0.85 * this.gang, h = this.hieb < 1 ? Math.sin(this.hieb * Math.PI) : 0;
     let kopf = sp.gier - this.gier; kopf -= Math.round(kopf / 6.283185) * 6.283185;
     for (let p = 0; p < 6; p++) {
       const o = p * 16, t = TEILE[p].achse; kopiere(m, o, B, 0); schiebe(m, t[0], t[1], t[2], o);
-      if (p === 0) { drehY(m, kopf, o); drehX(m, sp.nick * 0.9, o); }
+      if (p === 0) { drehY(m, kopf * (1 - s) + Math.sin(sp.zug) * 0.22 * s, o); drehX(m, sp.nick * 0.9 * (1 - s) + s * (sp.kopfNass ? 0.45 : 1.15), o); }
+      else if (s > 0.02 && p < 4 && p > 1) { const e = p === 2 ? 1 : -1, w = sp.zug + (p === 2 ? 0 : Math.PI); drehX(m, s * (Math.PI - w % 6.2832) + (p === 2 ? h * 1.2 : 0), o); drehZ(m, e * (0.06 + 0.24 * s * Math.max(0, Math.sin(w))), o); }   // Kraulzug: ein Arm nach dem anderen
+      else if (s > 0.02 && p > 3) drehX(m, s * Math.sin(sp.zug * 3 + (p === 4 ? 0 : Math.PI)) * 0.34 + (1 - s) * (p === 4 ? -a : a), o);
+      else if (tr > 0.02 && p < 4 && p > 1) { const e = p === 2 ? 1 : -1; drehX(m, tr * (0.5 + Math.sin(t0) * 0.25) + h * 1.5 * (p === 2 ? 1 : 0), o); drehZ(m, e * tr * (0.75 + Math.sin(t0 + 1) * 0.35), o); }
+      else if (tr > 0.02 && p > 3) drehX(m, tr * (0.25 + Math.sin(t0 * 1.3 + (p === 4 ? 0 : Math.PI)) * 0.5), o);
       else if (p === 2) { drehX(m, a * 0.8 + (id ? 0.25 : 0) + h * 1.5, o); drehZ(m, 0.04 - h * 0.35, o); }
       else if (p === 3) { drehX(m, -a * 0.8, o); drehZ(m, -0.04, o); }
       else if (p > 3) drehX(m, p === 4 ? -a : a, o);

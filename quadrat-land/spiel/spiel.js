@@ -10,6 +10,7 @@ import { Klang } from './klang.js';
 import { Speicher } from './speicher.js';
 import { Faecher, Truhe, Ofen, Verbund, behaelterAus } from './inventar.js';
 import { Splitter } from './splitter.js';
+import { Anzeige } from './anzeige.js';
 import { Wetter } from './wetter.js';
 import { baueSymbole } from './symbole.js';
 import { Fach, Fenster } from './fenster.js';
@@ -24,11 +25,11 @@ import { haelt, setzbar } from './pflanzen.js';
 
 const $ = id => document.getElementById(id);
 const SEITEN = ['menue', 'neu', 'loeschen', 'laden', 'pause', 'statistik', 'tot', 'einstellungen', 'figur'];
-const AUGE = 1.62, REICHWEITE = 5, SCHWERKRAFT = 28, PI2 = Math.PI * 2;
+const LUFTZEIT = 18, AUGE = 1.62, REICHWEITE = 5, SCHWERKRAFT = 28, PI2 = Math.PI * 2;
 const begrenze = (v, a, b) => v < a ? a : v > b ? b : v;
 const glatt = (a, b, x) => { const t = begrenze((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-let grafik, welt, gen, kreaturen, fenster, lage, beute, figur, hautfenster, splitter, wetter;
+let anzeige, grafik, welt, gen, kreaturen, fenster, lage, beute, figur, hautfenster, splitter, wetter;
 const E = new Einstellungen();
 const klang = new Klang(), speicher = new Speicher(), chat = new Chat();
 let zustand = 'menue';                              // menue, laden, spiel, fenster, chat, schlaf, pause, tot
@@ -39,7 +40,7 @@ const taste = Object.create(null), an = aktion => taste[E.w.tasten[aktion]] === 
 
 const spieler = {
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, b: 0.3, h: 1.8, amBoden: false, stoss: false, gier: 0, nick: 0, leben: 20, hunger: 20, fliegt: false,
-  heil: 0, darben: 0, schritt: 0, nass: false, kopfNass: false, sprint: false, rot: 0,
+  heil: 0, darben: 0, schritt: 0, nass: false, kopfNass: false, luft: 1, atem: 0, schwimmt: false, lage: 0, zug: 0, sprint: false, rot: 0,
   verletze(n, dx, dz) {
     if (kreativ || n <= 0 || this.leben <= 0) return;
     this.leben = Math.max(0, this.leben - n); this.vx += dx * 7; this.vz += dz * 7; if (dx || dz) this.vy = Math.max(this.vy, 4.5);
@@ -49,14 +50,13 @@ const spieler = {
 };
 
 // ---------- Anzeige ----------
-let rot = 0, meldungZeit = 0, nameZeit = 0, f3 = false, anzLeben = -1, anzHunger = -1, anzStand = -1, anzWahl = -1, anzRot = -1;
+let rot = 0, meldungZeit = 0, nameZeit = 0, f3 = false, anzStand = -1, anzWahl = -1, anzRot = -1;
 const leiste = [];
 function melde(text) { $('meldung').textContent = text; $('meldung').style.opacity = 1; meldungZeit = 2.4; }
 function hud(dt) {
   if (inv.stand !== anzStand) { anzStand = inv.stand; for (let i = 0; i < 9; i++) leiste[i].zeige(inv.id[i], inv.n[i]); if (wahl === anzWahl) nameZeigen(); }
   if (wahl !== anzWahl) { if (anzWahl >= 0) leiste[anzWahl].e.classList.remove('an'); leiste[wahl].e.classList.add('an'); anzWahl = wahl; nameId = -1; nameZeigen(); }
-  if (spieler.leben !== anzLeben) { anzLeben = spieler.leben; $('lebenB').style.transform = `scaleX(${anzLeben / 20})`; }
-  const h = Math.ceil(spieler.hunger); if (h !== anzHunger) { anzHunger = h; $('hungerB').style.transform = `scaleX(${h / 20})`; }
+  if (!kreativ) anzeige.zeige(dt, spieler.leben, spieler.hunger, spieler.luft);
   if (meldungZeit > 0 && (meldungZeit -= dt) <= 0) $('meldung').style.opacity = 0;
   if (nameZeit > 0 && (nameZeit -= dt) <= 0) $('name').style.opacity = 0;
   if (rot > 0) rot = Math.max(0, rot - dt * 2);
@@ -142,12 +142,12 @@ async function laden(id) {
   else { p.x = akte.start[0] + 0.5; p.y = akte.start[1]; p.z = akte.start[2] + 0.5; p.gier = 0.6; p.nick = -0.05; p.leben = p.hunger = 20; p.fliegt = false; }
   wartetAufStart = !s || s.leben <= 0; if (wartetAufStart && s) auferstehen();
   grafik.gruenLeeren(); welt.oeffne(seed, d.aenderungen, akte.fassung); kreaturen.lade(akte.tiere); beute.lade(akte.liegt); splitter.leeren(); wetter.lade(akte.wetter); ansicht = 0; p.sprint = false; figur.gier = p.gier; abbau.an = false; sicherUhr = 0; geaendert = !s;
-  anzLeben = anzHunger = anzStand = -1; nameId = -1; fpsT = performance.now();
+  anzeige.stand = ''; anzeige.alt = p.leben; p.luft = 1; p.lage = 0; p.schwimmt = false; anzStand = -1; nameId = -1; fpsT = performance.now();
   $('bild').style.display = 'block'; setzeModus(kreativ);
   starte();
 }
 function auferstehen() {
-  const p = spieler, o = akte.bett || akte.start; p.leben = p.hunger = 20; p.vx = p.vy = p.vz = 0; p.fliegt = false; p.x = o[0] + 0.5; p.y = o[1]; p.z = o[2] + 0.5; wartetAufStart = true; rot = 0;
+  const p = spieler, o = akte.bett || akte.start; p.leben = p.hunger = 20; p.luft = 1; p.lage = 0; p.schwimmt = false; p.vx = p.vy = p.vz = 0; p.fliegt = false; p.x = o[0] + 0.5; p.y = o[1]; p.z = o[2] + 0.5; wartetAufStart = true; rot = 0;
 }
 // freien Stand am Startpunkt suchen; false = das Bett gibt es nicht mehr, neuer Versuch am Startpunkt der Welt
 function startSuchen() {
@@ -229,7 +229,7 @@ function setzeGrad(n) {
   akte.grad = n; grad = D.GRADE[n]; kreaturen.gegner = grad.gegner; kreaturen.staerke = grad.schaden; gradKnoepfe('pGrad', n);
 }
 function setzeModus(k) {
-  kreativ = k; akte.modus = k ? 'kreativ' : 'ueberleben'; $('werte').style.display = k ? 'none' : 'flex'; if (!k) spieler.fliegt = false;
+  kreativ = k; akte.modus = k ? 'kreativ' : 'ueberleben'; $('werte').style.display = k ? 'none' : 'block'; if (!k) spieler.fliegt = false;
   $('pUeber').setAttribute('aria-pressed', !k); $('pKreativ').setAttribute('aria-pressed', k);
 }
 // Einstellungen und Figur: Unterseiten von Hauptmenü und Pause
@@ -324,6 +324,8 @@ function hebe() { const p = spieler; while (p.y < D.CH && !frei(welt, p.x - p.b,
 const abbau = { an: false, x: 0, y: 0, z: 0, weit: 0, riss: -1, takt: 0 };
 let hiebPause = 0, setzPause = 0, abbauPause = 0, fx = 0, fy = 0, fz = 0, letzteLeer = 0;
 
+// Höhe des Wasserspiegels über der Stelle
+function spiegelHoehe(x, y, z) { let u = Math.floor(y + 0.35); for (let i = 0; i < 40 && D.NASS[welt.roh(x, u, z)]; i++) u++; return u - 0.1; }
 function bewegeSpieler(dt) {
   const p = spieler;
   if (!welt.bereit(Math.floor(p.x), Math.floor(p.z))) { p.vx = p.vy = p.vz = 0; return; }
@@ -336,7 +338,8 @@ function bewegeSpieler(dt) {
   const ix = Math.floor(p.x), iz = Math.floor(p.z), warNass = p.nass;
   p.nass = D.NASS[welt.roh(ix, Math.floor(p.y + 0.35), iz)] === 1;
   p.kopfNass = D.NASS[welt.roh(ix, Math.floor(p.y + AUGE), iz)] === 1;
-  if (p.nass && !warNass && p.vy < -4) klang.bei('platsch', p.x, p.y, p.z, 0.8);
+  if (p.nass && !warNass && p.vy < -2.5) { const w = begrenze(-p.vy / 12, 0.2, 2); klang.bei('platsch', p.x, p.y, p.z, 0.35 + w * 0.4, 'sonst', 1.25 - w * 0.25); const y = spiegelHoehe(ix, p.y, iz); splitter.platsch(p.x, y, p.z, lichtUm(ix, Math.floor(y), iz), w); for (let i = 0; i < 6 + w * 14; i++) splitter.blase(p.x + (Math.random() - 0.5) * 0.6, p.y + Math.random() * 1.2, p.z + (Math.random() - 0.5) * 0.6, 200, 0, -1.5, 0); }
+  p.lage += ((p.schwimmt ? 1 : 0) - p.lage) * Math.min(1, dt * 6); if (!p.nass || p.fliegt) p.schwimmt = false;
   if (p.fliegt) {
     const v = rennt ? 22 : 11, z = Math.min(1, dt * 8);
     p.vx += (wx * v - p.vx) * z; p.vz += (wz * v - p.vz) * z; p.vy += (((hoch ? 1 : 0) - (runter ? 1 : 0)) * 9 - p.vy) * z;
@@ -345,12 +348,24 @@ function bewegeSpieler(dt) {
     return;
   }
   if (p.nass) {
-    const v = rennt ? 3.9 : 2.7, z = Math.min(1, dt * 5);
-    p.vx += (wx * v - p.vx) * z; p.vz += (wz * v - p.vz) * z;
-    const tief = D.NASS[welt.roh(ix, Math.floor(p.y + 1.1), iz)] === 1;
-    p.vy += ((hoch ? (tief ? 3.6 : 1.2) : runter ? -3.6 : -1.3) - p.vy) * z;
+    const tief = D.NASS[welt.roh(ix, Math.floor(p.y + 1.1), iz)] === 1, z = Math.min(1, dt * 5), l = Math.hypot(vor, quer);
+    p.schwimmt = l > 0.1 && (tief || (p.schwimmt && !p.amBoden));   // im tiefen Wasser legt sich der Körper flach und zieht mit Armen und Beinen
+    const zug = 0.82 + 0.3 * Math.max(0, Math.sin(p.zug)), v = p.schwimmt ? (rennt ? 5.4 : 3.3) * zug : rennt ? 3.9 : 2.7;   // jeder Zug schiebt ein Stück an
+    // unter Wasser geht es dorthin, wohin man blickt; an der Oberfläche trägt einen das Wasser
+    const tauch = p.schwimmt && vor > 0 && (p.kopfNass || p.nick < -0.6), cn = tauch ? Math.cos(p.nick) : 1; p.vx += (wx * cn * v - p.vx) * z; p.vz += (wz * cn * v - p.vz) * z;
+    let steigt = hoch ? (tief ? 3.8 : 1.2) : runter ? -3.6 : tauch ? Math.sin(p.nick) * v * vor : p.schwimmt ? (p.kopfNass ? 1.5 : tief ? 0.55 + Math.sin(p.zug * 2) * 0.25 : -0.9) : p.kopfNass ? -0.75 : -1.1;
+    p.vy += (steigt - p.vy) * z;
     if (hoch && p.stoss && !tief) p.vy = 7.6;        // ans Ufer klettern
+    else if (p.schwimmt && p.stoss && !tief && vor > 0 && p.nick > -0.5) p.vy = Math.max(p.vy, 5.4);
     bewege(welt, p, dt);
+    if (p.schwimmt) {
+      const vorher = Math.sin(p.zug); p.zug += dt * (rennt ? 7.4 : 5); const y = spiegelHoehe(ix, p.y, iz), li = lichtUm(ix, Math.floor(p.y + 1), iz);
+      if (vorher < 0.2 && Math.sin(p.zug) >= 0.2 || vorher > -0.2 && Math.sin(p.zug) <= -0.2) {   // ein Armzug, abwechselnd links und rechts
+        const s0 = Math.sin(p.zug) > 0 ? 1 : -1, x = p.x - s * 0.7 + c * 0.42 * s0, zz = p.z - c * 0.7 - s * 0.42 * s0;
+        if (!p.kopfNass) { splitter.platsch(x, y, zz, li, rennt ? 0.3 : 0.12); klang.stoff('schritt', 'wasser', p.x, p.y, p.z, rennt ? 0.7 : 0.45); } else { for (let i = 0; i < 4; i++) splitter.blase(x, p.y + 1.35, zz, li, p.vx * 0.3, p.vy * 0.3, p.vz * 0.3); klang.stoff('schritt', 'wasser', p.x, p.y, p.z, 0.22); }
+      }
+      if (Math.random() < dt * (rennt ? 26 : 12)) { const h = 0.9 + Math.random() * 0.5, x = p.x + s * h + (Math.random() - 0.5) * 0.5, zz = p.z + c * h + (Math.random() - 0.5) * 0.5; if (!p.kopfNass) splitter.schaum(x, y, zz, li); else if (rennt) splitter.blase(x, p.y + 0.9, zz, li); }
+    }
   } else {
     const v = rennt ? 6.3 : 4.4, z = Math.min(1, dt * (p.amBoden ? 14 : 3.2));
     p.vx += (wx * v - p.vx) * z; p.vz += (wz * v - p.vz) * z;
@@ -359,7 +374,7 @@ function bewegeSpieler(dt) {
   }
   const v = Math.hypot(p.vx, p.vz);
   if ((p.amBoden || p.nass) && v > 0.6) {
-    p.schritt += v * dt;
+    if (!p.schwimmt) p.schritt += v * dt;
     if (p.schritt > (p.nass ? 2.4 : rennt ? 2.5 : 1.9)) { p.schritt = 0; const b = D.BLOECKE[welt.block(ix, Math.floor(p.y - 0.1), iz)]; if (p.nass) klang.stoff('schritt', 'wasser', p.x, p.y, p.z, 0.5); else if (b) klang.stoff('schritt', b.klang, p.x, p.y, p.z, 0.4); }
   }
   if (!kreativ) {
@@ -367,7 +382,10 @@ function bewegeSpieler(dt) {
   }
 }
 function koerper(dt) {                              // Heilung und Hungern
-  const p = spieler; if (kreativ || p.leben <= 0) return;
+  const p = spieler;
+  if (p.kopfNass && Math.random() < dt * (p.luft < 0.3 ? 5 : 2.2)) for (let i = 0; i < 3; i++) splitter.blase(p.x + fx * 0.6, p.y + AUGE - 0.3, p.z + fz * 0.6, lichtUm(Math.floor(p.x), Math.floor(p.y + AUGE), Math.floor(p.z)), fx * 0.5, 0.3, fz * 0.5);   // ausgeatmete Luft
+  if (kreativ || p.leben <= 0) { p.luft = 1; return; }
+  if (p.kopfNass) { p.luft = Math.max(0, p.luft - dt / LUFTZEIT); if (p.luft <= 0) { p.atem += dt; if (p.atem > 1) { p.atem = 0; p.verletze(2, 0, 0); if (p.leben <= 0) return; } } } else { p.atem = 0; p.luft = Math.min(1, p.luft + dt / 2.5); }
   if (grad.hunger === 0) { p.hunger = Math.min(20, p.hunger + dt); p.heil += dt; if (p.heil > 1) { p.heil = 0; p.leben = Math.min(20, p.leben + 1); } p.darben = 0; return; }   // Friedlich
   if (p.hunger >= 14 && p.leben < 20) { p.heil += dt; if (p.heil > 4) { p.heil = 0; p.leben = Math.min(20, p.leben + 1); p.hunger -= 0.4; } } else p.heil = 0;
   if (p.hunger <= 0 && p.leben > grad.rest) { p.darben += dt; if (p.darben > 5) { p.darben = 0; p.verletze(1, 0, 0); } } else p.darben = 0;
@@ -706,7 +724,7 @@ async function anfang() {
   await speicher.oeffne();
   grafik = new Grafik($('bild')); const symbole = baueSymbole(grafik.kacheln); lage = symbole.lage; grafik.dingBilder(symbole.bilder, symbole.zahl);
   const dinge = new Dinge(grafik, symbole); beute = new Beute(dinge); figur = new Figur(grafik, dinge); hautfenster = new Hautfenster(); splitter = new Splitter(grafik); wetter = new Wetter(grafik);
-  welt = new Welt(grafik, __ARBEITER__); kreaturen = new Kreaturen(grafik, klang); kreaturen.staub = (x, y, z) => { const b = welt.roh(Math.floor(x), Math.floor(y - 0.3), Math.floor(z)); if (D.FEST[b]) splitter.neu(x, y + 0.05, z, (Math.random() - 0.5) * 2, 1.2 + Math.random(), (Math.random() - 0.5) * 2, 0.5, 0.06, splitter.kachel(D.ART[b]), welt.lichtBei(Math.floor(x), Math.floor(y), Math.floor(z))); }; fenster = new Fenster(lage, klang); fenster.beiHerstellung = (id, n) => zaehle('hergestellt', id, n); fenster.beiRest = (id, n) => wirf(id, n, spieler.x, spieler.y + 1, spieler.z);
+  anzeige = new Anzeige($('werte')); welt = new Welt(grafik, __ARBEITER__); kreaturen = new Kreaturen(grafik, klang); kreaturen.platsch = (x, y, z, wucht) => { splitter.platsch(x, y, z, 220, wucht); if (wucht > 0.25) klang.bei('platsch', x, y, z, 0.25, 'tiere', 1.5); }; kreaturen.blase = (x, y, z) => splitter.blase(x, y, z, 200); kreaturen.staub = (x, y, z) => { const b = welt.roh(Math.floor(x), Math.floor(y - 0.3), Math.floor(z)); if (D.FEST[b]) splitter.neu(x, y + 0.05, z, (Math.random() - 0.5) * 2, 1.2 + Math.random(), (Math.random() - 0.5) * 2, 0.5, 0.06, splitter.kachel(D.ART[b]), welt.lichtBei(Math.floor(x), Math.floor(y), Math.floor(z))); }; fenster = new Fenster(lage, klang); fenster.beiHerstellung = (id, n) => zaehle('hergestellt', id, n); fenster.beiRest = (id, n) => wirf(id, n, spieler.x, spieler.y + 1, spieler.z);
   for (let i = 0; i < 9; i++) { const f = new Fach(lage); $('leiste').append(f.e); leiste.push(f); }
   eingaben(); await menue();
   if (__TEST__) window.T = { spieler, get welt() { return welt; }, get zustand() { return zustand; }, get inv() { return inv; }, kreaturen, grafik, fenster, D, treffer, behaelter: () => behaelter, zeit(v) { if (v !== undefined) zeit = v; return zeit; }, frei, sichern, klang, chat, ARTEN, TUN, get kreativ() { return kreativ; }, get nacht() { return nacht; }, get gen() { return gen; }, taste, E, beute, figur, hautfenster, abbau, splitter, wetter, get mausL() { return mausL; }, benutzen, brich, melde, setzbar, haelt, get ansicht() { return ansicht; }, akte: () => akte, wahl(v) { wahl = v; }, maus(l, r) { mausL = l; mausNeu = r && !mausR; mausR = r; }, schritt };
