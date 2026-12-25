@@ -355,7 +355,7 @@ function bewegeSpieler(dt) {
     const zug = 0.82 + 0.3 * Math.max(0, Math.sin(p.zug)), v = p.schwimmt ? (rennt ? 5.4 : 3.3) * zug : rennt ? 3.9 : 2.7;   // jeder Zug schiebt ein Stück an
     // unter Wasser geht es dorthin, wohin man blickt; an der Oberfläche trägt einen das Wasser
     const tauch = p.schwimmt && vor > 0 && (p.kopfNass || p.nick < -0.6), cn = tauch ? Math.cos(p.nick) : 1; p.vx += (wx * cn * v - p.vx) * z; p.vz += (wz * cn * v - p.vz) * z;
-    let steigt = hoch ? (tief ? 3.8 : 1.2) : runter ? -3.6 : tauch ? Math.sin(p.nick) * v * vor : p.schwimmt ? (p.kopfNass ? 1.5 : tief ? 0.55 + Math.sin(p.zug * 2) * 0.25 : -0.9) : p.kopfNass ? -0.75 : -1.1;
+    let steigt = hoch ? (tief ? 3.8 : begrenze((spiegelHoehe(ix, p.y, iz) - 0.95 - p.y) * 6, -2, 1.2)) : runter ? -3.6 : tauch ? Math.sin(p.nick) * v * vor : p.schwimmt ? (p.kopfNass ? 1.5 : tief ? 0.55 + Math.sin(p.zug * 2) * 0.25 : -0.9) : p.kopfNass ? -0.75 : -1.1;
     p.vy += (steigt - p.vy) * z;
     if (hoch && p.stoss && !tief) p.vy = 7.6;        // ans Ufer klettern
     else if (p.schwimmt && p.stoss && !tief && vor > 0 && p.nick > -0.5) p.vy = Math.max(p.vy, 5.4);

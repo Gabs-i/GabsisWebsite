@@ -18,7 +18,7 @@ export class Fenster {
     this.lage = lage; this.klang = klang; this.e = document.getElementById('fenster'); this.offen = false;
     this.handId = 0; this.handN = 0; this.hand = new Fach(lage); this.hand.e.id = 'hand'; document.body.append(this.hand.e);
     this.tipp = neu(''); this.tipp.id = 'tipp'; document.body.append(this.tipp);
-    this.faecher = []; this.rezepte = []; this.mx = this.my = 0; this.unter = null; this.zug = null; this.zuletzt = null; this.nurMachbar = false;
+    this.faecher = []; this.rezepte = []; this.mx = this.my = 0; this.unter = null; this.zug = null; this.zuletzt = null; this.nurMachbar = false; this.reiter = 0;
     this.feld = new Faecher(9); this.breite = 0; this.ergebnis = new Faecher(1); this.rezept = null; this.geist = null;   // Legefeld, erkanntes Rezept, blasse Vorschau
     this.beiHerstellung = () => {};                 // (Ding, Anzahl), für die Statistik
     this.beiRest = () => {};                        // (Ding, Anzahl), was beim Schließen nirgends mehr hineinpasst
@@ -29,7 +29,7 @@ export class Fenster {
     });
     addEventListener('mouseup', () => { this.zug = null; });
     this.e.addEventListener('mousedown', e => {
-      e.preventDefault(); if (e.button === 1) return;
+      if (e.target.classList.contains('suche')) return; e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (e.button === 1) return;
       const f = e.target.closest('[data-f]'), r = e.target.closest('[data-r]'), p = e.target.closest('[data-p]'), w = e.target.closest('[data-w]');
       if (f) this.klick(this.faecher[f.dataset.f], e.button, e.shiftKey, e.detail);
       else if (r) this.waehle(D.REZEPTE[r.dataset.r], e.shiftKey);
@@ -66,9 +66,12 @@ export class Fenster {
       links.append(mit('Zutat', this.neuesFach(behaelter.f, 0)), fl, mit('Brennstoff', this.neuesFach(behaelter.f, 1)));
       o.append(links, pf, mit('Ergebnis', this.neuesFach(behaelter.f, 2))); rechts.append(o);
     } else if (palette) {
-      const g = neu('gitter palette');
-      for (const d of D.REIHE) { const f = new Fach(this.lage); f.e.dataset.p = d.id; f.zeige(d.id, 1); g.append(f.e); }
-      rechts.append(g);
+      const g = neu('gitter palette'), t = neu('wahl eng reiter'), s = document.createElement('input'), alle = [];
+      s.type = 'text'; s.className = 'suche'; s.placeholder = 'Suchen …'; s.maxLength = 30; s.autocomplete = 'off'; s.spellcheck = false; s.setAttribute('aria-label', 'Suchen');
+      for (const d of D.REIHE) { const f = new Fach(this.lage); f.e.dataset.p = d.id; f.zeige(d.id, 1); g.append(f.e); alle.push([f.e, D.reiterVon(d.id), d.name.toLowerCase()]); }
+      const filter = () => { const w = s.value.trim().toLowerCase(), r = w ? 0 : this.reiter; for (const [k, n, name] of alle) k.style.display = (!r || n === r) && (!w || name.includes(w)) ? '' : 'none'; [...t.children].forEach((b, i) => b.setAttribute('aria-pressed', i === r)); g.scrollTop = 0; };
+      D.REITER.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { this.reiter = i; s.value = ''; filter(); this.klang.spiele('klick', 0.35, 1); }; t.append(b); });
+      s.oninput = filter; s.onkeydown = e => { if (e.code !== 'Escape') e.stopPropagation(); }; rechts.append(t, s, g); filter();
     }
     rechts.append(neu('titel zwei', 'Inventar'), gitter(inv, 9, 36), gitter(inv, 0, 9, 'leiste'));
     e.style.display = 'flex'; this.rechne(); this.auffrischen(true);

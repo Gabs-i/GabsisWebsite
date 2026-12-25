@@ -331,6 +331,13 @@ export const TIERNAMEN = ['Hirsch', 'Hase', 'Wildschwein', 'Schaf', 'Kuh', 'Huhn
 TIERNAMEN.forEach((n, i) => ding(EI_AB + i, 'Spawn-Ei ' + n, { ei: i }));
 // Reihenfolge der Auswahl im Kreativmodus: erst alle Blöcke, dann die Gegenstände
 export const REIHE = DINGE.filter(Boolean).sort((a, b) => (BLOECKE[a.id] ? 0 : 1) - (BLOECKE[b.id] ? 0 : 1) || a.id - b.id);
+// Reiter der Auswahl; reiterVon gibt die Nummer in REITER
+export const REITER = ['Alle', 'Boden', 'Gestein', 'Holz', 'Pflanzen', 'Geräte', 'Tiere'];
+export const reiterVon = id => {
+  if (id >= EI_AB && !BLOECKE[id]) return 6; const b = BLOECKE[id]; if (!b) return DINGE[id].nahrung ? 4 : 5;
+  if (id === KERNFELS) return 2; if ([WERKBANK, OFEN, TRUHE, FACKEL, BETT, BIENENSTOCK].includes(id)) return 5; if (LAUB[id] || (FORM[id] > F_BETT && b.art !== HACKE)) return 4;
+  return b.art === SCHAUFEL || id === WASSER || id === EIS || id === PACKEIS ? 1 : b.art === AXT ? 3 : b.art === HACKE ? 2 : 5;
+};
 
 // Rezepte mit Legemuster: höchstens 2x2 geht im Inventar, Größeres nur an der Werkbank.
 // zeichen: Buchstabe im Muster -> Ding oder Liste gleichwertiger Dinge. formlos: Anordnung egal
