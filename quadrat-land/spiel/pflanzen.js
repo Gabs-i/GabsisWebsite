@@ -27,7 +27,7 @@ export function haelt(welt, x, y, z, b) {
 // Setzbares Byte für diese Pflanze an der freien Stelle (nx, nz = angeklickte Seite), oder -1
 export function setzbar(welt, id, x, y, z, nx, nz) {
   const da = welt.roh(x, y, z), frei = q => q === D.LUFT || D.WEICHT[q] === 1;
-  if (id === D.SEEGRAS_NIEDRIG || id === D.SEEGRAS_HOCH) return da === D.WASSER && D.HALT[welt.roh(x, y - 1, z)] && (id === D.SEEGRAS_NIEDRIG || welt.roh(x, y + 1, z) === D.WASSER) ? id : -1;
+  if (id === D.SEEGRAS_NIEDRIG || id === D.SEEGRAS_HOCH) return da === D.WASSER && welt.flussstufe(x, y, z) < 0 && D.HALT[welt.roh(x, y - 1, z)] && (id === D.SEEGRAS_NIEDRIG || welt.roh(x, y + 1, z) === D.WASSER) ? id : -1;
   if (!frei(da) || (da === D.WASSER && D.FORM[id] === D.F_FELD)) return -1;
   if (D.WANDBYTE[id]) {
     if (nx || nz) for (let r = 0; r < 4; r++) if (LX[r] === -nx && LZ[r] === -nz && D.HALT[welt.roh(x - nx, y, z - nz)]) return D.WANDBYTE[id][r];

@@ -144,6 +144,37 @@ function rechteck(dir, x, y, z, w, h, kachel, transparent, spiegel) {
   }
 }
 
+// Fließendes Wasser und Quellen daneben: schräge Oberseite, jede Ecke rechnet ihre Höhe aus den vier Zellen darum
+const fluesse = new Map(), RUND = [-B - 1, -B, -B + 1, -1, 0, 1, B - 1, B, B + 1];
+function flussNah(i) { for (const d of RUND) if (fluesse.has(i + d)) return true; return false; }
+const flusshoch = j => { const s = fluesse.get(j); return s === undefined || s === 0 ? 14 : s * 1.75; };
+function eckhoehe(i) {                              // i: Zelle bei +x, +z der Ecke
+  let da = false, voll = false, h = 0, n = 0;
+  for (const j of [i, i - 1, i - B, i - B - 1]) {
+    const b = reg[j]; if (fluesse.has(j)) da = true;
+    if (D.NASS[b]) { if (D.NASS[reg[j + SY]]) voll = true; const g = fluesse.has(j) ? 1 : 10; h += flusshoch(j) * g; n += g; } else if (!D.FEST[b] && !D.DECKEND[b]) n++;
+  }
+  return !da ? 14 : voll ? 16 : Math.max(1, Math.round(h / n));
+}
+const EHOCH = new Int32Array(4);
+function flusszelle(x, y, z, i) {
+  EHOCH[0] = eckhoehe(i); EHOCH[1] = eckhoehe(i + 1); EHOCH[2] = eckhoehe(i + B); EHOCH[3] = eckhoehe(i + B + 1);   // -x-z, +x-z, -x+z, +x+z
+  let gx = 0, gz = 0; const s = fluesse.get(i), h = s === undefined || s === 0 ? 8 : s;
+  for (const [d, a, c] of [[1, 1, 0], [-1, -1, 0], [B, 0, 1], [-B, 0, -1]]) { const j = i + d, q = fluesse.get(j); let w = 0; if (q !== undefined) w = h - (q || 8); else if (D.NASS[reg[j]]) w = h - 8; else if (!D.FEST[reg[j]] && fluesse.has(j - SY)) w = h; gx += a * w; gz += c * w; }
+  const richtung = gx || gz ? Math.round(Math.atan2(gz, gx) / Math.PI * 8) & 15 : 0, zieht = gx || gz ? 1 : 0;
+  for (let dir = 0; dir < 6; dir++) {
+    const nb = reg[i + NACHBAR[dir]]; if (D.NASS[nb] || (dir !== 2 && D.DECKEND[nb])) continue; ecken(dir === 2 && D.DECKEND[nb] ? i - SY : i, dir);
+    let o = platz(true); const fluss = dir === 2 ? richtung << 8 | zieht << 16 : dir === 3 ? 0 : 1 << 16;
+    for (let k = 0; k < 4; k++) {
+      const pu = k === 1 || k === 2, pv = k >= 2; let px, pz, oben = pv;
+      switch (dir) { case 0: px = 1; pz = pu ? 0 : 1; break; case 1: px = 0; pz = pu ? 1 : 0; break; case 2: px = pu ? 1 : 0; pz = pv ? 0 : 1; oben = true; break; case 3: px = pu ? 1 : 0; pz = pv ? 1 : 0; oben = false; break; case 4: pz = 1; px = pu ? 1 : 0; break; default: pz = 0; px = pu ? 0 : 1; }
+      const q = oben ? EHOCH[pz * 2 + px] : 0;
+      klar[o++] = x + px | z + pz << 5 | y + (q >> 4) << 10 | dir << 18 | eA[k] << 21 | eH[k] << 23 | eG[k] << 27;
+      klar[o++] = wort(D.KACHEL.wasser) | (q & 15) << 12 | k << 20 | 1 << 22 | fluss;
+    }
+  }
+}
+
 // Pflanzen: einzelne Flächen mit durchsichtigen Stellen, von beiden Seiten sichtbar. Ecken in 1/16, je [x, z, y]
 const EX = new Int32Array(4), EZ = new Int32Array(4), EY = new Int32Array(4);
 function pflanzflaeche(x, y, z, i, kachel, dreh) {
@@ -162,6 +193,8 @@ function pflanze(x, y, z, i, b) {
     for (let q = 0; q < 2; q++) {
       for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2; EX[e] = (s ? 14 : 2) + vx; EZ[e] = (s === (q === 0) ? 14 : 2) + vz; EY[e] = e >= 2 ? 16 : 0; }
       pflanzflaeche(x, y, z, i, kachel, 0);
+      // Schilf und Rohrkolben über Wasser: die Halme reichen bis auf den Grund
+      if (b === D.SCHILF || b === D.ROHRKOLBEN) for (let t = 1; t < 5 && y >= t && reg[i - t * SY] === D.WASSER; t++) pflanzflaeche(x, y - t, z, i - t * SY, kachel, 0);
     }
   } else if (form === D.F_FELD) {                   // Feldfrucht: zwei Reihen längs, zwei quer
     for (let q = 0; q < 4; q++) { const c = q & 1 ? 12 : 4; for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2 ? 16 : 0; EX[e] = q < 2 ? c : s; EZ[e] = q < 2 ? s : c; EY[e] = e >= 2 ? 16 : 0; } pflanzflaeche(x, y, z, i, D.BYTEKACHEL[b], 0); }
@@ -418,7 +451,7 @@ function abschnitt(s) {
         if (D.NASS[b] === 0) continue;
         b = D.WASSER;                               // Seegras steht im Wasser
       }
-      const nass = b === D.WASSER; if (D.LAUB[b]) bueschel(x, s * 16 + y, z, i, b);
+      const nass = b === D.WASSER; if (nass && fluesse.size && flussNah(i)) { flusszelle(x, s * 16 + y, z, i); continue; } if (D.LAUB[b]) bueschel(x, s * 16 + y, z, i, b);
       const deckt = D.DECKEND[b];
       voll += deckt;
       for (let dir = 0; dir < 6; dir++) {
@@ -430,7 +463,8 @@ function abschnitt(s) {
           if (nass && D.NASS[reg[i + SY]] === 0 && reg[i + SY] !== D.EIS) spiegel = 1;
         }
         const kachel = b === D.BAU_VOLL ? D.vollkachel(bau.get(i) || 0) : dir === 3 || dir === 2 ? KACHELTAB[b * 6 + dir] : seite(b, i, dir), gleich = ecken(i, dir);
-        if (!gleich) { rechteck(dir, x, s * 16 + y, z, 1, 1, kachel, !deckt, spiegel * 14); continue; }
+        if (!gleich || spiegel)   // die Wasseroberfläche bleibt in einzelnen Feldern: An ungleich großen Flächen rissen die Wellen sonst Spalten auf
+          { rechteck(dir, x, s * 16 + y, z, 1, 1, kachel, !deckt, spiegel * 14); continue; }
         // Maskenachsen: x-Seiten (z,y), y-Seiten (x,z), z-Seiten (x,y)
         let sch, u, v;
         if (dir < 2) { sch = x; u = z; v = y; } else if (dir < 4) { sch = y; u = x; v = z; } else { sch = z; u = x; v = y; }
@@ -494,10 +528,10 @@ export function vernetzen(puffer, bauteile = null) {
     reg.fill(D.KERNFELS, a, a + B); reg.fill(D.KERNFELS, a + SY - B, a + SY);
     for (let z = 1; z < B - 1; z++) { reg[a + z * B] = D.KERNFELS; reg[a + z * B + B - 1] = D.KERNFELS; }
   }
-  bau.clear(); bettfarben.clear();                                      // Bauteile: Paare aus (Chunk << 16 | Stelle) und Zusatz
+  bau.clear(); bettfarben.clear(); fluesse.clear();                                      // Bauteile: Paare aus (Chunk << 16 | Stelle) und Zusatz
   if (bauteile) for (let n = 0; n < bauteile.length; n += 2) {
     const w = bauteile[n], c = w >> 16, x = (c % 3) * 16 + (w & 15), z = (c / 3 | 0) * 16 + (w >> 4 & 15);
-    if (x > 0 && z > 0 && x < B - 1 && z < B - 1) { const i = ((w >> 8 & 255) + 1) * SY + z * B + x, s = bauteile[n + 1]; if ((s & 63) !== D.BETTSTOFF) bau.set(i, s); else if (s >> 9 !== D.TUERKIS) bettfarben.set(i, s >> 9); }
+    if (x > 0 && z > 0 && x < B - 1 && z < B - 1) { const i = ((w >> 8 & 255) + 1) * SY + z * B + x, s = bauteile[n + 1]; if ((s & 63) === D.WASSERSTOFF) fluesse.set(i, D.artVon(s)); else if ((s & 63) !== D.BETTSTOFF) bau.set(i, s); else if (s >> 9 !== D.TUERKIS) bettfarben.set(i, s >> 9); }
   }
   const oben = Math.min(max, D.CH - 1);
   licht(oben);

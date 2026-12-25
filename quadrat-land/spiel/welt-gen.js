@@ -2,8 +2,8 @@
 import * as D from './daten.js';
 
 export const WIESE = 0, WALD = 1, BERGE = 2, WUESTE = 3, SCHNEEGEBIET = 4, SEE = 5, MOOR = 6, WEITE = 7, HUEGEL = 8, ALPEN = 9, GLETSCHER = 10, FICHTENWALD = 11, SEICHT = 12, BUCHENWALD = 13, MISCHWALD = 14, AUWALD = 15, BERGWALD = 16, ALM = 17, FOEHRENWALD = 18, STEPPE = 19, STREUOBST = 20;
-// Fassung 1: bis Dezember 2026. Fassung 2: Seen als Biom, große Höhlen. Fassung 3: Moor, Pflanzen, Gewässergrund. Fassung 4: österreichische Landschaft, siehe landschaft.js. Welten behalten ihre Fassung, damit Bauwerke nicht überflutet werden.
-export const FASSUNG = 4;
+// Fassung 1: bis Dezember 2026. Fassung 2: Seen als Biom, große Höhlen. Fassung 3: Moor, Pflanzen, Gewässergrund. Fassung 4: österreichische Landschaft, siehe landschaft.js. Fassung 5: ungleichmäßige Flüsse und Bäche, lockeres Schilf. Welten behalten ihre Fassung, damit Bauwerke nicht überflutet werden.
+export const FASSUNG = 5;
 
 export function seedZahl(text) {
   let h = 2166136261;
@@ -23,7 +23,7 @@ export const zufall = (s, x, y, z) => hash(s, x, y, z) / 4294967296;
 export const stufe = (a, b, x) => { let t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
 export const mix = (a, b, t) => a + (b - a) * t;
 
-class Rauschen {
+export class Rauschen {
   constructor(seed) {
     const p = new Uint8Array(512);
     for (let i = 0; i < 256; i++) p[i] = i;

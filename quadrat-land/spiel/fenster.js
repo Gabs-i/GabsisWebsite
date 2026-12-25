@@ -27,7 +27,11 @@ export class Fenster {
       this.mx = e.clientX; this.my = e.clientY; const f = e.target.closest && e.target.closest('[data-f]'); this.unter = f ? this.faecher[f.dataset.f] : null;
       this.hand.e.style.transform = `translate(${e.clientX - 22}px,${e.clientY - 22}px)`; if (!e.buttons) this.zug = this.griff = null; this.ziehe(); this.tippZeigen(e.target);
     });
-    addEventListener('mouseup', () => { this.zug = this.griff = null; });
+    // Neben das Fenster geklickt oder gezogen: wegwerfen, links alles, rechts eines
+    this.beiWurf = () => {};                        // (Ding, Anzahl)
+    const daneben = e => this.offen && !(e.target.closest && e.target.closest('#fenster')), wurf = n => { const k = Math.min(n, this.handN); this.beiWurf(this.handId, k); this.handN -= k; if (this.handN <= 0) this.handId = this.handN = 0; this.auffrischen(true); };
+    addEventListener('mouseup', e => { if (this.griff && !this.zug && this.handId && daneben(e)) wurf(this.handN); this.zug = this.griff = null; });
+    addEventListener('mousedown', e => { if (this.handId && daneben(e) && (e.button === 0 || e.button === 2)) { e.preventDefault(); wurf(e.button === 2 ? 1 : this.handN); } });
     this.e.addEventListener('mousedown', e => {
       if (e.target.classList.contains('suche')) return; e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (e.button === 1) return;
       const f = e.target.closest('[data-f]'), r = e.target.closest('[data-r]'), p = e.target.closest('[data-p]'), w = e.target.closest('[data-w]'), o = e.target.closest('[data-o]');
@@ -175,6 +179,13 @@ export class Fenster {
   sammle() {
     const max = D.DINGE[this.handId].stapel, orte = this.faecher.filter(q => q.fach !== this.ergebnis && q.fach.id[q.i] === this.handId && !(this.art === 'ofen' && q.fach === this.b.f && q.i === 2)).sort((a, b) => a.fach.n[a.i] - b.fach.n[b.i]);
     for (const q of orte) { const k = Math.min(max - this.handN, q.fach.n[q.i]); if (k <= 0) break; this.handN += k; q.fach.setze(q.i, this.handId, q.fach.n[q.i] - k); }
+  }
+  // Taste über einem Fach: eines oder alles daraus wegwerfen
+  werfe(alles) {
+    const q = this.unter; if (this.handId || !q || q.f && q.f.blass) return; const id = q.fach.id[q.i], da = q.fach.n[q.i]; if (!id) return;
+    if (q.fach === this.ergebnis) { const r = this.rezept; if (!r) return; this.beiWurf(r.id, r.anzahl); this.verbrauche(1); }
+    else { const n = alles ? da : 1; q.fach.setze(q.i, id, da - n); if (this.art === 'ofen' && q.fach === this.b.f && q.i === 2) this.beiHerstellung(id, n); this.beiWurf(id, n); }
+    this.auffrischen(true); this.tippZeigen(q.f ? q.f.e : this.e);
   }
   // Ziffer über einem Fach: mit dem Platz der Schnellleiste tauschen
   tausche(k) {

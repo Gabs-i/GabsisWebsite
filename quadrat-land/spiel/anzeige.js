@@ -1,29 +1,24 @@
-// Leben, Hunger und Luft als kleine Pixelbilder über der Schnellleiste
-const FARBE = { '#': '#1c1512', r: '#d8362c', R: '#ff6a55', d: '#9c1f1d', w: '#fff1e6', l: '#3b2b2a', L: '#4c3836',
-  b: '#c98a3e', B: '#eab865', k: '#8a5524', h: '#f8dfa4', c: '#8fd0ee', C: '#d8f4ff', x: '#4b9cc9', g: '#f2c04a' };
-// Herz, Breze und Luftblase; jeweils voll, dazu die leere Hülle
-const HERZ = ['.##...##.', '#RR#.#rr#', '#RwRrrrr#', '#RRrrrrd#', '#rrrrrrd#', '.#rrrrd#.', '..#rrd#..', '...#d#...', '....#....'];
-const BREZE = ['..###.###..', '.#hBB#BBB#.', '#hB##B##Bb#', '#B#.#B#.#b#', '#B#.#b#.#b#', '#Bb#Bwb#bk#', '.#bBb#Bbk#.', '..#wB#Bw#..', '...#####...'];
-const LEER = z => z.map(t => t.replace(/[^.#]/g, 'l'));
-const BLASE = ['..xxxx..', '.xCccxx.', 'xCwCcccx', 'xCCccccx', 'xcccccxx', 'xccccxcx', '.xxcccx.', '..xxxx..'];
-const PLATZT = ['x..x..x.', '...x....', '.x....x.', 'xx....xx', '........', '.x....x.', '...x....', 'x..x..x.'];
-
-function male(g, z, x0, y0, von = 0, bis = 99, weiss = false) {
-  for (let y = 0; y < z.length; y++) for (let x = Math.max(0, von); x < Math.min(z[y].length, bis); x++) { const f = z[y][x]; if (f === '.') continue; g.fillStyle = weiss && f === '#' ? '#ffffff' : FARBE[f]; g.fillRect(x0 + x, y0 + y, 1, 1); }
-}
+// Leben, Hunger und Luft als schlanke Balken über der Schnellleiste
+const F = 4, B = 230, H = 23;                        // Zeichenfläche in Einheiten, F Bildpunkte je Einheit
+const HERZ = 'M5 9.2C2.4 7.2 .5 5.6 .5 3.4 .5 1.9 1.6 .8 3 .8c.9 0 1.6.4 2 1.1C5.400 1.200 6.100 .8 7 .8c1.400 0 2.500 1.100 2.500 2.600C9.500 5.600 7.600 7.200 5 9.200z';
+const BREZE = 'M3.300 8.700C4.800 7.500 7.600 5.600 7.900 3.600 8.200 1.700 6 1 5 2.800 4 1 1.800 1.700 2.100 3.600 2.400 5.600 5.200 7.500 6.700 8.700M3.300 8.700C.4 7.900 -.2 3.700 1.500 1.900M6.700 8.700C9.600 7.900 10.200 3.700 8.500 1.900';
+const BLASE = 'M5 1a4 4 0 1 0 .001 0zM3.400 3.200a2 2 0 0 1 1.400-.8';
 export class Anzeige {
-  // leinwand: 10 Bilder links für Leben, 10 rechts für Hunger, darüber rechts die Luft
-  constructor(leinwand) { this.l = leinwand; this.b = leinwand.width = 230; this.h = leinwand.height = 23; this.g = leinwand.getContext('2d'); this.stand = ''; this.uhr = 0; this.blitz = 0; this.alt = 20; }
+  // leinwand: links das Leben, rechts der Hunger, darüber rechts die Luft
+  constructor(leinwand) { leinwand.width = B * F; leinwand.height = H * F; this.g = leinwand.getContext('2d'); this.stand = ''; this.uhr = 0; this.blitz = 0; this.alt = 20; this.zeigt = [20, 20, 1]; this.herz = new Path2D(HERZ); this.breze = new Path2D(BREZE); this.blase = new Path2D(BLASE); }
   // leben und hunger 0 bis 20, luft 0 bis 1
   zeige(dt, leben, hunger, luft) {
     this.uhr += dt; if (leben < this.alt) this.blitz = 0.6; this.alt = leben; this.blitz = Math.max(0, this.blitz - dt);
-    const takt = Math.floor(this.uhr * 9), bangt = leben <= 4, knurrt = hunger <= 4, weiss = this.blitz > 0 && (takt & 1) === 0, L = Math.ceil(leben), H = Math.ceil(hunger), A = luft >= 1 ? -1 : Math.ceil(luft * 10 - 0.001), knapp = A >= 0 && luft * 10 % 1 > 0.8;
-    const s = L + '|' + H + '|' + A + '|' + weiss + '|' + knapp + (bangt || knurrt ? '|' + takt : ''); if (s === this.stand) return; this.stand = s;
-    const g = this.g, wackelt = (i, an) => an ? ((takt * 7 + i * 5) % 3) - 1 : 0; g.clearRect(0, 0, this.b, this.h);
-    for (let i = 0; i < 10; i++) {
-      const x = 1 + i * 10, y = 13 + wackelt(i, bangt); male(g, this.leerH ??= LEER(HERZ), x, y, 0, 99, weiss); if (L >= i * 2 + 1) male(g, HERZ, x, y, 0, L >= i * 2 + 2 ? 99 : 5, weiss);
-      const u = this.b - 12 - i * 11, v = 13 + wackelt(i + 3, knurrt); male(g, this.leerB ??= LEER(BREZE), u, v); if (H >= i * 2 + 1) male(g, BREZE, u, v, H >= i * 2 + 2 ? 0 : 6);
-      if (A >= 0 && i < A) male(g, i === A - 1 && knapp && A < 10 ? PLATZT : BLASE, this.b - 10 - i * 11, 2);
-    }
+    const ziel = [Math.ceil(leben), Math.ceil(hunger), Math.max(0, luft)], z = this.zeigt; for (let i = 0; i < 3; i++) { const d = ziel[i] - z[i]; z[i] = Math.abs(d) < 0.02 ? ziel[i] : z[i] + d * Math.min(1, dt * 9); }   // Balken gleiten zum neuen Stand
+    const puls = k => k ? 0.5 + 0.5 * Math.sin(this.uhr * 9) : 0, pl = puls(leben <= 4), ph = puls(hunger <= 4), pa = puls(luft < 0.25), w = this.blitz > 0 ? this.blitz / 0.6 : 0;
+    const s = [z[0].toFixed(2), z[1].toFixed(2), z[2].toFixed(3), luft < 1, w.toFixed(2), pl.toFixed(1), ph.toFixed(1), luft < 1 ? pa.toFixed(1) : 0].join('|'); if (s === this.stand) return; this.stand = s;
+    const g = this.g; g.setTransform(F, 0, 0, F, 0, 0); g.clearRect(0, 0, B, H);
+    this.balken(1, 13, z[0] / 20, '#ec6a58', '#c23f35', this.herz, true, pl, w); this.balken(120, 13, z[1] / 20, '#efc27a', '#c98f42', this.breze, false, ph, 0); if (luft < 1) this.balken(120, 1.5, z[2], '#a5dcf4', '#5aa9d6', this.blase, false, pa, 0);
+  }
+  balken(x, y, teil, hell, dunkel, bild, voll, puls, weiss) {
+    const g = this.g, b = 109, h = 4.6, x0 = x + 13, w = b - 13, y0 = y + 2.4, rund = (u, v, p, q) => { g.beginPath(); g.roundRect(u, v, p, q, Math.min(p, q) / 2); g.fill(); };
+    g.fillStyle = 'rgba(30,20,13,.62)'; rund(x0, y0, w, h); if (puls > 0) { g.fillStyle = `rgba(226,74,56,${0.4 * puls})`; rund(x0, y0, w, h); }
+    const l = Math.max(0, Math.min(1, teil)) * (w - 1.2); if (l > 0.05) { const f = g.createLinearGradient(0, y0, 0, y0 + h); f.addColorStop(0, hell); f.addColorStop(1, dunkel); g.save(); g.beginPath(); g.roundRect(x0 + 0.6, y0 + 0.6, w - 1.2, h - 1.2, (h - 1.2) / 2); g.clip(); g.fillStyle = f; rund(x0 + 0.6, y0 + 0.6, Math.max(l, 1.6), h - 1.2); if (weiss > 0) { g.fillStyle = `rgba(255,255,255,${weiss * 0.7})`; g.fillRect(x0, y0, w, h); } g.restore(); }
+    const k = 1 + puls * 0.12; g.save(); g.translate(x + 5, y + 4.7); g.scale(k * 0.95, k * 0.95); g.translate(-5, -5); g.lineCap = g.lineJoin = 'round'; g.lineWidth = voll ? 1.3 : 3; g.strokeStyle = 'rgba(30,18,10,.8)'; g.stroke(bild); if (voll) { g.fillStyle = hell; g.fill(bild); g.fillStyle = 'rgba(255,255,255,.4)'; g.beginPath(); g.ellipse(3, 2.8, 1.1, 0.8, -0.6, 0, 7); g.fill(); } else { g.lineWidth = 1.5; g.strokeStyle = hell; g.stroke(bild); } g.restore();
   }
 }

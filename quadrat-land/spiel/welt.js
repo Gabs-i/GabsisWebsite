@@ -3,7 +3,7 @@ import * as D from './daten.js';
 import { AUFTRAG_BYTES, KOPF, LICHT, PAAR, TEILE, K_VERB, K_PFLANZ, K_LAUB } from './netz.js';
 import { bunteStellen } from './farblicht.js';
 
-const G = 64, GM = 63;                              // Ringgitter, größer als der größte Ladebereich
+const G = 128, GM = 127, SICHTMAX = 32;                             // Ringgitter, größer als der größte Ladebereich
 export const schluessel = (cx, cz) => (cx + 1048576) * 2097152 + (cz + 1048576);
 export const ausSchluessel = k => [Math.floor(k / 2097152) - 1048576, k % 2097152 - 1048576];
 
@@ -22,7 +22,7 @@ class Chunk {
 export class Welt {
   constructor(grafik, arbeiterCode) {
     this.grafik = grafik; this.lichtStand = 0;         // zählt neue Netze, damit das farbige Licht nachzieht
-    const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
+    const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - ((navigator.hardwareConcurrency || 4) > 5 ? 2 : 1)));
     const url = URL.createObjectURL(new Blob([arbeiterCode], { type: 'text/javascript' }));
     this.arbeiter = []; this.last = new Int32Array(n);
     for (let i = 0; i < n; i++) { const a = new Worker(url); a.onmessage = e => this.antwort(i, e.data); a.onerror = e => { throw new Error('Worker: ' + e.message); }; this.arbeiter.push(a); }
@@ -31,9 +31,9 @@ export class Welt {
     this.wartend = [];                              // fertige Netze, die noch auf die GPU müssen
     this.gruppen = new Map(); this.gruppeNr = 0; this.eilt = false;
     this.kennung = 0; this.unterwegs = 0; this.geladen = 0; this.offen = false; this.sitzung = 0;
-    this.mx = 0; this.mz = 0; this.beiSetzen = null; this.beiInstrument = null;
+    this.mx = 0; this.mz = 0; this.beiSetzen = null; this.beiInstrument = null; this.beiStoff = null;
     // Ladereihenfolge: nach Abstand sortiert
-    const p = []; for (let z = -19; z <= 19; z++) for (let x = -19; x <= 19; x++) p.push([x, z, Math.hypot(x, z)]);
+    const p = []; const w = SICHTMAX + 3; for (let z = -w; z <= w; z++) for (let x = -w; x <= w; x++) p.push([x, z, Math.hypot(x, z)]);
     p.sort((a, b) => a[2] - b[2]);
     this.sx = Int8Array.from(p, q => q[0]); this.sz = Int8Array.from(p, q => q[1]); this.sd = Float32Array.from(p, q => q[2]);
     this.nNetz = 0; this.nGen = 0; this.sichtweite = 0;
@@ -42,14 +42,14 @@ export class Welt {
     this.ungespeichert = new Set();
     // Sichtbarkeitssuche
     this.sichtStempel = 1; this.sichtNeu = true; this.sichtOrt = -1;
-    this.besucht = new Uint8Array(G * G * 16); this.sQ = new Int32Array(160000);
+    this.besucht = new Uint8Array(G * G * 16); this.sQ = new Int32Array(330000); this.sofort = true; this.sDauer = 0; this.sZuletzt = 0; this.raeumen = true;
   }
   setzeSichtweite(r) {
     this.sichtweite = r;
     let a = 0, b = 0;
     while (a < this.sd.length && this.sd[a] <= r + 0.5) a++;
     while (b < this.sd.length && this.sd[b] <= r + 2) b++;
-    this.nNetz = a; this.nGen = b; this.offen = true; this.sichtNeu = true;
+    this.nNetz = a; this.nGen = b; this.offen = true; this.sichtNeu = true; this.raeumen = true;
   }
   oeffne(seed, aenderungen, fassung) {
     this.schliesse();
@@ -64,21 +64,26 @@ export class Welt {
   }
 
   chunkBei(cx, cz) {
-    const c = this.gitter[(cz & GM) << 6 | cx & GM];
+    const c = this.gitter[(cz & GM) << 7 | cx & GM];
     return c !== null && c.cx === cx && c.cz === cz ? c : null;
   }
   // Block mit Zusatzbits; außerhalb geladener Chunks fester Kernfels
   roh(x, y, z) {
     if (y < 0) return D.KERNFELS;
     if (y >= D.CH) return D.LUFT;
-    const cx = x >> 4, cz = z >> 4, c = this.gitter[(cz & GM) << 6 | cx & GM];
+    const cx = x >> 4, cz = z >> 4, c = this.gitter[(cz & GM) << 7 | cx & GM];
     if (c === null || !c.erzeugt || c.cx !== cx || c.cz !== cz) return D.KERNFELS;
     return c.bloecke[y << 8 | (z & 15) << 4 | x & 15];
   }
   // Zusatz eines Bauteils, -1 = hier steht keines
   zusatz(x, y, z) {
     if (y < 0 || y >= D.CH) return -1; const c = this.chunkBei(x >> 4, z >> 4); if (c === null || c.zusatz === null) return -1;
-    const s = c.zusatz.get(y << 8 | (z & 15) << 4 | x & 15); return s === undefined || (s & 63) === D.BETTSTOFF ? -1 : s;
+    const s = c.zusatz.get(y << 8 | (z & 15) << 4 | x & 15); return s === undefined || (s & 63) >= D.BETTSTOFF ? -1 : s;
+  }
+  // fließendes Wasser: Stufe 1-7, 0 = fallend, -1 = keines
+  flussstufe(x, y, z) {
+    if (y < 0 || y >= D.CH) return -1; const c = this.chunkBei(x >> 4, z >> 4); if (c === null || c.zusatz === null) return -1;
+    const s = c.zusatz.get(y << 8 | (z & 15) << 4 | x & 15); return s === undefined || (s & 63) !== D.WASSERSTOFF ? -1 : D.artVon(s);
   }
   // Farbe eines Bettes
   bettfarbe(x, y, z) { const c = y < 0 || y >= D.CH ? null : this.chunkBei(x >> 4, z >> 4), s = c === null || c.zusatz === null ? undefined : c.zusatz.get(y << 8 | (z & 15) << 4 | x & 15); return s !== undefined && (s & 63) === D.BETTSTOFF ? s >> 9 : D.TUERKIS; }
@@ -98,7 +103,7 @@ export class Welt {
     const cx = x >> 4, cz = z >> 4, c = this.chunkBei(cx, cz);
     if (c === null || !c.erzeugt) return;
     const i = y << 8 | (z & 15) << 4 | x & 15, alt = c.bloecke[i], b = v & 255;
-    if (alt === b && (v > 255 ? c.zusatz !== null && c.zusatz.get(i) === v >> 8 : true)) return;
+    if (alt === b && (v > 255 ? c.zusatz !== null && c.zusatz.get(i) === v >> 8 : c.zusatz === null || !c.zusatz.has(i))) return;
     c.bloecke[i] = b; if (v > 255) (c.zusatz ||= new Map()).set(i, v >> 8); else if (c.zusatz !== null) c.zusatz.delete(i);
     const k = schluessel(cx, cz);
     let m = this.aenderungen.get(k);
@@ -139,9 +144,10 @@ export class Welt {
     this.arbeiter[w].postMessage({ t: 'netz', cx: c.cx, cz: c.cz, k: c.kennung, s: this.sitzung, g: gruppe, buf, bau, alt: null }, [buf]);
   }
   fernAuftrag(m) { const w = this.waehleArbeiter(); this.last[w]++; this.arbeiter[w].postMessage(m); }
+  stoffAuftrag(w, m) { this.last[w]++; this.arbeiter[w].postMessage(m); }
   antwort(w, m) {
     if (m.t === 'instrument') { this.beiInstrument(m); return; }
-    this.last[w]--; if (m.t === 'fern') { this.fern(m); return; } this.unterwegs--;
+    this.last[w]--; if (m.t === 'stoffe') { this.beiStoff(w, m); return; } if (m.t === 'fern') { this.fern(m); return; } this.unterwegs--;
     const c = this.chunkBei(m.cx, m.cz), gilt = m.s === this.sitzung && c !== null && c.kennung === m.k;
     if (m.t === 'gen') {
       const b = new Uint8Array(m.buf);
@@ -164,7 +170,7 @@ export class Welt {
       c.licht.set(new Uint8Array(m.buf, KOPF, LICHT)); c.hatLicht = true;
       c.bunt = bunteStellen(c.zusatz); this.lichtStand++;
       this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1], c.kopf[K_PFLANZ], c.kopf[K_LAUB]);
-      c.laeuft = false; c.hatNetz = true; this.sichtNeu = true; this.grafik.deckt(c.cx, c.cz, true);
+      c.laeuft = false; c.hatNetz = true; this.sichtNeu = true; if (m.g) this.sofort = true; this.grafik.deckt(c.cx, c.cz, true);
       if (c.schmutzig) this.offen = true;
     }
     if (!m.alt && this.auftragVorrat.length < 24) this.auftragVorrat.push(m.buf);
@@ -183,7 +189,7 @@ export class Welt {
   aktualisiere(x, z, budget) {
     const mx = Math.floor(x) >> 4, mz = Math.floor(z) >> 4;
     if (mx !== this.mx || mz !== this.mz) {
-      this.mx = mx; this.mz = mz; this.offen = true; this.sichtNeu = true;
+      this.mx = mx; this.mz = mz; this.offen = true; this.sichtNeu = true; this.raeumen = true;
     }
     if (this.eilt) {                                // Blockänderungen zuerst, gemeinsam anzeigen
       this.eilt = false;
@@ -214,18 +220,19 @@ export class Welt {
   }
   planen(mx, mz) {
     const rand = this.sichtweite + 3.5;
-    for (let i = 0; i < this.gitter.length; i++) {
+    if (this.raeumen) for (let i = 0; i < this.gitter.length; i++) {
       const c = this.gitter[i];
       if (c !== null && Math.hypot(c.cx - mx, c.cz - mz) > rand) this.entlade(i);
     }
-    let rest = this.arbeiter.length * 3 - this.unterwegs, fertig = true;
+    if (this.raeumen) { this.raeumen = false; const frei = this.nGen >> 2; if (this.blockVorrat.length > frei + 60) this.blockVorrat.length = frei; if (this.chunkVorrat.length > frei + 60) this.chunkVorrat.length = frei; }   // nicht mehr Speicher aufheben als nötig
+    let rest = Math.min(this.arbeiter.length * 3 - this.unterwegs, 40 - this.wartend.length), fertig = true;   // nicht schneller bauen, als die Grafikkarte abnimmt
     for (let i = 0; i < this.nGen; i++) {
       const cx = mx + this.sx[i], cz = mz + this.sz[i];
       let c = this.chunkBei(cx, cz);
       if (c === null) {
         fertig = false;
         if (rest <= 0) break;
-        const platz = (cz & GM) << 6 | cx & GM;
+        const platz = (cz & GM) << 7 | cx & GM;
         if (this.gitter[platz]) this.entlade(platz);
         c = this.chunkVorrat.pop() || new Chunk();
         c.cx = cx; c.cz = cz; c.kennung = ++this.kennung; this.gitter[platz] = c;
@@ -251,17 +258,19 @@ export class Welt {
   // Sichtlinien laufen je Achse nur in eine Richtung, deshalb genügt Vorwärtsgehen; jede Eintrittsseite zählt einzeln.
   suche(kx, ky, kz) {
     const cx = Math.floor(kx) >> 4, cz = Math.floor(kz) >> 4, sy = Math.floor(ky) >> 4, ort = ((cx & 1023) << 15 | (cz & 1023) << 5) + sy;
-    if (!this.sichtNeu && ort === this.sichtOrt) return;
+    if (!this.sichtNeu && ort === this.sichtOrt) return; const t0 = performance.now();
+    if (ort === this.sichtOrt && !this.sofort && t0 - this.sZuletzt < this.sDauer * 14) return;   // beim Laden weiter Umgebung nicht in jedem Bild neu suchen
+    this.sofort = false;
     this.sichtNeu = false; this.sichtOrt = ort;
     const st = ++this.sichtStempel, q = this.sQ, bes = this.besucht, R = this.sichtweite + 1;
     bes.fill(0);
     let a = 0, e = 0;
-    // Eintrag: dx+32 | dz+32 | s | Eintrittsseite (6 = Start)
-    if (sy >= TEILE) { for (let i = 0; i < this.nNetz; i++) { const dx = this.sx[i], dz = this.sz[i]; bes[((cz + dz & GM) << 6 | cx + dx & GM) << 4 | TEILE - 1] = 4; q[e++] = dx + 32 | dz + 32 << 6 | TEILE - 1 << 12 | 2 << 16; } }
-    else q[e++] = 32 | 32 << 6 | Math.max(0, sy) << 12 | 6 << 16;
+    // Eintrag: dx+64 | dz+64 | s | Eintrittsseite (6 = Start)
+    if (sy >= TEILE) { for (let i = 0; i < this.nNetz; i++) { const dx = this.sx[i], dz = this.sz[i]; bes[((cz + dz & GM) << 7 | cx + dx & GM) << 4 | TEILE - 1] = 4; q[e++] = dx + 64 | dz + 64 << 7 | TEILE - 1 << 14 | 2 << 18; } }
+    else q[e++] = 64 | 64 << 7 | Math.max(0, sy) << 14 | 6 << 18;
     const sy0 = Math.max(0, sy);
     while (a < e) {
-      const w = q[a++], dx = (w & 63) - 32, dz = (w >> 6 & 63) - 32, s = w >> 12 & 15, ein = w >> 16;
+      const w = q[a++], dx = (w & 127) - 64, dz = (w >> 7 & 127) - 64, s = w >> 14 & 15, ein = w >> 18;
       const c = this.chunkBei(cx + dx, cz + dz);
       let verb = 0x7fff;
       if (c !== null && c.hatNetz) {
@@ -275,10 +284,11 @@ export class Welt {
         else if (d === 2) { if (s < sy0 || sy >= TEILE) continue; ns++; } else if (d === 3) { if (s > sy0) continue; ns--; }
         else if (d === 4) { if (dz < 0) continue; nz++; } else { if (dz > 0) continue; nz--; }
         if (ns < 0 || ns >= TEILE || nx * nx + nz * nz > R * R) continue;
-        const i = ((cz + nz & GM) << 6 | cx + nx & GM) << 4 | ns, seite = d ^ 1;
+        const i = ((cz + nz & GM) << 7 | cx + nx & GM) << 4 | ns, seite = d ^ 1;
         if (bes[i] >> seite & 1) continue;
-        bes[i] |= 1 << seite; q[e++] = nx + 32 | nz + 32 << 6 | ns << 12 | seite << 16;
+        bes[i] |= 1 << seite; q[e++] = nx + 64 | nz + 64 << 7 | ns << 14 | seite << 18;
       }
     }
+    this.sZuletzt = performance.now(); this.sDauer = this.sZuletzt - t0;
   }
 }

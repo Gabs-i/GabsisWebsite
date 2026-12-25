@@ -12,8 +12,8 @@ function zufallsgeber(seed) {
 }
 
 class Kachel {
-  constructor(seed) { this.d = new Uint8ClampedArray(T * T * 4); this.r = zufallsgeber(seed); }
-  px(x, y, c, a = 255) { const i = ((y & 31) * T + (x & 31)) * 4, d = this.d; d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = a; }
+  constructor(seed) { this.d = new Uint8ClampedArray(T * T * 4); this.r = zufallsgeber(seed); this.fein = null; }   // fein: Zeichenfläche mit vierfacher Auflösung für das moderne Texturpaket
+  px(x, y, c, a = 255) { const i = ((y & 31) * T + (x & 31)) * 4, d = this.d; if (this.fein !== null) this.fein.grob(i >> 2); d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = a; }
   hell(x, y, f) { const i = ((y & 31) * T + (x & 31)) * 4, d = this.d; d[i] *= f; d[i + 1] *= f; d[i + 2] *= f; }
   misch(x, y, c, t) { const i = ((y & 31) * T + (x & 31)) * 4, d = this.d; for (let k = 0; k < 3; k++) d[i + k] += (c[k] - d[i + k]) * t; }
   alle(f) { for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) f(x, y); return this; }
@@ -317,6 +317,7 @@ for (let i = 0; i < RISSZAHL; i++) MALER['riss' + i] = k => {
 // Pflanzen: durchsichtiger Grund in Blattfarbe, damit die Ränder auch von weitem sauber bleiben
 function leerbild(k, farbe) { k.alle((x, y) => k.px(x, y, farbe, 0)); }
 function halm(k, x, unten, hoch, neigung, farben, breit = 2) {
+  if (k.fein !== null) { k.fein.halm(x, unten, hoch, neigung, farben, breit); return; }
   for (let j = 0; j < hoch; j++) {
     const t = j / hoch, xx = Math.round(x + neigung * t * t), y = unten - j; if (y < 0) break;
     const c = farben[Math.min(farben.length - 1, Math.floor(t * farben.length))], b = t > 0.72 ? 1 : breit;
@@ -331,9 +332,10 @@ function blumen(k, stiele, kopf, blaetter, breit = 1, ton = [[70, 116, 50], [90,
   for (const [x, h, n] of stiele) kopf(k, x + n, 31 - h, n);
 }
 function bluete(k, mx, my, r, farben, mitte, blaetter) {
+  if (k.fein !== null) { k.fein.bluete(mx, my, r, farben, mitte, blaetter); return; }
   for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const d = Math.hypot(x, y), w = Math.atan2(y, x); if (d > r * (0.8 + 0.28 * Math.cos(w * blaetter)) + 0.35 || my + y < 0) continue; k.px(mx + x, my + y, d < r * 0.36 ? mitte : farben[Math.cos(w * blaetter) > 0.1 ? 0 : 1]); if (y > 1) k.hell(mx + x, my + y, 0.9); }
 }
-function glocke(k, x, y, b, h, farbe, spitze) { for (let j = 0; j < h; j++) { const w = j === 0 ? 0 : j === h - 1 ? b + 1 : b; for (let i = -w; i <= w; i++) if (y + j >= 0) { k.px(x + i, y + j, j === h - 1 && (i & 1) === 0 ? spitze : farbe); if (i === w && w) k.hell(x + i, y + j, 0.88); } } }
+function glocke(k, x, y, b, h, farbe, spitze) { if (k.fein !== null) { k.fein.glocke(x, y, b, h, farbe, spitze); return; } for (let j = 0; j < h; j++) { const w = j === 0 ? 0 : j === h - 1 ? b + 1 : b; for (let i = -w; i <= w; i++) if (y + j >= 0) { k.px(x + i, y + j, j === h - 1 && (i & 1) === 0 ? spitze : farbe); if (i === w && w) k.hell(x + i, y + j, 0.88); } } }
 Object.assign(MALER, {
   moos_bruchstein: k => {
     MALER.bruchstein(k); const n = k.rausch(5), m = k.rausch(10);
@@ -389,20 +391,21 @@ Object.assign(MALER, naturMaler({ F, HOLZ, MALER, steine, bretter, rinde, schnit
 Object.assign(MALER, nutzMaler({ F, MALER, bretter, leerbild, halm, blumen }));
 Object.assign(MALER, bauMaler(MALER));
 for (const n of BUESCHEL) MALER[n + '_b'] = k => bueschel(k, MALER[n], n.endsWith('nadeln') || n === 'wacholder' || n === 'latsche');
+// Eine einzelne Kachel malen; mit fein landen Halme, Blüten und Punkte in vierfacher Auflösung dort
+export function maleKachel(i, fein = null) {
+  const name = KACHELN[i], k = new Kachel(name.startsWith('riss') ? 77 : 1000 + i * 31); k.fein = fein; MALER[name](k); const g = helligkeit(name);
+  if (g !== 1) for (let j = 0; j < k.d.length; j += 4) for (let c = 0; c < 3; c++) k.d[j + c] = 255 * (k.d[j + c] / 255) ** g;
+  return k.d;
+}
 export function baueKacheln() {
   const aus = new Uint8Array(KACHELN.length * T * T * 4);
-  KACHELN.forEach((name, i) => {
-    const k = new Kachel(name.startsWith('riss') ? 77 : 1000 + i * 31);
-    MALER[name](k); const g = helligkeit(name);
-    if (g !== 1) for (let j = 0; j < k.d.length; j += 4) for (let c = 0; c < 3; c++) k.d[j + c] = 255 * (k.d[j + c] / 255) ** g;
-    aus.set(k.d, i * T * T * 4);
-  });
+  KACHELN.forEach((name, i) => aus.set(maleKachel(i), i * T * T * 4));
   return aus;
 }
 // Aufhellung je Kachel: Hochzahl unter 1 hebt vor allem dunkle Töne
 const DUNKLES = ['tiefenschiefer', 'basalt_oben', 'basalt_seite', 'tuffstein', 'kohleerz', 'kernfels'], GEMAUERT = ['bruchstein', 'moos_bruchstein', 'algenstein', 'andesit', 'steinziegel', 'ofen_vorn', 'ofen_seite', 'ofen_oben'];
 const BODENTON = ['erde', 'grobe_erde', 'torf', 'schlamm', 'podsol_oben', 'podsol_seite', 'gras_seite', 'gras_oben', 'acker', 'acker_nass', 'acker_seite', 'dunkler_sand', 'moos', 'flusskiesel', 'kies'];
-function helligkeit(n) {
+export function helligkeit(n) {
   if (n.startsWith('ziegel_')) return helligkeit({ moos: 'steinziegel', basalt: 'basalt_oben' }[n.slice(7)] || n.slice(7));
   if (n.startsWith('riss') || ['wasser', 'fackel', 'herz', 'funke', 'weiss', 'rot'].includes(n)) return 1;
   return DUNKLES.includes(n) ? 0.66 : GEMAUERT.includes(n) ? 0.8 : BODENTON.includes(n) ? 0.76 : /laub|nadeln/.test(n) ? 0.66 : /liane|_rinde|_bretter|_schnitt|truhe|werkbank|gras|bett_|wolle_|^tuer_|^klappe_/.test(n) ? 0.78 : 0.9;
@@ -462,8 +465,9 @@ const FELLMALER = {
 function federn(k, f) { k.alle((x, y) => { if (((x + (y >> 2 & 1) * 3) % 6 === 0) || (y % 4 === 3 && (x + (y >> 2 & 1) * 3) % 6 < 2)) k.hell(x, y, f); }); }
 function schuppen(k, farbe) { k.alle((x, y) => { k.px(x, y, farbe); k.hell(x, y, 0.93 + k.r() * 0.14); if ((x + (y >> 1 & 1) * 2) % 4 === 0 && y % 2) k.hell(x, y, 0.86); }); }
 function punkte(k, farbe, zahl) { for (let i = 0; i < zahl; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0; k.px(x, y, farbe); if (k.r() < 0.5) k.px(x + 1, y, farbe); } }
+export function maleFell(i) { const k = new Kachel(5000 + i * 17); FELLMALER[FELLE[i]](k); return k.d; }
 export function baueFelle() {
   const aus = new Uint8Array(FELLE.length * T * T * 4);
-  FELLE.forEach((name, i) => { const k = new Kachel(5000 + i * 17); FELLMALER[name](k); aus.set(k.d, i * T * T * 4); });
+  FELLE.forEach((name, i) => aus.set(maleFell(i), i * T * T * 4));
   return aus;
 }

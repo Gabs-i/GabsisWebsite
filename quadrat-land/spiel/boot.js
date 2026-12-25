@@ -2,6 +2,8 @@
 import * as D from './daten.js';
 import { Netz, eins, schiebe, skaliere, drehX, drehY, drehZ, kopiere } from './raum.js';
 import { bewege, strahlKasten, frei } from './physik.js';
+import { nassBei, stroemung } from './wasser.js';
+const strom = [0, 0];
 
 const B = 0.62, H = 0.5, PI2 = Math.PI * 2, klemme = (v, a, b) => v < a ? a : v > b ? b : v;
 export const SITZTIEFE = 0.39;                      // so weit liegen die Füße der Figur beim Sitzen unter dem Boot
@@ -40,14 +42,14 @@ export class Boote {
   schritt(dt, welt, steuer) {
     for (const b of this.liste) {
       if (!welt.bereit(Math.floor(b.x), Math.floor(b.z))) continue; b.uhr += dt; if (b.getroffen > 0) b.getroffen -= dt;
-      const ix = Math.floor(b.x), iz = Math.floor(b.z), nassBei = y => D.NASS[welt.roh(ix, Math.floor(y), iz)] === 1, meins = steuer.boot === b, warNass = b.nass; b.nass = nassBei(b.y + 0.05) || nassBei(b.y - 0.12);
-      if (!meins && !b.stoss && b.nass && Math.abs(b.vx) + Math.abs(b.vz) + Math.abs(b.vy) < 0.002 && b.ruht > 1) { b.ruht += dt; if (b.ruht < 3) continue; b.ruht = 1.5; } else b.ruht += dt;
+      const ix = Math.floor(b.x), iz = Math.floor(b.z), nass = y => nassBei(welt, b.x, y, b.z), zieht = stroemung(welt, ix, Math.floor(b.y - 0.05), iz, strom), meins = steuer.boot === b, warNass = b.nass; b.nass = nass(b.y + 0.05) || nass(b.y - 0.12);
+      if (!meins && !b.stoss && !zieht && b.nass && Math.abs(b.vx) + Math.abs(b.vz) + Math.abs(b.vy) < 0.002 && b.ruht > 1) { b.ruht += dt; if (b.ruht < 3) continue; b.ruht = 1.5; } else b.ruht += dt;
       const s = Math.sin(b.gier), c = Math.cos(b.gier); let vor = meins ? steuer.vor : 0, quer = meins ? steuer.quer : 0;
       b.dreh += ((-quer * (b.nass ? 1.75 : 0.5) * (vor < 0 ? -1 : 1)) - b.dreh) * Math.min(1, dt * 3.2); b.gier = (b.gier + b.dreh * dt) % PI2;
       const entlang = -s * b.vx - c * b.vz, seit = c * b.vx - s * b.vz, zug = vor > 0 ? 0.55 + 0.9 * Math.max(0, Math.sin(b.links)) : 1;   // jeder Ruderschlag schiebt an
       const zielV = b.nass ? vor > 0 ? 6.6 * zug : vor < 0 ? -2.4 : quer ? 0.9 : 0 : vor * 0.7, v = entlang + (zielV - entlang) * Math.min(1, dt * (b.nass ? (vor ? 1.5 : 0.55) : 6)), u = seit * (1 - Math.min(1, dt * (b.nass ? 3 : 8)));
-      b.vx = -s * v + c * u; b.vz = -c * v - s * u;
-      if (b.nass) { let o = Math.floor(b.y - 0.12); while (D.NASS[welt.roh(ix, o + 1, iz)] && o < D.CH) o++; const soll = o + 0.9 - 0.12 + Math.sin(b.uhr * 1.6) * 0.015; b.vy += ((soll - b.y) * 24 - b.vy * 6) * Math.min(dt, 0.05); b.vy = klemme(b.vy, -3, 3); } else b.vy = Math.max(-30, b.vy - 22 * dt);
+      b.vx = -s * v + c * u; b.vz = -c * v - s * u; if (zieht && b.nass) { b.vx += strom[0] * dt * 3; b.vz += strom[1] * dt * 3; }
+      if (b.nass) { let o = Math.floor(b.y - 0.12); while (D.NASS[welt.roh(ix, o + 1, iz)] && o < D.CH) o++; const h = welt.flussstufe(ix, o, iz), soll = o + (h > 0 ? h * 0.109375 + 0.02 : 0.9) - 0.12 + Math.sin(b.uhr * 1.6) * 0.015; b.vy += ((soll - b.y) * 24 - b.vy * 6) * Math.min(dt, 0.05); b.vy = klemme(b.vy, -3, 3); } else b.vy = Math.max(-30, b.vy - 22 * dt);
       const vx0 = b.vx, vz0 = b.vz, tempo = Math.hypot(vx0, vz0); bewege(welt, b, dt);
       if (b.stoss && tempo > 2.6) this.klang.stoff('bruch', 'holz', b.x, b.y, b.z, Math.min(0.7, tempo * 0.09)); if (b.nass && !warNass && b.vy < -2) { this.splitter.platsch(b.x, b.y + 0.2, b.z, 230, 1); this.klang.bei('platsch', b.x, b.y, b.z, 0.6); }
       // Ruder: beide beim Vorwärtsfahren, eins beim Wenden

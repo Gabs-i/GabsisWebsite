@@ -1,7 +1,7 @@
 // Landschaft nach österreichischem Vorbild (Fassung 4): Höhenstufen vom Auwald bis zum Gletscher, Bergbäche, Bergseen,
 // heimische Bäume, Totholz und Bewuchs. Alles rein aus dem Seed, jeder Chunk unabhängig berechenbar.
 import * as D from './daten.js';
-import { Generator, hash, zufall, stufe, mix, tri, R, W, WALD, BERGE, SCHNEEGEBIET, SEE, MOOR, WEITE, HUEGEL, ALPEN, GLETSCHER, FICHTENWALD, SEICHT, BUCHENWALD, MISCHWALD, AUWALD, BERGWALD, ALM, FOEHRENWALD, STEPPE, STREUOBST } from './welt-gen.js';
+import { Generator, Rauschen, hash, zufall, stufe, mix, tri, R, W, WALD, BERGE, SCHNEEGEBIET, SEE, MOOR, WEITE, HUEGEL, ALPEN, GLETSCHER, FICHTENWALD, SEICHT, BUCHENWALD, MISCHWALD, AUWALD, BERGWALD, ALM, FOEHRENWALD, STEPPE, STREUOBST } from './welt-gen.js';
 
 const M = D.MEER, OBEN = 250;                       // Blöcke nie höher als OBEN
 // Baumarten
@@ -47,8 +47,8 @@ const BEWUCHS = {
 const AUF_KAHL = new Set([D.STEINCHEN, D.ZWEIGE, D.MOOSTEPPICH, D.LAUBDECKE]);
 
 export class Landschaft extends Generator {
-  constructor(seed) {
-    super(seed, 4); this.schneegrenze = 138; this.hf = 0; this.auen = 0; this.kalk = false; this.steppe = 0; this.alm = 0; this.oben = OBEN; this.lagen = D.CH / 4 + 1;
+  constructor(seed, fassung = 5) {
+    super(seed, 4); this.wild = fassung >= 5; this.f = []; if (this.wild) for (let i = 0; i < 10; i++) this.f.push(new Rauschen(hash(this.seed, i, 211, 57))); this.schneegrenze = 138; this.hf = 0; this.auen = 0; this.kalk = false; this.steppe = 0; this.alm = 0; this.oben = OBEN; this.lagen = D.CH / 4 + 1;
     for (const n of ['g1', 'g2', 'g3', 'g4']) this[n] = new Float32Array(25 * this.lagen);
     this.ww = new Int16Array(W * W); this.h0 = new Int16Array(W * W); this.aa = new Uint8Array(W * W); this.fall = new Int16Array(W * W);
     this.quellen = new Map(); this.seen = new Map(); this.staemme = []; this.kk = new Uint8Array(W * W);
@@ -75,22 +75,34 @@ export class Landschaft extends Generator {
       h = mix(h, g, alp);
     }
     // Flüsse: im Gebirge breite Trogtäler, im Flachland Auen
-    const kx = 26 * n[5].z2(x / 110, z / 110), kz = 26 * n[5].z2(x / 110 + 70, z / 110 + 30), fluss = Math.abs(n[6].z2((x + kx) / 640, (z + kz) / 640)), weite = 0.05 + 0.1 * berg + 0.1 * alp;
+    let kx = 26 * n[5].z2(x / 110, z / 110), kz = 26 * n[5].z2(x / 110 + 70, z / 110 + 30), fluss = 0, bett = 0, seite = 0; const weite = 0.05 + 0.1 * berg + 0.1 * alp, f = this.f;
+    if (this.wild) {                                 // jeder Abschnitt anders: mal fast gerade, mal verschlungen, mal eng, mal breit
+      const lust = stufe(-0.35, 0.4, f[0].z2(x / 460, z / 460)), a = 0.25 + 1.7 * lust, c = 3 + 17 * lust;
+      kx = kx * a + c * f[1].z2(x / 43, z / 43) + 4 * f[2].z2(x / 16, z / 16); kz = kz * a + c * f[1].z2(x / 43 + 60, z / 43 + 20) + 4 * f[2].z2(x / 16 + 50, z / 16 + 50);
+      const lauf = n[6].z2((x + kx) / 640, (z + kz) / 640), eng = f[3].z2(x / 290, z / 290); fluss = Math.abs(lauf) / (1 + 0.75 * f[3].z2(x / 380 + 50, z / 380));
+      if (fluss < 0.3) {
+        const schief = 0.55 * f[4].z2(x / 120, z / 120) * (lauf > 0 ? 1 : -1);   // ein Ufer steil, das andere flach
+        const breit = Math.max(0.4, 0.95 + 0.95 * eng + 0.4 * f[3].z2(x / 71 + 9, z / 71)); bett = Math.abs(lauf) * (1 + schief) / breit + 0.0045 * f[2].z2(x / 9 + 90, z / 9);
+        const ab = 0.075 * stufe(0.08, 0.5, f[5].z2(x / 230, z / 230)); if (ab > 0) seite = 1 - stufe(0.004, 0.013, Math.abs(lauf - ab) + 0.003 * f[2].z2(x / 11, z / 11));   // Seitenarm, der sich abzweigt und wieder einmündet
+        if (bett < 0) bett = 0;
+      } else bett = 1;
+    } else bett = fluss = Math.abs(n[6].z2((x + kx) / 640, (z + kz) / 640));
     grund = h;
     if (alp > 0) {
       gletscher = stufe(0.14, 0.32, n[19].z2(x / 420, z / 420)) * stufe(0.75, 1, alp) * stufe(0.09, 0.17, fluss);
       if (gletscher > 0) h = Math.max(h, mix(90, 157 + 18 * n[19].z2(x / 180 + 50, z / 180) + 1.6 * n[2].z2(x / 26 + 5, z / 26), gletscher));
     }
-    if (fluss < weite) { const t = stufe(0.24, 1, (fluss - 0.014) / (weite - 0.014)), b = 50.4 + 1.4 * mittelR; h = mix(Math.min(h, b), h, t); grund = Math.min(grund, h); }
+    if (fluss < weite) { const t = stufe(0.24, 1, (fluss - 0.014) / (weite - 0.014)), b = 50.4 + 1.4 * mittelR + (this.wild ? 2.6 * f[6].z2(x / 47, z / 47) + 1.3 * klein : 0); h = mix(Math.min(h, b), h, t); grund = Math.min(grund, h); }
     const imTal = 1 - Math.max(berg * 0.6, alp) * stufe(weite * 0.5, weite * 0.85, fluss);
-    const see = stufe(0.46, 0.6, n[7].z2(x / 310, z / 310)) * imTal; if (see > 0) h = mix(h, 34.5 + 2 * n[2].z2(x / 30, z / 30), see);
-    const gross = stufe(0.45, 0.6, n[12].z2(x / 760, z / 760) + 0.1 * n[12].z2(x / 85 + 60, z / 85)) * nieder * (1 - see);
+    let ux = x, uz = z; if (this.wild) { ux += 58 * f[9].z2(x / 118, z / 118) + 17 * f[1].z2(x / 37 + 30, z / 37); uz += 58 * f[9].z2(x / 118 + 40, z / 118 + 80) + 17 * f[1].z2(x / 37 + 90, z / 37 + 10); }   // Buchten und Landzungen statt glatter Ufer
+    const see = stufe(0.46, 0.6, n[7].z2(ux / 310, uz / 310)) * imTal; if (see > 0) h = mix(h, 34.5 + 2 * n[2].z2(x / 30, z / 30), see);
+    const gross = stufe(0.45, 0.6, n[12].z2(ux / 760, uz / 760) + 0.1 * n[12].z2(x / 85 + 60, z / 85)) * nieder * (1 - see);
     if (gross > 0) h = mix(h, 35.5 + 3 * n[2].z2(x / 34 + 80, z / 34) + 17 * stufe(0.4, 0.7, n[12].z2(x / 58 + 20, z / 58 + 20)), gross);
-    const moor = stufe(0.24, 0.36, n[14].z2(x / 480, z / 480) + 0.08 * n[14].z2(x / 70 + 30, z / 70)) * nieder * (1 - gross) * (1 - see) * stufe(-0.4, -0.3, klima) * (1 - stufe(0.12, 0.2, klima));
+    const moor = stufe(0.24, 0.36, n[14].z2(ux / 480, uz / 480) + 0.08 * n[14].z2(x / 70 + 30, z / 70)) * nieder * (1 - gross) * (1 - see) * stufe(-0.4, -0.3, klima) * (1 - stufe(0.12, 0.2, klima));
     if (moor > 0) h = mix(h, 46.4 + 2.5 * n[14].z2(x / 15 + 9, z / 15) + 1.2 * n[2].z2(x / 48 + 11, z / 48), moor);
     const steppe = stufe(0.16, 0.24, klima) * (1 - stufe(0.0, 0.08, feucht)) * nieder * (1 - moor);
     if (steppe > 0) h += steppe * 6 * stufe(0.22, 0.5, n[23].z2(x / 76, z / 58));   // Binnendünen
-    const schilf = stufe(steppe > 0.5 ? 0.16 : 0.37, steppe > 0.5 ? 0.3 : 0.49, n[20].z2(x / 250, z / 250) + 0.07 * n[20].z2(x / 24 + 9, z / 24)) * nieder * (1 - gross) * (1 - see) * (1 - moor) * stufe(0.05, 0.08, fluss);
+    const schilf = stufe(steppe > 0.5 ? 0.16 : 0.37, steppe > 0.5 ? 0.3 : 0.49, n[20].z2(ux / 250, uz / 250) + 0.07 * n[20].z2(x / 24 + 9, z / 24)) * nieder * (1 - gross) * (1 - see) * (1 - moor) * stufe(0.05, 0.08, fluss);
     if (schilf > 0) h = mix(h, 45 + 1.3 * n[20].z2(x / 17 + 40, z / 17), Math.min(1, schilf * 1.9));
     // Auen: nasses Tiefland am Fluss mit Altarmen, Tümpeln und kleinen Inseln
     const auen = (1 - stufe(0.05, 0.1, fluss + 0.04 * n[13].z2(x / 95, z / 95))) * (1 - alp) * (1 - 0.7 * berg) * (1 - gross) * (1 - see) * (1 - moor) * (1 - steppe * 0.6) * stufe(-0.2, -0.02, n[22].z2(x / 760 + 33, z / 760));
@@ -99,11 +111,20 @@ export class Landschaft extends Generator {
     // Wiesenbäche im Flachland
     const bx = (x + kx * 0.8) / 190 + 60, bz = (z + kz * 0.8) / 190, b0 = n[21].z2(bx, bz); let bach = 99;
     if (nieder > 0 && Math.abs(b0) < 0.2) bach = Math.abs(b0) / Math.max(0.0032, Math.hypot(n[21].z2(bx + 0.03, bz) - b0, n[21].z2(bx, bz + 0.03) - b0) / 5.7);   // Abstand zur Bachmitte in Blöcken, damit Bäche überall schmal bleiben
-    const rinne = (1 - stufe(1.7, 9.5, bach)) * nieder * (1 - gross) * (1 - see) * (1 - moor) * (1 - auen) * (1 - stufe(57, 66, h));
-    if (rinne > 0 && h > 44) h = mix(h, 43.8, rinne);
-    if (fluss < 0.024) h = mix(Math.min(h, 40.5 + 1.2 * mittelR), h, stufe(0.009, 0.024, fluss));   // Flussbett
+    const schmal = this.wild ? 1.6 + 1.9 * f[7].z2(x / 58, z / 58) + 0.9 * f[2].z2(x / 13 + 30, z / 13) : 1.7;   // Bäche: Rinnsal, Gumpen, Tümpel
+    const rinne = (1 - stufe(schmal, 9.5 + (schmal - 1.7) * 2, bach)) * (this.wild ? stufe(-0.3, -0.12, f[7].z2(x / 420 + 40, z / 420)) : 1) * nieder * (1 - gross) * (1 - see) * (1 - moor) * (1 - auen) * (1 - stufe(57, 66, h));
+    if (rinne > 0 && h > 44) h = mix(h, this.wild ? 43.6 + 1.7 * f[6].z2(x / 23 + 70, z / 23) : 43.8, rinne);
+    if (!this.wild) { if (fluss < 0.024) h = mix(Math.min(h, 40.5 + 1.2 * mittelR), h, stufe(0.009, 0.024, fluss)); }   // Flussbett
+    else if (bett < 0.03 || seite > 0) {
+      if (seite > 0) h = mix(h, Math.min(h, 43.9 + 1.6 * f[6].z2(x / 21, z / 21)), seite * (1 - gross));
+      if (bett < 0.03) {                             // tiefe Gumpen, seichte Furten, Kiesbänke und Inseln
+        let grundbett = 40.6 + 4.8 * f[6].z2(x / 36 + 20, z / 36) + 1.1 * mittelR; const bank = f[8].z2(x / 31, z / 31) + 0.35 * f[2].z2(x / 12 + 70, z / 12);
+        const kies = stufe(0.2, 0.52, bank + 0.12 * alp) * stufe(0.0025, 0.0065, bett + 0.002 * f[8].z2(x / 150 + 30, z / 150)); if (kies > 0) grundbett = mix(Math.min(grundbett, 45.4), 47.3 + 1.3 * klein, kies);
+        h = mix(Math.min(h, grundbett), h, stufe(0.011, 0.027, bett));
+      }
+    }
     h = h < 30 ? 30 : h > OBEN - 4 ? OBEN - 4 : h; this.hf = h; h = Math.round(h);
-    this.h = h; this.temp = klima; this.berg = berg; this.fluss = fluss; this.alp = alp; this.auen = auen; this.steppe = steppe; this.alm = alm; this.eis = Math.min(h, Math.round(grund)); this.kalk = n[13].z2(vx / 1100 + 20, vz / 1100) > -0.03;
+    this.h = h; this.temp = klima; this.berg = berg; this.fluss = bett; this.alp = alp; this.auen = auen; this.steppe = steppe; this.alm = alm; this.eis = Math.min(h, Math.round(grund)); this.kalk = n[13].z2(vx / 1100 + 20, vz / 1100) > -0.03;
     this.bach = h < M && (rinne > 0.8 || (auen > 0.4 && arm < 0.06));
     const grenze = 136 + 9 * n[2].z2(x / 90 + 60, z / 90), licht = n[24].z2(vx / 720 + 70, vz / 720);
     let b;
@@ -172,7 +193,7 @@ export class Landschaft extends Generator {
       const l = this.quelle(qx, qz); if (l === null) continue;
       const teich = l.length % 3 === 0;             // endet im Gelände: dort sammelt sich ein Tümpel
       for (let p = 0, n = l.length - l.length % 3, vor = l[2]; p < n; p += 3) {
-        const x = l[p] - ox, z = l[p + 1] - oz, sp = l[p + 2], letzter = teich && p === n - 3, r = letzter ? 4 : p > 120 ? 1.5 : 1.1, war = vor; vor = sp; if (x < -6 || z < -6 || x > W + 5 || z > W + 5) continue;
+        const x = l[p] - ox, z = l[p + 1] - oz, sp = l[p + 2], letzter = teich && p === n - 3, r = letzter ? 4 : !this.wild ? (p > 120 ? 1.5 : 1.1) : Math.max(0.6, Math.min(3, (p > 120 ? 1.5 : 1.1) + 1.7 * this.f[9].z2(l[p] / 13, l[p + 1] / 13))), war = vor; vor = sp; if (x < -6 || z < -6 || x > W + 5 || z > W + 5) continue;
         const k = Math.ceil(r + 1.2);
         for (let dz = -k; dz <= k; dz++) for (let dx = -k; dx <= k; dx++) {
           const a = x + dx, c = z + dz; if (a < 0 || c < 0 || a >= W || c >= W) continue; const i = c * W + a, d = Math.hypot(dx, dz); if (aa[i] === 3 || (aa[i] === 0 && hh[i] < M)) continue;
@@ -254,6 +275,7 @@ export class Landschaft extends Generator {
     const o = this.o, kalk = this.kk[i] === 1, fels = kalk ? D.KALKSTEIN : D.GNEIS, an = this.aa[i], berg = biom === ALPEN || biom === GLETSCHER || biom === BERGWALD || biom === ALM || biom === BERGE;
     o[0] = D.GRAS; o[1] = D.ERDE; o[2] = 4; o[3] = berg ? fels : D.STEIN; o[4] = berg ? 46 : 0;
     if (an === 1 || an === 3) { o[0] = o[1] = fleck > 0.2 ? D.KIES : fleck < -0.22 ? D.GEROELL : D.FLUSSKIESEL; o[2] = 3; return; }
+    if (this.wild && h >= M && h <= M + 2 && this.ff[i] & 1 && biom !== MOOR && fleck > -0.28) { o[0] = o[1] = flur > 0.22 ? D.KIES : flur < -0.3 && !berg ? D.SAND : D.FLUSSKIESEL; o[2] = 3; return; }   // Kiesbänke
     if (an === 2 && h <= spiegel + 1) { o[0] = o[1] = flur > 0.05 ? D.FLUSSKIESEL : biom === ALM || biom === BERGWALD ? D.ALMRASEN : fleck > 0 ? D.GEROELL : D.MOOSBLOCK; if (o[1] === D.ALMRASEN || o[1] === D.MOOSBLOCK) o[1] = D.ERDE; o[2] = 3; if (flur > -0.1) return; }
     if (biom === GLETSCHER) { o[0] = fleck > -0.05 ? D.SCHNEE : flur > 0 ? D.PACKEIS : D.EIS; o[1] = D.PACKEIS; return; }
     if (h < M) {
@@ -436,7 +458,7 @@ export class Landschaft extends Generator {
       if (h < spiegel) {
         if (biom === SCHNEEGEBIET || !D.HALT[b] || out[da] !== D.WASSER) continue;
         const wiese = n[15].z2(wx / 14, wz / 14), tief = spiegel - h, auf = spiegel + 1 << 8 | col; if (this.aa[i] === 1) continue;
-        const halm = n[15].z2(wx / 19 + 60, wz / 19), dicht = biom === SEICHT ? 0.85 * stufe(-0.2, 0.05, halm) : biom === SEE || biom === MOOR || biom === AUWALD ? 0.8 * stufe(0.08, 0.26, halm) : this.ff[i] & 1 ? 0 : 0.5 * stufe(0.2, 0.36, halm);
+        const halm = n[15].z2(wx / 19 + 60, wz / 19), dicht = this.wild ? (biom === SEICHT ? 0.6 * stufe(0.02, 0.34, halm) : biom === SEE || biom === MOOR || biom === AUWALD ? 0.5 * stufe(0.16, 0.42, halm) : this.ff[i] & 1 ? 0 : 0.4 * stufe(0.22, 0.42, halm)) : biom === SEICHT ? 0.85 * stufe(-0.2, 0.05, halm) : biom === SEE || biom === MOOR || biom === AUWALD ? 0.8 * stufe(0.08, 0.26, halm) : this.ff[i] & 1 ? 0 : 0.5 * stufe(0.2, 0.36, halm);
         if (tief === 1 && spiegel === M && out[auf] === D.LUFT && zufall(s, wx, 7, wz) < dicht) { const a = n[24].z2(wx / 15 + 5, wz / 15) > 0.24 ? D.ROHRKOLBEN : D.SCHILF; out[auf] = a; out[auf + 256] = D.OBERTEIL[a]; continue; }
         if (b !== D.ALGENSTEIN && w < 0.05 + 0.4 * stufe(0.1, 0.45, wiese)) { if (tief >= 3 && zufall(s, wx, 2, wz) < 0.45) { out[da] = D.SEEGRAS_HOCH; out[da + 256] = D.SEEGRAS_HOCH | D.OBEN; } else if (tief >= 2 || w < 0.05) out[da] = D.SEEGRAS_NIEDRIG; }
         const ruhig = biom === MOOR || biom === AUWALD || biom === SEICHT || (biom === SEE && tief < 5); if (!ruhig || this.ff[i] & 1 || tief > 5 || out[auf] !== D.LUFT) continue;
@@ -444,7 +466,7 @@ export class Landschaft extends Generator {
         continue;
       }
       if (out[da] !== D.LUFT || !D.HALT[b] || D.LAUB[b]) continue;
-      if (h === M && spiegel === M && b !== D.SAND && D.ERDIG[b] && (biom === SEICHT || biom === SEE || biom === AUWALD || biom === MOOR) && zufall(s, wx, 7, wz) < 0.6 * stufe(0.05, 0.25, n[15].z2(wx / 19 + 60, wz / 19)) && out[da + 256] === D.LUFT) { const a = n[24].z2(wx / 15 + 5, wz / 15) > 0.24 ? D.ROHRKOLBEN : D.SCHILF; out[da] = a; out[da + 256] = D.OBERTEIL[a]; continue; }
+      if (h === M && spiegel === M && b !== D.SAND && D.ERDIG[b] && (biom === SEICHT || biom === SEE || biom === AUWALD || biom === MOOR) && zufall(s, wx, 7, wz) < (this.wild ? 0.36 : 0.6) * stufe(this.wild ? 0.12 : 0.05, this.wild ? 0.4 : 0.25, n[15].z2(wx / 19 + 60, wz / 19)) && out[da + 256] === D.LUFT) { const a = n[24].z2(wx / 15 + 5, wz / 15) > 0.24 ? D.ROHRKOLBEN : D.SCHILF; out[da] = a; out[da + 256] = D.OBERTEIL[a]; continue; }
       if (biom === ALPEN && b !== D.SCHNEE && b !== D.EIS && h > 150 && n[2].z2(wx / 13 + 200, wz / 13) * 24 + h + n[24].z2(wx / 9, wz / 9) * 16 > 176) { out[da] = D.SCHNEEDECKE; continue; }
       const erdig = D.ERDIG[b] === 1, l = BEWUCHS[biom]; if (!l || (!erdig && b !== D.GEROELL && b !== D.SCHNEE && b !== D.KALKSTEIN && b !== D.GNEIS && b !== D.FLECHTENFELS && b !== D.SAND && b !== D.FLUSSKIESEL)) continue;
       if (b === D.TORF || b === D.GROBE_ERDE || b === D.WURZELWERK) { if (w > 0.12) continue; }
@@ -471,4 +493,4 @@ export class Landschaft extends Generator {
   }
 }
 // Welten behalten den Generator, mit dem sie entstanden sind
-export const neuerGenerator = (seed, fassung) => fassung >= 4 ? new Landschaft(seed) : new Generator(seed, fassung);
+export const neuerGenerator = (seed, fassung) => fassung >= 4 ? new Landschaft(seed, fassung) : new Generator(seed, fassung);

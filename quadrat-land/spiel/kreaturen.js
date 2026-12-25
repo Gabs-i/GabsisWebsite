@@ -2,8 +2,10 @@
 // weiden, trinken, ruhen, schlafen, Ausschau halten, spielen, jagen, klettern. Herden halten zusammen, Junge folgen einem Elterntier, scheue Arten fliehen.
 import * as D from './daten.js';
 import { bewege, strahlKasten, frei, durchgang } from './physik.js';
+import { nassBei, stroemung } from './wasser.js';
 import { modelle, ARTEN, TAG, NACHT, GRAST, WUEHLT, HASE, FUCHS, ENTE, WOLF, BAER, SPECHT, FORELLE, HECHT, MURMELTIER, STEINBOCK, HOERNCHEN, REIHER, BIENE, OTTER, HIRSCH, HUHN, WILDSCHWEIN, ADLER, STORCH, FROSCH, FALTER, SCHAF } from './modelle.js';
 import { FELL } from './texturen.js';
+const strom = [0, 0];
 import { hash, zufall as fest, WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE, MOOR, WEITE, HUEGEL, ALPEN, GLETSCHER, FICHTENWALD, SEICHT, BUCHENWALD, MISCHWALD, AUWALD, BERGWALD, ALM, FOEHRENWALD, STEPPE, STREUOBST } from './welt-gen.js';
 export { ARTEN };
 
@@ -530,7 +532,7 @@ export class Kreaturen {
     if (d.fisch) { this.fischSchritt(w, d, dt, welt, sp, weit); return; }
     if (d.biene) { this.bieneSchritt(w, d, dt, welt, weit); return; }
     if (w.haengt) { this.klettere(w, d, dt, welt, sp, weit); return; }
-    const nass = D.NASS[welt.roh(ix, Math.floor(w.y + Math.min(0.35, w.h * 0.4)), iz)] === 1;
+    const nass = nassBei(welt, w.x, w.y + Math.min(0.35, w.h * 0.4), w.z);
     if (nass !== w.warNass) { w.warNass = nass; if (this.platsch && weit < 40 && nass && w.vy < -0.5) this.platsch(w.x, D.MEER + 0.9 > w.y ? Math.floor(w.y + 0.35) + 0.9 : w.y + 0.3, w.z, klemme(w.b * 1.2, 0.1, 0.7)); }
     if (nass && w.taucht && this.blase && weit < 26 && Math.random() < dt * 5) this.blase(w.x, w.y + w.h, w.z);
     const jagt = d.boese && jagd && w.klein <= 0 && weit < 26 && Math.abs(sp.y - w.y) < 12;
@@ -649,6 +651,7 @@ export class Kreaturen {
     if (nass && tief !== null) w.vy += (klemme((tief - w.y) * 2.5, -2.4, 2.4) - w.vy) * Math.min(1, dt * 6);
     else if (nass) { const auf = d.schwimmt ? 0.9 : 2.2; w.vy += ((D.NASS[welt.roh(Math.floor(w.x), Math.floor(w.y + (d.schwimmt ? 0.35 : w.h * 0.62)), Math.floor(w.z))] ? auf : -0.6) - w.vy) * Math.min(1, dt * 6); }
     else { w.vy -= 26 * dt; if (d.fluegel && w.vy < -2.5) w.vy = -2.5; if (w.vy < -40) w.vy = -40; }
+    if (nass && stroemung(welt, Math.floor(w.x), Math.floor(w.y + 0.1), Math.floor(w.z), strom)) { w.vx += strom[0] * dt * 5; w.vz += strom[1] * dt * 5; }
     bewege(welt, w, dt); if (!vorrang) this.schiebe(w, dt);
     const v = Math.hypot(w.vx, w.vz), ruht = (w.tun === RUHT || w.tun === SCHLAEFT || w.tun === SUHLT || w.tun === KUGELT) && !nass && w.amBoden;
     w.phase += v * dt * (d.b < 0.3 ? 7.5 : 4.6) / Math.sqrt(w.mass); w.schwung += (Math.min(1, v / 2.2) - w.schwung) * Math.min(1, dt * 8);
@@ -829,7 +832,7 @@ export class Kreaturen {
 
   // --- Fische ziehen im Schwarm, der Hecht lauert allein ---
   fischSchritt(w, d, dt, welt, sp, weit) {
-    const drin = (x, y, z) => D.NASS[welt.roh(Math.floor(x), Math.floor(y + w.h / 2), Math.floor(z))] === 1;
+    const drin = (x, y, z) => nassBei(welt, x, y + w.h / 2, z);
     if (!drin(w.x, w.y, w.z)) {                     // an Land: zappelt und stirbt bald
       w.phase += dt * 30; w.leben -= dt * 0.7; if (w.leben <= 0) { w.tot = 0.001; return; }
       if (w.amBoden && Math.random() < dt * 4) { w.vy = 3.4; w.vx = (Math.random() - 0.5) * 3; w.vz = (Math.random() - 0.5) * 3; }

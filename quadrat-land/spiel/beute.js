@@ -2,6 +2,8 @@
 import * as D from './daten.js';
 import { bewege, punktFest } from './physik.js';
 import { eins, schiebe, skaliere, drehY } from './raum.js';
+import { nassBei, stroemung } from './wasser.js';
+const strom = [0, 0];
 
 const MAX = 240, DAUER = 300, SOG = 1.9, NAH = 0.75;   // Dauer in Sekunden, bis Liegengebliebenes verschwindet
 
@@ -38,9 +40,9 @@ export class Beute {
         const v = 7.5 / Math.max(w, 0.2), z = Math.min(1, dt * 12); s.vx += (dx * v - s.vx) * z; s.vy += (dy * v - s.vy) * z; s.vz += (dz * v - s.vz) * z;
         s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; continue;
       }
-      const drin = welt.roh(ix, Math.floor(s.y + 0.12), iz);
+      const drin = welt.roh(ix, Math.floor(s.y + 0.12), iz), nass = nassBei(welt, s.x, s.y + 0.12, s.z);
       if (D.FEST[drin] && s.y + 0.12 < Math.floor(s.y + 0.12) + D.HOEHE[drin] && (D.FORM[drin] !== D.F_BAU || punktFest(welt, s.x, s.y + 0.12, s.z))) { s.y += dt * 5; s.vx = s.vy = s.vz = 0; continue; }   // zugebaut: nach oben heraus
-      if (D.NASS[drin]) { const z = Math.min(1, dt * 4); s.vx -= s.vx * z * 0.5; s.vz -= s.vz * z * 0.5; s.vy += ((D.NASS[welt.roh(ix, Math.floor(s.y + 0.4), iz)] ? 1.3 : -0.1) - s.vy) * z; } else {
+      if (nass) { const z = Math.min(1, dt * 4); stroemung(welt, ix, Math.floor(s.y + 0.12), iz, strom); s.vx += (strom[0] * 2.2 - s.vx) * z * 0.5; s.vz += (strom[1] * 2.2 - s.vz) * z * 0.5; s.vy += ((nassBei(welt, s.x, s.y + 0.4, s.z) ? 1.3 : -0.1) - s.vy) * z; } else {
         s.vy = Math.max(-30, s.vy - 20 * dt); const z = Math.min(1, dt * (s.amBoden ? 9 : 0.6)); s.vx -= s.vx * z; s.vz -= s.vz * z;
       }
       bewege(welt, s, dt);

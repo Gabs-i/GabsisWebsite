@@ -8,15 +8,15 @@ export const niederschlag = (biom, y, grenze = SCHNEEGRENZE) => biom === WUESTE 
 
 export class Wetter {
   constructor(grafik) {
-    this.grafik = grafik; this.nass = false; this.rest = 600; this.staerke = 0; this.hier = 0; this.zeit = 0;
+    this.grafik = grafik; this.nass = false; this.rest = 600; this.staerke = 0; this.hier = 0; this.zeit = 0; this.heftig = 0.5; this.dicht = 1;   // heftig: 0.3 Niesel bis 1 kräftiger Regen, dicht: eigene Einstellung
     this.n = 0; this.ort = new Float64Array(600 * 6); this.aus = new Float32Array(600 * 7); this.uhr = 0; this.lx = this.lz = 1e9; this.biom = new Uint8Array(64);
   }
-  lade(d) { this.nass = !!(d && d.nass); this.rest = d && d.rest > 0 ? d.rest : 420 + Math.random() * 600; this.staerke = this.nass ? 1 : 0; this.uhr = 0; this.n = 0; this.lx = 1e9; }
-  daten() { return { nass: this.nass, rest: this.rest }; }
+  lade(d) { this.nass = !!(d && d.nass); this.rest = d && d.rest > 0 ? d.rest : 420 + Math.random() * 600; this.heftig = d && d.heftig >= 0.3 && d.heftig <= 1 ? d.heftig : 0.5; this.staerke = this.nass ? 1 : 0; this.uhr = 0; this.n = 0; this.lx = 1e9; }
+  daten() { return { nass: this.nass, rest: this.rest, heftig: this.heftig }; }
   aufklaren() { this.nass = false; this.rest = 360 + Math.random() * 900; this.staerke = 0; }
   schritt(dt) {
     this.zeit = (this.zeit + dt) % 500; this.rest -= dt;
-    if (this.rest <= 0) { this.nass = !this.nass; this.rest = this.nass ? 150 + Math.random() * 270 : 360 + Math.random() * 900; }
+    if (this.rest <= 0) { this.nass = !this.nass; if (this.nass) this.heftig = 0.3 + 0.7 * Math.random() ** 2; this.rest = this.nass ? 100 + Math.random() * 200 : 540 + Math.random() * 1000; }   // meist leicht, selten kräftig
     this.staerke += Math.max(-dt / 10, Math.min(dt / 10, (this.nass ? 1 : 0) - this.staerke));
   }
   // Spalten rund um den Spieler: Untergrund und Art des Niederschlags
@@ -37,12 +37,12 @@ export class Wetter {
     }
   }
   spritzer(welt, splitter) {                         // Regentropfen schlagen auf
-    if (this.hier !== 1 || this.n === 0 || this.staerke < 0.4) return;
-    for (let i = 0; i < 3; i++) { const q = (Math.random() * this.n | 0) * 6, o = this.ort; if (o[q + 4] === 0) splitter.spritzer(o[q] + Math.random() - 0.5, o[q + 2], o[q + 1] + Math.random() - 0.5, 240); }
+    if (this.hier !== 1 || this.n === 0 || this.staerke < 0.4 || Math.random() > 1.2 * this.heftig * this.dicht) return;
+    { const q = (Math.random() * this.n | 0) * 6, o = this.ort; if (o[q + 4] === 0) splitter.spritzer(o[q] + Math.random() - 0.5, o[q + 2], o[q + 1] + Math.random() - 0.5, 240); }
   }
   zeichne() {
-    if (this.staerke <= 0 || this.n === 0) return; const g = this.grafik, o = this.ort, a = this.aus;
+    if (this.staerke <= 0 || this.n === 0 || this.dicht <= 0) return; const g = this.grafik, o = this.ort, a = this.aus;
     for (let i = 0; i < this.n; i++) { const q = i * 6, p = i * 7; a[p] = o[q] - g.kx; a[p + 1] = o[q + 1] - g.kz; a[p + 2] = o[q + 2] - g.ky; a[p + 3] = o[q + 3] - g.ky; a[p + 4] = o[q + 4]; a[p + 5] = o[q + 5]; a[p + 6] = 1; }
-    g.wetter(a, this.n, this.staerke, this.zeit);
+    g.wetter(a, this.n, this.staerke, this.zeit, this.heftig * this.dicht);
   }
 }

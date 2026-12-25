@@ -3,6 +3,7 @@
 import * as D from './daten.js';
 import { schluessel, ausSchluessel } from './welt.js';
 import { eins, schiebe } from './raum.js';
+import { Wasser, quelltHier } from './wasser.js';
 
 const RUNDE = 10;                                   // Sekunden, in denen jede Stelle einmal an die Reihe kommt
 const REIFE = 130, TROCKEN = 2.2, BAUMZEIT = 260, GRASZEIT = 110, HONIGZEIT = 420;   // mittlere Dauer je Stufe in Sekunden
@@ -15,12 +16,12 @@ export class Natur {
   // tu: { stuetze(x, y, z), wirf(id, n, x, y, z), klang(stoff, x, y, z), belegt(x, y, z), hoch() }
   constructor(welt, dinge, tu) {
     this.welt = welt; this.dinge = dinge; this.tu = tu; this.liste = []; this.wo = new Map(); this.an = 0; this.rest = 0; this.regen = false;
-    this.wasser = []; this.wasserUhr = 0; this.stamm = []; this.stammUhr = 0; this.laub = []; this.laubUhr = 0; this.fest = new Set(); this.honig = new Map(); this.fall = [];
+    this.wasser = new Wasser(welt, tu); this.stamm = []; this.stammUhr = 0; this.laub = []; this.laubUhr = 0; this.fest = new Set(); this.honig = new Map(); this.fall = [];
     welt.beiSetzen = (x, y, z, alt, neu) => this.geaendert(x, y, z, alt, neu);
   }
   // --- Laden und Speichern ---
   oeffne(daten) {
-    this.liste.length = this.wasser.length = this.stamm.length = this.laub.length = this.fall.length = 0; this.wo.clear(); this.an = this.rest = 0; const d = daten || {};
+    this.wasser.leere(); this.liste.length = this.stamm.length = this.laub.length = this.fall.length = 0; this.wo.clear(); this.an = this.rest = 0; const d = daten || {};
     this.fest = new Set(d.laub || []); this.honig = new Map(d.honig || []); const alt = !d.laub;
     for (const [k, m] of this.welt.aenderungen) {
       const [cx, cz] = ausSchluessel(k);
@@ -28,6 +29,7 @@ export class Natur {
         const b = v & 255;
         const x = cx * 16 + (i & 15), y = i >> 8, z = cz * 16 + (i >> 4 & 15);
         if (alt && D.LAUB[b]) this.fest.add(nr(x, y, z));   // in älteren Spielständen stammt geändertes Laub immer vom Spieler
+        if (b === D.WASSER && v > 255) this.wasser.weckeSpaeter(x, y, z);
         if (waechst(b)) this.merke(x, y, z); else if (b === D.LUFT && y > 44 && !m.has(i - 256)) this.merke(x, y - 1, z);
       }
     }
@@ -50,7 +52,8 @@ export class Natur {
     if (D.LAUB[alt]) this.fest.delete(nr(x, y, z));
     if (D.STAMM[alt] && !D.STAMM[neu]) { this.stamm.push(x, y, z); this.stammUhr = 1.6; }
     if (D.FAELLT[neu]) this.rutsche(x, y, z);
-    if (!D.FEST[neu]) { if (D.FAELLT[this.welt.roh(x, y + 1, z)]) this.rutsche(x, y + 1, z); if (neu === D.LUFT) this.wasser.push(x, y, z); }
+    if (!D.FEST[neu]) { if (D.FAELLT[this.welt.roh(x, y + 1, z)]) this.rutsche(x, y + 1, z); }
+    this.wasser.geaendert(x, y, z, alt, neu);
   }
   vonHand(x, y, z) { this.fest.add(nr(x, y, z)); }
 
@@ -59,7 +62,7 @@ export class Natur {
     this.falle(dt); const n = this.liste.length / 3; this.rest += n * dt / RUNDE;
     for (let q = Math.min(400, Math.floor(this.rest)), i = 0; i < q; i++) this.eine(RUNDE); this.rest -= Math.floor(this.rest);
     if (this.honig.size) for (const [k, t] of this.honig) if (t > dt) this.honig.set(k, t - dt); else this.honig.delete(k);
-    this.wasserUhr -= dt; if (this.wasser.length && this.wasserUhr <= 0) { this.wasserUhr = 0.22; this.fliesse(); }
+    this.wasser.schritt(dt);
     if (this.stamm.length && (this.stammUhr -= dt) <= 0) this.pruefeLaub();
     this.laubUhr -= dt; if (this.laub.length && this.laubUhr <= 0) { this.laubUhr = 0.7; this.laubFall(); }
   }
@@ -132,7 +135,7 @@ export class Natur {
   // --- Sand, Kies und Geröll fallen, wenn darunter nichts mehr ist ---
   rutsche(x, y, z) {
     if (y < 2 || this.fall.length > 80) return; const w = this.welt, u = w.roh(x, y - 1, z); if (D.FEST[u] || !w.bereit(x, z)) return;
-    const b = w.roh(x, y, z), nass = D.NASS[w.roh(x, y + 1, z)] === 1 || NACHBARN.some(([a, c]) => D.NASS[w.roh(x + a, y, z + c)] === 1);
+    const b = w.roh(x, y, z), nass = quelltHier(w, x, y, z);
     this.fall.push({ x, y, z, vy: 0, b }); w.setze(x, y, z, nass ? D.WASSER : D.LUFT); this.tu.stuetze(x, y, z);
   }
   falle(dt) {
@@ -150,18 +153,6 @@ export class Natur {
     w.setze(f.x, y, f.z, f.b); this.tu.stuetze(f.x, y, f.z); this.tu.klang(D.BLOECKE[f.b].klang, f.x + 0.5, y + 0.5, f.z + 0.5); this.tu.hoch();
   }
   setzeAb() { for (let i = this.fall.length - 1; i >= 0; i--) { const f = this.fall[i]; while (f.y > 1 && !D.FEST[this.welt.roh(f.x, Math.floor(f.y) - 1, f.z)]) f.y--; if (this.welt.bereit(f.x, f.z)) this.lande(i); } }   // vor dem Speichern
-
-  // --- Wasser: fällt in Löcher und gleicht sich zwischen zwei nassen Nachbarn aus ---
-  fliesse() {
-    const s = this.wasser.splice(0, 90), w = this.welt;
-    for (let i = 0; i < s.length; i += 3) {
-      const x = s[i], y = s[i + 1], z = s[i + 2]; if (!w.bereit(x, z)) continue; const b = w.roh(x, y, z); if (D.FEST[b] || D.NASS[b]) continue;
-      let n = 0; for (const [a, c] of NACHBARN) if (D.NASS[w.roh(x + a, y, z + c)]) n++; const u = w.roh(x, y - 1, z);
-      if (!D.NASS[w.roh(x, y + 1, z)] && !(n > 1 && (D.FEST[u] || D.NASS[u]))) continue;
-      if (b !== D.LUFT) this.tu.raeume(x, y, z); w.setze(x, y, z, D.WASSER); this.tu.stuetze(x, y, z); if (i === 0) this.tu.klang('wasser', x + 0.5, y + 0.5, z + 0.5);
-      if (y > 1) this.wasser.push(x, y - 1, z); for (const [a, c] of NACHBARN) this.wasser.push(x + a, y, z + c);
-    }
-  }
 
   zeichne() {
     if (!this.fall.length) return; const g = this.dinge.grafik, m = this.dinge.knochen; g.dingBeginn();

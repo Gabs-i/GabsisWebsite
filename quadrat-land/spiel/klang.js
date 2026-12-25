@@ -145,6 +145,8 @@ export class Klang {
     }
     if (Math.abs(laut - this.regenL) > 0.01) { this.regenL = laut; this.regenG.gain.setTargetAtTime(laut * 0.32, this.ctx.currentTime, 0.4); }
   }
+  // sofort still, auch wenn der Ton gerade angehalten ist (Welt verlassen)
+  regenAus() { if (!this.regenG) return; const g = this.regenG.gain; g.cancelScheduledValues(0); g.value = 0; g.setValueAtTime(0, this.ctx.currentTime); this.regenL = 0; }
   halt() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
   weiter() { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
   hoerer(x, y, z, gier) { this.ox = x; this.oy = y; this.oz = z; this.rx = Math.cos(gier); this.rz = -Math.sin(gier); }

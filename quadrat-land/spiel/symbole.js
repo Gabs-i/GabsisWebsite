@@ -12,46 +12,68 @@ const EIFARBEN = [[[142, 92, 54], [222, 200, 166]], [[186, 160, 126], [240, 230,
   [[172, 104, 56], [240, 226, 204]], [[92, 66, 44], [196, 148, 82]], [[238, 238, 234], [214, 72, 44]], [[98, 134, 58], [186, 202, 96]], [[112, 90, 66], [206, 188, 156]], [[146, 106, 66], [244, 148, 34]], [[46, 46, 52], [196, 44, 38]], [[242, 240, 232], [226, 150, 52]]];
 // Zeichenbrett für Gegenstände: 32x32 Bildpunkte aus einfachen Formen. Licht kommt von links oben und fällt in Stufen ab,
 // der Umriss ist eine dunkle Tönung der Farbe daneben.
+let F = 1;                                          // Feinheit: Bildpunkte je Einheit, im modernen Texturpaket 4
 class Brett {
-  constructor() { this.c = new Float32Array(B * B * 3); this.a = new Uint8Array(B * B); }
-  punkt(x, y, f, l = 1) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= B || y >= B) return this; const i = y * B + x; this.a[i] = 1; for (let k = 0; k < 3; k++) this.c[i * 3 + k] = f[k] * l; return this; }
-  stufe(x, y, l) { return Math.round((l + ((x * 7 + y * 13) % 5 - 2) * 0.012) * 9) / 9; }
+  constructor() { this.L = B * F; this.c = new Float32Array(this.L * this.L * 3); this.a = new Uint8Array(this.L * this.L); }
+  setze(ix, iy, f, l) { const L = this.L; if (ix < 0 || iy < 0 || ix >= L || iy >= L) return; const i = iy * L + ix; this.a[i] = 1; for (let k = 0; k < 3; k++) this.c[i * 3 + k] = f[k] * l; }
+  punkt(x, y, f, l = 1) { if (F > 1) return this.kugel(x, y, 0.8, 0.8, f.map(v => Math.min(255, v * l)), 0, 0.2); this.setze(Math.round(x), Math.round(y), f, l); return this; }
+  hat(x, y) { const i = Math.round((x + 0.5) * F - 0.5), j = Math.round((y + 0.5) * F - 0.5), L = this.L; return i >= 0 && j >= 0 && i < L && j < L && this.a[j * L + i] > 0; }
+  // jeden Bildpunkt eines Ausschnitts besuchen: tu(x, y, ix, iy), x und y in Einheiten
+  jeder(x0, y0, x1, y1, tu) { const L = this.L, u = v => Math.max(0, Math.floor((v + 0.5) * F - 0.5)), o = v => Math.min(L - 1, Math.ceil((v + 0.5) * F - 0.5)); for (let j = u(y0), je = o(y1); j <= je; j++) for (let i = u(x0), ie = o(x1); i <= ie; i++) tu((i + 0.5) / F - 0.5, (j + 0.5) / F - 0.5, i, j); }
+  stufe(x, y, l) { return F > 1 ? l : Math.round((l + ((x * 7 + y * 13) % 5 - 2) * 0.012) * 9) / 9; }
   // Ellipse; w dreht sie, flach dämpft die Wölbung
   kugel(cx, cy, rx, ry, f, w = 0, flach = 1) {
     const c = Math.cos(w), s = Math.sin(w), m = Math.ceil(Math.max(rx, ry)) + 1;
-    for (let y = Math.floor(cy - m); y <= cy + m; y++) for (let x = Math.floor(cx - m); x <= cx + m; x++) {
-      const u = ((x - cx) * c + (y - cy) * s) / rx, v = ((y - cy) * c - (x - cx) * s) / ry, d = u * u + v * v; if (d > 1) continue;
-      const nx = (u * c - v * s) * flach, ny = (u * s + v * c) * flach; this.punkt(x, y, f, this.stufe(x, y, 0.98 - nx * 0.24 - ny * 0.3 + (1 - d) * 0.06));
-    }
+    this.jeder(cx - m, cy - m, cx + m, cy + m, (x, y, i, j) => {
+      const u = ((x - cx) * c + (y - cy) * s) / rx, v = ((y - cy) * c - (x - cx) * s) / ry, d = u * u + v * v; if (d > 1) return;
+      const nx = (u * c - v * s) * flach, ny = (u * s + v * c) * flach; this.setze(i, j, f, this.stufe(x, y, 0.98 - nx * 0.24 - ny * 0.3 + (1 - d) * 0.06));
+    });
     return this;
   }
   // Stab von a nach b, Halbmesser von r0 nach r1
   stab(x0, y0, x1, y1, r0, r1, f) {
     const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1, m = Math.max(r0, r1) + 1;
-    for (let y = Math.floor(Math.min(y0, y1) - m); y <= Math.max(y0, y1) + m; y++) for (let x = Math.floor(Math.min(x0, x1) - m); x <= Math.max(x0, x1) + m; x++) {
-      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)), qx = x - x0 - dx * t, qy = y - y0 - dy * t, r = r0 + (r1 - r0) * t; if (qx * qx + qy * qy > r * r) continue;
-      this.punkt(x, y, f, this.stufe(x, y, 1 - (qx * 0.7 + qy * 0.7) / r * 0.28));
-    }
+    this.jeder(Math.min(x0, x1) - m, Math.min(y0, y1) - m, Math.max(x0, x1) + m, Math.max(y0, y1) + m, (x, y, i, j) => {
+      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)), qx = x - x0 - dx * t, qy = y - y0 - dy * t, r = r0 + (r1 - r0) * t; if (qx * qx + qy * qy > r * r) return;
+      this.setze(i, j, f, this.stufe(x, y, 1 - (qx * 0.7 + qy * 0.7) / r * 0.28));
+    });
     return this;
   }
   bogen(punkte, r, f) { for (let i = 1; i < punkte.length; i++) this.stab(...punkte[i - 1], ...punkte[i], r, r, f); return this; }
   // Vieleck mit heller Kante links oben und dunkler rechts unten
   flaeche(p, f, kante = 0.22, l0 = 1) {
     const n = p.length;
-    for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) {
+    this.jeder(0, 0, B, B, (x, y, ix, iy) => {
       let in_ = false, d = 99, l = 0;
       for (let i = 0, j = n - 1; i < n; j = i++) {
         const [ax, ay] = p[j], [bx, by] = p[i], ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))), qx = ax + ex * t - x, qy = ay + ey * t - y, q = Math.hypot(qx, qy);
         if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) in_ = !in_; if (q < d) { d = q; l = q > 0.01 ? -(qx + qy) / q * 0.7 : 0; }
       }
-      if (in_ || d < 0.45) this.punkt(x, y, f, this.stufe(x, y, l0 + (d < 1.4 ? (in_ ? l : 0) * kante : 0)));
-    }
+      if (in_ || d < 0.45) this.setze(ix, iy, f, this.stufe(x, y, l0 + (F > 1 ? Math.max(0, 1 - d / 1.7) * 1.2 * (in_ ? l : 0) * kante : d < 1.4 ? (in_ ? l : 0) * kante : 0)));
+    });
     return this;
   }
   // Einfärben, was schon da ist: Muster auf der vorhandenen Form
-  misch(tu) { for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) { const i = y * B + x; if (!this.a[i]) continue; const f = tu(x, y); if (f) for (let k = 0; k < 3; k++) this.c[i * 3 + k] = typeof f === 'number' ? this.c[i * 3 + k] * f : this.c[i * 3 + k] + (f[k] - this.c[i * 3 + k]) * (f[3] ?? 1); } return this; }
+  misch(tu) {
+    const c = this.c, L = this.L; if (F === 1) { for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) { const i = y * B + x; if (!this.a[i]) continue; const f = tu(x, y); if (f) for (let k = 0; k < 3; k++) c[i * 3 + k] = typeof f === 'number' ? c[i * 3 + k] * f : c[i * 3 + k] + (f[k] - c[i * 3 + k]) * (f[3] ?? 1); } return this; }
+    const muster = []; for (let y = 0; y <= B; y++) for (let x = 0; x <= B; x++) muster.push(tu(x, y));   // fein: Muster zwischen den vier Nachbarn überblenden
+    this.jeder(0, 0, B, B, (x, y, ix, iy) => {
+      const i = iy * L + ix; if (!this.a[i]) return; const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), u = Math.max(0, x - x0), v = Math.max(0, y - y0), alt = [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]], n = [0, 0, 0];
+      for (let q = 0; q < 4; q++) { const f = muster[(y0 + (q >> 1)) * (B + 1) + x0 + (q & 1)], g = (q & 1 ? u : 1 - u) * (q >> 1 ? v : 1 - v); for (let k = 0; k < 3; k++) n[k] += g * (!f ? alt[k] : typeof f === 'number' ? alt[k] * f : alt[k] + (f[k] - alt[k]) * (f[3] ?? 1)); }
+      for (let k = 0; k < 3; k++) c[i * 3 + k] = n[k];
+    });
+    return this;
+  }
   zeichne(g) {
-    const da = (x, y) => x >= 0 && y >= 0 && x < B && y < B && this.a[y * B + x];
+    const L = this.L, da = (x, y) => x >= 0 && y >= 0 && x < L && y < L && this.a[y * L + x];
+    if (F > 1) {                                    // feine Umrisslinie, außen weich
+      const b = new ImageData(L, L), d = b.data, um = []; for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const q = Math.hypot(x, y); if (q > 0 && q < 3.2) um.push([x, y, q]); } um.sort((p, q) => p[2] - q[2]);
+      for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
+        let i = y * L + x, l = 1, a = 255; const o = i * 4; if (!this.a[i]) { const n = um.find(q => da(x + q[0], y + q[1])); if (!n) continue; i = (y + n[1]) * L + x + n[0]; l = 0.4; a = n[2] > 2.3 ? 120 : 255; }
+        for (let k = 0; k < 3; k++) d[o + k] = Math.max(0, Math.min(255, this.c[i * 3 + k] * l)); d[o + 3] = a;
+      }
+      g.putImageData(b, 0, 0); return;
+    }
     for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) {
       let i = y * B + x, l = 1;
       if (!this.a[i]) { const n = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].find(q => da(...q)); if (!n) continue; i = n[1] * B + n[0]; l = 0.36; }
@@ -62,7 +84,7 @@ class Brett {
 const fleck = (x, y, s) => { let h = Math.imul(x + s * 31, 374761393) + Math.imul(y + s * 17, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const HOLZ = [142, 100, 60], STOFF = [null, [176, 132, 82], [142, 144, 147], [212, 217, 224], [182, 122, 240]];
 const stiel = b => b.stab(5, 27, 22, 10, 1.5, 1.4, HOLZ).misch((x, y) => (x + y * 3) % 11 === 0 ? 0.84 : 0);
-const maserung = (b, stufe, vorher) => b.misch((x, y) => { if (vorher[y * B + x]) return 0; const f = STOFF[stufe]; if (stufe === 1) return (x + y) % 5 === 0 ? 0.86 : 0; if (stufe === 2) return fleck(x, y, 3) < 0.18 ? 0.84 : fleck(x, y, 5) < 0.12 ? 1.12 : 0; if (stufe === 3) return (x - y + 40) % 9 === 0 ? 1.12 : 0; return (x * 2 + y) % 9 < 2 ? 1.2 : (x + y * 2) % 11 < 2 ? 0.84 : 0; });
+const maserung = (b, stufe, vorher) => b.misch((x, y) => { if (vorher.has(y * 64 + x)) return 0; const f = STOFF[stufe]; if (stufe === 1) return (x + y) % 5 === 0 ? 0.86 : 0; if (stufe === 2) return fleck(x, y, 3) < 0.18 ? 0.84 : fleck(x, y, 5) < 0.12 ? 1.12 : 0; if (stufe === 3) return (x - y + 40) % 9 === 0 ? 1.12 : 0; return (x * 2 + y) % 9 < 2 ? 1.2 : (x + y * 2) % 11 < 2 ? 0.84 : 0; });
 const WERKZEUGE = [
   (b, f) => b.flaeche([[6.5, 8], [12, 4], [19, 3.6], [25, 7], [28.4, 13], [28, 23], [25.4, 16], [21, 10.6], [15, 7.4]], f),
   (b, f) => b.flaeche([[15.6, 3.6], [9, 4.6], [5, 9.6], [5.6, 15], [10.6, 19.6], [14, 14.4], [18.4, 15.4], [22.6, 11], [21, 7.6], [16.4, 9]], f),
@@ -123,7 +145,7 @@ const BILDER = {
 const bettbild = f => b => {
   const h = [146, 100, 58], hell = (f[0] * 0.3 + f[1] * 0.59 + f[2] * 0.11) / 255, d = hell > 0.85 ? [226, 224, 216] : f, saum = hell > 0.85 ? [168, 150, 122, 0.8] : hell > 0.62 ? [...f.map(c => c * 0.62), 0.8] : [226, 214, 184, 0.8];
   b.flaeche([[3, 20], [18, 28], [18, 30], [15.6, 30], [3, 23]], h).flaeche([[18, 28], [30, 14], [30, 21], [27.6, 23], [27.6, 19.6], [18, 30]], h, 0.2, 0.8).flaeche([[2.6, 17], [15, 6], [30, 11.6], [18, 25]], d, 0.16, 1.04).flaeche([[2.6, 17], [18, 25], [18, 28], [2.6, 20]], d.map(c => c * 0.78), 0.1).flaeche([[18, 25], [30, 11.6], [30, 15], [18, 28]], d.map(c => c * 0.65), 0.1).flaeche([[14, 7.4], [18, 4.6], [29.6, 8.6], [27, 13]], [250, 248, 242], 0.14);
-  b.misch((x, y) => y > 9 && Math.abs(((x * 0.75 + y * 0.66) % 8) - 4) < 0.7 && b.a[y * B + x] > 0 && y > 8 + (x - 14) * 0.44 && y < Math.min(19 + (x - 2.6) * 0.52, 27 - (x - 18) * 1.08) ? saum : 0);
+  b.misch((x, y) => y > 9 && Math.abs(((x * 0.75 + y * 0.66) % 8) - 4) < 0.7 && b.hat(x, y) && y > 8 + (x - 14) * 0.44 && y < Math.min(19 + (x - 2.6) * 0.52, 27 - (x - 18) * 1.08) ? saum : 0);
 };
 D.FARBEN.forEach((f, i) => { BILDER[D.bettVon(i)] = bettbild(i === D.TUERKIS ? [44, 118, 126] : f[2]); });
 // Farbstoff: ein Häufchen Pulver in einer Holzschale
@@ -141,15 +163,16 @@ D.TIERNAMEN.forEach((_, i) => {
 function pixelbild(g, d) {
   const b = new Brett(); g.setTransform(1, 0, 0, 1, 0, 0);
   if (d.farbe !== undefined) { farbtopf(b, D.FARBEN[d.farbe][2]); b.zeichne(g); return; }
-  if (d.werkzeug) { const { stufe, art } = d.werkzeug; if (art === D.SCHWERT) b.stab(5, 27, 12, 20, 1.7, 1.5, [104, 70, 44]).kugel(4.6, 27.4, 2.2, 2.2, STOFF[stufe].map(v => v * 0.9)); else stiel(b); const vorher = b.a.slice(); WERKZEUGE[art](b, STOFF[stufe]); if (art === D.SCHWERT) b.stab(8, 16.6, 15.4, 24, 1.5, 1.5, STOFF[stufe].map(v => v * 0.8)); maserung(b, stufe, vorher); }
+  if (d.werkzeug) { const { stufe, art } = d.werkzeug; if (art === D.SCHWERT) b.stab(5, 27, 12, 20, 1.7, 1.5, [104, 70, 44]).kugel(4.6, 27.4, 2.2, 2.2, STOFF[stufe].map(v => v * 0.9)); else stiel(b); const vorher = new Set(); for (let y = 0; y <= B; y++) for (let x = 0; x <= B; x++) if (b.hat(x, y)) vorher.add(y * 64 + x); WERKZEUGE[art](b, STOFF[stufe]); if (art === D.SCHWERT) b.stab(8, 16.6, 15.4, 24, 1.5, 1.5, STOFF[stufe].map(v => v * 0.8)); maserung(b, stufe, vorher); }
   else BILDER[d.id](b);
   b.zeichne(g);
 }
+let Q = 1, M = 1;                                   // Bildpunkte der Kacheln je 32stel, Vergrößerung der Symbole
 function wuerfel(g, tafeln, k, x0, y0, hoch = 30) {
   const zeige = (kachel, a, b, c, d, e, f, dunkel) => {
-    g.setTransform(a, b, c, d, x0 + e, y0 + f); g.drawImage(tafeln[kachel], 0, 0);
+    g.setTransform(a * M, b * M, c * M, d * M, (x0 + e) * M, (y0 + f) * M); g.drawImage(tafeln[kachel], 0, 0, T, T);
     if (dunkel) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(0,0,0,${dunkel})`; g.fillRect(0, 0, T, T); g.globalCompositeOperation = 'source-over'; }
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.setTransform(M, 0, 0, M, 0, 0);
   };
   const s = 26 / T, h = 13 / T, v = hoch / T; y0 += (30 - hoch) / 2;
   zeige(k[0], s, h, -s, h, 32, 4, 0);
@@ -161,7 +184,7 @@ function wuerfel(g, tafeln, k, x0, y0, hoch = 30) {
 function quaderbild(g, tafeln, k, teil) {
   const px = (x, y, z) => [32 + (x - z) / 16 * 26, 4 + (x + z) / 16 * 13 + (16 - y) / 16 * 30], h = teil.art === D.STUFE_ ? -3.5 : teil.art === D.KLAPPE ? -10 : 0;
   const zeige = (kachel, o, u, v, bu, bv, su, sv, dunkel) => {   // o Ecke, u und v Bildrichtungen je Bildpunkt, su und sv Ausschnitt der Kachel
-    g.setTransform(u[0], u[1], v[0], v[1], o[0], o[1] + h); g.drawImage(tafeln[kachel], su, sv, bu, bv, 0, 0, bu, bv); if (dunkel) { g.fillStyle = `rgba(0,0,0,${dunkel})`; g.fillRect(0, 0, bu, bv); } g.setTransform(1, 0, 0, 1, 0, 0);
+    g.setTransform(u[0] * M, u[1] * M, v[0] * M, v[1] * M, o[0] * M, (o[1] + h) * M); g.drawImage(tafeln[kachel], su * Q, sv * Q, bu * Q, bv * Q, 0, 0, bu, bv); if (dunkel) { g.fillStyle = `rgba(0,0,0,${dunkel})`; g.fillRect(0, 0, bu, bv); } g.setTransform(M, 0, 0, M, 0, 0);
   };
   const s = 26 / T, q = 13 / T, w = 30 / T;
   for (const [x0, y0, z0, x1, y1, z1] of teil.art === D.MAUER ? MUSTERMAUER : quaderVon(D.zusatz(teil.stoff, teil.art, teil.art === D.TREPPE ? 1 : 0), () => -1)) {
@@ -171,31 +194,35 @@ function quaderbild(g, tafeln, k, teil) {
   }
 }
 
-export function baueSymbole(kacheln) {
-  const tafeln = D.KACHELN.map((_, i) => { const c = document.createElement('canvas'); c.width = c.height = T; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(kacheln.slice(i * T * T * 4, (i + 1) * T * T * 4)), T), 0, 0); return c; });
-  const alle = D.REIHE, c = document.createElement('canvas'); c.width = SPALTEN * G; c.height = Math.ceil(alle.length / SPALTEN) * G;
-  const lage = [], schicht = [], bilder = new Uint8Array(alle.length * T * T * 4), mini = document.createElement('canvas'); mini.width = mini.height = T; const mg = mini.getContext('2d', { willReadFrequently: true });
-  const klein = document.createElement('canvas'); klein.width = klein.height = G; const g = klein.getContext('2d'), z = c.getContext('2d');
+// fein: Kacheln mit 64 Bildpunkten Kantenlänge aus dem modernen Texturpaket, Symbole in doppelter Größe
+export function baueSymbole(kacheln, fein = false) {
+  Q = M = fein ? 2 : 1; F = fein ? 4 : 1; const K = T * Q, G2 = G * M;
+  const tafeln = D.KACHELN.map((_, i) => { const c = document.createElement('canvas'); c.width = c.height = K; c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(kacheln.slice(i * K * K * 4, (i + 1) * K * K * 4)), K), 0, 0); return c; });
+  const alle = D.REIHE, c = document.createElement('canvas'); c.width = SPALTEN * G2; c.height = Math.ceil(alle.length / SPALTEN) * G2;
+  const lage = [], schicht = [], bilder = new Uint8Array(alle.length * K * K * 4), mini = document.createElement('canvas'); mini.width = mini.height = K; const mg = mini.getContext('2d', { willReadFrequently: true });
+  const klein = document.createElement('canvas'); klein.width = klein.height = G2; const g = klein.getContext('2d'), z = c.getContext('2d');
   alle.forEach((d, i) => {
-    g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = false;
+    g.setTransform(M, 0, 0, M, 0, 0); g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = fein; g.imageSmoothingQuality = 'high';
     if (d.bau && d.bau.art === D.TUER) { const n = D.HOELZER[d.bau.stoff]; g.drawImage(tafeln[D.KACHEL[`tuer_${n}_oben`]], 17, 2, 30, 30); g.drawImage(tafeln[D.KACHEL[`tuer_${n}_unten`]], 17, 32, 30, 30); }
     else if (d.bau && d.bau.art === D.SCHEIBE) { const k = D.BLOECKE[d.id].k; g.drawImage(tafeln[k[2]], 7, 4, 50, 56); }
     else if (d.bau && d.bau.art === D.LEITER) {
-      const t = tafeln[D.BLOECKE[d.id].k[2]], st = (sx, sy, b, h, x, y, w, l, a) => { g.drawImage(t, sx, sy, b, h, x, y, w, l); g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(x + w - 2, y, 2, l); g.fillRect(x, y + l - 2, w, 2); g.fillStyle = 'rgba(255,240,210,.22)'; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, l); };
+      const t = tafeln[D.BLOECKE[d.id].k[2]], st = (sx, sy, b, h, x, y, w, l, a) => { g.drawImage(t, sx * Q, sy * Q, b * Q, h * Q, x, y, w, l); g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(x + w - 2, y, 2, l); g.fillRect(x, y + l - 2, w, 2); g.fillStyle = 'rgba(255,240,210,.22)'; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, l); };
       for (let j = 0; j < 4; j++) st(4, j * 8, 24, 4, 14, 8 + j * 14, 36, 7, 0.3); st(0, 0, 5, 32, 10, 2, 9, 60, 0.35); st(16, 0, 5, 32, 45, 2, 9, 60, 0.35);
     }
     else if (d.bau) { if (d.bau.art === D.GANZ) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0); else quaderbild(g, tafeln, D.BLOECKE[d.id].k, d.bau); }
     else if (d.setzt) g.drawImage(tafeln[D.BYTEKACHEL[d.setzt]], 4, 4, 56, 56);
-    else if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }
+    else if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14 * Q, 12 * Q, 4 * Q, 20 * Q, 26, 10, 12, 46); }
     else if (D.FORM[d.id] >= D.F_KREUZ && D.FORM[d.id] !== D.F_TEPPICH && D.FORM[d.id] !== D.F_QUADER && D.FORM[d.id] < D.F_FELD && D.BLOECKE[d.id]) { const k = D.BLOECKE[d.id].k; if (D.HOCH[d.id]) { g.drawImage(tafeln[k[0]], 16, 0, 32, 32); g.drawImage(tafeln[k[2]], 16, 32, 32, 32); } else g.drawImage(tafeln[k[2]], 4, 4, 56, 56); }
     else if (D.BLOECKE[d.id] && D.FORM[d.id] === D.F_TEPPICH) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0, 4);
     else if (D.BLOECKE[d.id] && !BILDER[d.id]) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
     else pixelbild(g, d);
-    mg.clearRect(0, 0, T, T); mg.imageSmoothingEnabled = !!D.BLOECKE[d.id] && !BILDER[d.id]; mg.drawImage(klein, 0, 0, T, T); bilder.set(mg.getImageData(0, 0, T, T).data, i * T * T * 4); schicht[d.id] = i;
-    z.drawImage(klein, i % SPALTEN * G, Math.floor(i / SPALTEN) * G);
-    lage[d.id] = `${i % SPALTEN / (SPALTEN - 1) * 100}% ${Math.floor(i / SPALTEN) / (c.height / G - 1) * 100}%`;
+    mg.clearRect(0, 0, K, K); mg.imageSmoothingEnabled = fein || (!!D.BLOECKE[d.id] && !BILDER[d.id]); mg.drawImage(klein, 0, 0, K, K); bilder.set(mg.getImageData(0, 0, K, K).data, i * K * K * 4); schicht[d.id] = i;
+    z.drawImage(klein, i % SPALTEN * G2, Math.floor(i / SPALTEN) * G2);
+    lage[d.id] = `${i % SPALTEN / (SPALTEN - 1) * 100}% ${Math.floor(i / SPALTEN) / (c.height / G2 - 1) * 100}%`;
   });
-  c.toBlob(b => document.documentElement.style.setProperty('--symbole', `url(${URL.createObjectURL(b)})`));   // als Adresse, denn CSS-Variablen fassen höchstens 2 MB Text
-  document.documentElement.style.setProperty('--symbolmass', `${SPALTEN * 100}% ${c.height / G * 100}%`);
-  return { lage, schicht, bilder, zahl: alle.length };
+  const e = document.documentElement; let adresse = '', dran = false; const setze = () => { if (adresse && dran) { e.style.setProperty('--symbole', `url(${adresse})`); e.classList.toggle('fein', fein); } };
+  c.toBlob(b => { adresse = URL.createObjectURL(b); setze(); });   // als Adresse, denn CSS-Variablen fassen höchstens 2 MB Text
+  e.style.setProperty('--symbolmass', `${SPALTEN * 100}% ${c.height / G2 * 100}%`); F = 1;
+  const zeige = an => { dran = an !== false; setze(); };           // diese Symbole in der Oberfläche verwenden
+  return { zeige, lage, schicht, bilder, mass: K, zahl: alle.length };
 }

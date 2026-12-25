@@ -408,7 +408,8 @@ export const OBENHAELFTE = 4, AUF = 8, ANSCHLAG = 16;        // Lage: Bits 0-1 R
 export const zusatz = (stoff, art, lage = 0) => stoff | art << 6 | lage << 9;
 export const stoffVon = z => z & 63, artVon = z => z >> 6 & 7, lageVon = z => z >> 9;
 // Wollblock und Bett tragen ihre Farbe in der Lage. Ungefärbte Wolle ist die weiße, das Bett ohne Farbangabe das türkise
-export const WOLLSTOFF = 60, BETTSTOFF = 61, WOLLE_AB = 832, BETT_AB = 848, FARBMENGE = FARBEN.length;
+export const WOLLSTOFF = 60, BETTSTOFF = 61, WASSERSTOFF = 62, WOLLE_AB = 832, BETT_AB = 848, FARBMENGE = FARBEN.length;
+export const fliessend = stufe => WASSER | zusatz(WASSERSTOFF, stufe) << 8;   // fließendes Wasser: Stufe 1-7, 0 = fallend
 export const wolleVon = farbe => farbe ? WOLLE_AB + farbe : WOLLE, bettVon = farbe => farbe === TUERKIS ? BETT : BETT_AB + farbe;
 export const bauDing = z => (z & 63) === WOLLSTOFF ? wolleVon(z >> 9) : (z & 63) === BETTSTOFF ? bettVon(z >> 9) : BAU_AB + (z & 511);   // Zusatz -> Gegenstand
 export const istGlas = stoff => stoff >= KLARGLAS && stoff < WOLLSTOFF;
