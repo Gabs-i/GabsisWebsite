@@ -327,7 +327,7 @@ for (let s = 1; s <= 4; s++) for (let art = 0; art < 4; art++) {
 }
 
 // Spawn-Eier; Reihenfolge wie ARTEN in kreaturen.js
-export const TIERNAMEN = ['Hirsch', 'Hase', 'Wildschwein', 'Schaf', 'Kuh', 'Huhn', 'Fuchs', 'Dachs', 'Ente', 'Wolf', 'Bär', 'Specht', 'Spatz', 'Meise', 'Forelle', 'Lachs', 'Hecht', 'Karpfen', 'Gämse', 'Murmeltier', 'Steinbock', 'Eichhörnchen', 'Reiher', 'Biene', 'Fischotter'];
+export const TIERNAMEN = ['Hirsch', 'Hase', 'Wildschwein', 'Schaf', 'Kuh', 'Huhn', 'Fuchs', 'Dachs', 'Ente', 'Wolf', 'Bär', 'Specht', 'Spatz', 'Meise', 'Forelle', 'Lachs', 'Hecht', 'Karpfen', 'Gämse', 'Murmeltier', 'Steinbock', 'Eichhörnchen', 'Reiher', 'Biene', 'Fischotter', 'Reh', 'Steinadler', 'Storch', 'Frosch', 'Igel', 'Uhu', 'Auerhahn', 'Schmetterling'];
 TIERNAMEN.forEach((n, i) => ding(EI_AB + i, 'Spawn-Ei ' + n, { ei: i }));
 // Reihenfolge der Auswahl im Kreativmodus: erst alle Blöcke, dann die Gegenstände
 export const REIHE = DINGE.filter(Boolean).sort((a, b) => (BLOECKE[a.id] ? 0 : 1) - (BLOECKE[b.id] ? 0 : 1) || a.id - b.id);

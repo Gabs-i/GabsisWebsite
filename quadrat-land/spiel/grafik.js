@@ -211,7 +211,7 @@ void main() {
   vUV = aUV; vS = aI.x;
   vL = umlicht(uHell.x, uHell.y, .63 + .11 * n.y, .76 + .24 * n.y - .06 * abs(n.z)); vD = direkt(r.xyz, n * .7, uHell.x, dot(n, uRichtung));
   if (uVoll > .5) { vL = vec3(.8 + .2 * n.y - .06 * abs(n.z)); vD = vec3(0.); }
-  vL = mix(vL, uTon.rgb, uTon.a); vD *= 1. - uTon.a;
+  vL = mix(vL, uTon.rgb, uTon.a); vD *= 1. - uTon.a; vL *= 1. - aI.w; vD *= 1. - aI.w * .6;
   float f = clamp((max(length(r.xz), length(r.xyz) * uTauch) - uNebel.x) / (uNebel.y - uNebel.x), 0., 1.);
   vN = vec4(himmel(normalize(r.xyz)), f * f * (3. - 2. * f));
   gl_Position = uVP * r;

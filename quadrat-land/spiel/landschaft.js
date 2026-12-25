@@ -90,13 +90,15 @@ export class Landschaft extends Generator {
     const steppe = stufe(0.16, 0.24, klima) * (1 - stufe(0.0, 0.08, feucht)) * nieder * (1 - moor);
     if (steppe > 0) h += steppe * 6 * stufe(0.22, 0.5, n[23].z2(x / 76, z / 58));   // Binnendünen
     const schilf = stufe(steppe > 0.5 ? 0.16 : 0.32, steppe > 0.5 ? 0.3 : 0.44, n[20].z2(x / 230, z / 230) + 0.07 * n[20].z2(x / 24 + 9, z / 24)) * nieder * (1 - gross) * (1 - see) * (1 - moor) * stufe(0.05, 0.08, fluss);
-    if (schilf > 0) h = mix(h, 45 + 1.3 * n[20].z2(x / 17 + 40, z / 17), schilf);
+    if (schilf > 0) h = mix(h, 45 + 1.3 * n[20].z2(x / 17 + 40, z / 17), Math.min(1, schilf * 1.9));
     // Auen: nasses Tiefland am Fluss mit Altarmen, Tümpeln und kleinen Inseln
     const auen = (1 - stufe(0.05, 0.1, fluss + 0.04 * n[13].z2(x / 95, z / 95))) * (1 - alp) * (1 - 0.7 * berg) * (1 - gross) * (1 - see) * (1 - moor) * (1 - steppe * 0.6) * stufe(-0.2, -0.02, n[22].z2(x / 760 + 33, z / 760));
     let arm = 9;
     if (auen > 0) { arm = Math.abs(n[21].z2((x + kx * 0.6) / 96, (z + kz * 0.6) / 96)); const t = 1 - stufe(0.03, 0.085, arm), w = stufe(0.3, 0.42, n[20].z2(x / 37 + 80, z / 37)); h = mix(h, 47.9 + 1.5 * mittelR + 0.9 * klein - 4.6 * Math.max(t, w * 0.8), Math.min(1, auen * 1.5)); }
     // Wiesenbäche im Flachland
-    const bach = Math.abs(n[21].z2((x + kx * 0.8) / 190 + 60, (z + kz * 0.8) / 190)), rinne = (1 - stufe(0.013, 0.085, bach)) * nieder * (1 - gross) * (1 - see) * (1 - moor) * (1 - auen) * (1 - stufe(57, 66, h));
+    const bx = (x + kx * 0.8) / 190 + 60, bz = (z + kz * 0.8) / 190, b0 = n[21].z2(bx, bz); let bach = 99;
+    if (nieder > 0 && Math.abs(b0) < 0.2) bach = Math.abs(b0) / Math.max(0.0032, Math.hypot(n[21].z2(bx + 0.03, bz) - b0, n[21].z2(bx, bz + 0.03) - b0) / 5.7);   // Abstand zur Bachmitte in Blöcken, damit Bäche überall schmal bleiben
+    const rinne = (1 - stufe(1.7, 9.5, bach)) * nieder * (1 - gross) * (1 - see) * (1 - moor) * (1 - auen) * (1 - stufe(57, 66, h));
     if (rinne > 0 && h > 44) h = mix(h, 43.8, rinne);
     if (fluss < 0.024) h = mix(Math.min(h, 40.5 + 1.2 * mittelR), h, stufe(0.009, 0.024, fluss));   // Flussbett
     h = h < 30 ? 30 : h > OBEN - 4 ? OBEN - 4 : h; this.hf = h; h = Math.round(h);
@@ -107,9 +109,9 @@ export class Landschaft extends Generator {
     if (moor > 0.5) b = MOOR;
     else if (gletscher > 0.3 && h - this.eis > 1) b = GLETSCHER;
     else if (gross > 0.3 || see > 0.35) b = SEE;
-    else if (schilf > 0.5) b = SEICHT;
+    else if (schilf > 0.5 && h < 50) b = SEICHT;
     else if (auen > 0.4 && h < 53) b = AUWALD;
-    else if (alp > 0.45) b = h > grenze ? ALPEN : alm > 0.45 ? ALM : h > grenze - 26 + 8 * klein ? BERGWALD : h < 60 ? (feucht > -0.05 ? MISCHWALD : WEITE) : FICHTENWALD;
+    else if (alp > 0.45) b = h > grenze ? ALPEN : alm > 0.45 && h > 66 ? ALM : h > grenze - 26 + 8 * klein ? BERGWALD : h < 60 ? (feucht > -0.05 ? MISCHWALD : WEITE) : FICHTENWALD;
     else if (berg > 0.5) b = n[18].z2(x / 230 + 9, z / 230) > 0.36 && h > 64 ? BERGE : feucht < -0.2 || licht > 0.42 ? HUEGEL : (h > 74 || klima < -0.08 ? FICHTENWALD : MISCHWALD);
     else if (klima < -0.42) b = SCHNEEGEBIET;
     else if (steppe > 0.5) b = STEPPE;

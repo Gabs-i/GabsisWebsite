@@ -436,7 +436,8 @@ export const FELLE = ['hirsch', 'hirsch_hell', 'horn', 'hase', 'hase_hell', 'kei
   'wolf', 'wolf_hell', 'wolf_dunkel', 'baer', 'baer_hell', 'auge', 'augeboese', 'zahn',
   'specht_schwarz', 'specht_weiss', 'specht_rot', 'spatz', 'spatz_hell', 'spatz_kappe', 'meise_gelb', 'meise_blau', 'meise_weiss', 'schnabel_grau',
   'forelle', 'forelle_bauch', 'lachs', 'lachs_bauch', 'hecht', 'hecht_bauch', 'karpfen', 'karpfen_flosse',
-  'gaemse', 'gaemse_hell', 'gaemse_dunkel', 'murmel', 'murmel_hell', 'murmel_dunkel', 'steinbock', 'steinbock_hell', 'steinbock_dunkel', 'hoernchen', 'hoernchen_hell', 'reiher', 'reiher_weiss', 'reiher_dunkel', 'reiher_bein', 'biene', 'fluegel', 'otter', 'otter_hell'];
+  'gaemse', 'gaemse_hell', 'gaemse_dunkel', 'murmel', 'murmel_hell', 'murmel_dunkel', 'steinbock', 'steinbock_hell', 'steinbock_dunkel', 'hoernchen', 'hoernchen_hell', 'reiher', 'reiher_weiss', 'reiher_dunkel', 'reiher_bein', 'biene', 'fluegel', 'otter', 'otter_hell',
+  'ohr', 'hirsch_dunkel', 'gold_glocke', 'reh', 'reh_hell', 'adler', 'adler_hell', 'adler_dunkel', 'adler_gold', 'storch_rot', 'frosch', 'frosch_bauch', 'frosch_streif', 'igel', 'igel_hell', 'uhu', 'uhu_hell', 'uhu_dunkel', 'uhu_auge', 'auerhahn', 'auer_gruen', 'auer_braun', 'falter'];
 export const FELL = {}; FELLE.forEach((n, i) => { FELL[n] = i; });
 
 function fell(k, farbe, streu, laenge) {
@@ -471,7 +472,16 @@ const FELLMALER = {
   reiher: k => { fell(k, [142, 154, 168], 0.12, 1); k.alle((x, y) => { if (y % 5 === 0) k.hell(x, y, 0.86); }); }, reiher_weiss: k => fell(k, [236, 238, 238], 0.06, 2), reiher_dunkel: k => fell(k, [48, 54, 66], 0.2, 2), reiher_bein: k => fell(k, [150, 126, 78], 0.14, 2),
   biene: k => { fell(k, [236, 176, 52], 0.12, 1); k.alle((x, y) => { if (((x + 1) & 3) < 2) k.px(x, y, [58, 40, 28]); }); }, fluegel: k => { fell(k, [222, 234, 240], 0.06, 1); k.alle((x, y) => { if (x % 5 === 0) k.hell(x, y, 0.84); }); },
   otter: k => fell(k, [112, 78, 54], 0.24, 4), otter_hell: k => fell(k, [206, 184, 156], 0.12, 3),
+  ohr: k => fell(k, [214, 160, 144], 0.1, 2), hirsch_dunkel: k => fell(k, [92, 60, 38], 0.32, 6), gold_glocke: k => { fell(k, [206, 160, 62], 0.1, 1); k.alle((x, y) => { if (y % 8 === 7) k.hell(x, y, 0.7); }); },
+  reh: k => fell(k, [172, 104, 56], 0.2, 4), reh_hell: k => fell(k, [222, 196, 160], 0.1, 3),
+  adler: k => { fell(k, [104, 74, 48], 0.24, 2); federn(k, 0.78); }, adler_hell: k => { fell(k, [140, 104, 66], 0.2, 2); federn(k, 0.84); }, adler_dunkel: k => { fell(k, [66, 48, 36], 0.26, 4); federn(k, 0.74); }, adler_gold: k => fell(k, [190, 142, 78], 0.2, 3),
+  storch_rot: k => fell(k, [214, 72, 44], 0.1, 1), frosch: k => { fell(k, [98, 134, 58], 0.14, 1); punkte(k, [58, 74, 38], 46); }, frosch_bauch: k => fell(k, [220, 220, 180], 0.06, 1), frosch_streif: k => fell(k, [186, 202, 96], 0.08, 1),
+  igel: k => { fell(k, [112, 90, 66], 0.5, 3); k.alle((x, y) => { if ((x * 5 + y * 3) % 7 === 0) k.px(x, y, [206, 188, 156]); }); }, igel_hell: k => fell(k, [178, 146, 108], 0.16, 2),
+  uhu: k => { fell(k, [146, 106, 66], 0.24, 2); punkte(k, [64, 46, 32], 70); federn(k, 0.8); }, uhu_hell: k => { fell(k, [204, 168, 118], 0.14, 2); k.alle((x, y) => { if (x % 5 === 2 && y % 6 < 4) k.hell(x, y, 0.6); }); }, uhu_dunkel: k => { fell(k, [84, 62, 44], 0.3, 3); federn(k, 0.8); }, uhu_auge: k => fell(k, [244, 148, 34], 0.05, 1),
+  auerhahn: k => { fell(k, [46, 46, 52], 0.24, 2); federn(k, 0.8); }, auer_gruen: k => fell(k, [36, 92, 82], 0.2, 1), auer_braun: k => { fell(k, [104, 72, 48], 0.24, 2); federn(k, 0.78); },
+  falter: k => { fell(k, [242, 240, 232], 0.05, 1); k.alle((x, y) => { if ((x + 3) % 9 < 2 && (y + 2) % 9 < 2) k.px(x, y, [70, 60, 54]); }); },
 };
+function federn(k, f) { k.alle((x, y) => { if (((x + (y >> 2 & 1) * 3) % 6 === 0) || (y % 4 === 3 && (x + (y >> 2 & 1) * 3) % 6 < 2)) k.hell(x, y, f); }); }
 function schuppen(k, farbe) { k.alle((x, y) => { k.px(x, y, farbe); k.hell(x, y, 0.93 + k.r() * 0.14); if ((x + (y >> 1 & 1) * 2) % 4 === 0 && y % 2) k.hell(x, y, 0.86); }); }
 function punkte(k, farbe, zahl) { for (let i = 0; i < zahl; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0; k.px(x, y, farbe); if (k.r() < 0.5) k.px(x + 1, y, farbe); } }
 export function baueFelle() {
