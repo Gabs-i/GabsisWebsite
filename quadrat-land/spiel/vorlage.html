@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadrat-Land</title>
+<style>
+:root{--dunkel:rgba(40,31,24,.93);--feld:rgba(255,236,208,.065);--rand:rgba(18,11,6,.55);--licht:rgba(255,232,200,.13);--glas:inset 0 1px 0 rgba(255,240,218,.1),0 1px 3px rgba(10,6,2,.35);--rund:12px;--text:#eee5d4;--leise:#c6b69c;--gold:#c79c5a;--rot:#b05a48}
+*{box-sizing:border-box}
+/* Schrift Inter, Copyright 2016-2023 The Inter Project Authors, SIL Open Font License 1.1 (https://openfontlicense.org). Liegt bei, damit alles auf jedem Gerät gleich sitzt. */
+@font-face{font-family:Inter;font-weight:400;src:url(SCHRIFT-regular) format("woff2");ascent-override:96.875%;descent-override:24.121%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:700;src:url(SCHRIFT-bold) format("woff2");ascent-override:96.875%;descent-override:24.121%;line-gap-override:0%}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fb6d4;color:var(--text);font:16px/1.45 Inter,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none}
+canvas#bild{position:fixed;inset:0;width:100%;height:100%;display:none}
+button,input{font:inherit;color:inherit}
+button{background:linear-gradient(#75865a,#61714a);border:0;border-radius:10px;padding:10px 20px;box-shadow:var(--glas),0 0 0 1px rgba(18,11,6,.4);cursor:pointer;font-weight:700;color:#fff;line-height:1.5;text-align:center;transition:filter .12s,transform .06s}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:rgba(0,0,0,.16);border-radius:5px}::-webkit-scrollbar-thumb{background:rgba(255,232,200,.24);border-radius:5px}::-webkit-scrollbar-thumb:hover{background:rgba(255,232,200,.36)}::-webkit-scrollbar-corner{background:transparent}
+button:hover{filter:brightness(1.13)}button:active{filter:brightness(.93);transform:translateY(1px)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button.ruhig{background:rgba(255,232,200,.13)}
+button.rot{background:linear-gradient(#a55c4b,#8f4c3d)}
+button:disabled{opacity:.5;cursor:default}
+.seite{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;overflow:auto;padding:24px}
+.tafel{background:var(--dunkel);box-shadow:0 0 0 1px var(--licht),0 18px 50px rgba(14,8,3,.45);border-radius:18px;backdrop-filter:blur(14px) saturate(1.15);padding:22px 24px;width:min(560px,100%);display:flex;flex-direction:column;gap:14px;margin:auto;flex:none}
+#buehne{position:fixed;inset:0;overflow:hidden;background:#7fa9c9;z-index:1;display:none}#buehne div{position:absolute;inset:-2%;background:center/cover;opacity:0;animation:bilder 72s infinite,fahrt 72s infinite linear}#buehne::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 55%,rgba(30,16,4,.26),rgba(30,16,4,0) 70%)}
+#buehne div:nth-child(1){background-image:url(BILD1)}#buehne div:nth-child(2){background-image:url(BILD2);animation-delay:-54s}#buehne div:nth-child(3){background-image:url(BILD3);animation-delay:-36s}#buehne div:nth-child(4){background-image:url(BILD4);animation-delay:-18s}
+@keyframes bilder{0%{opacity:1}22%{opacity:1}28%{opacity:0}94%{opacity:0}100%{opacity:1}}@keyframes fahrt{0%{transform:scale(1.03)}28%{transform:scale(1.1) translateX(-.9%)}93.9%{transform:scale(1.1) translateX(-.9%)}94%{transform:scale(1)}100%{transform:scale(1.03)}}@media(prefers-reduced-motion:reduce){#buehne div{animation:none}#buehne div:first-child{opacity:1}}
+#menue,#neu,#loeschen,#figur{z-index:3}
+#einstellungen{z-index:6}#einstellungen .tafel{width:min(600px,100%)}.blatt{display:flex;flex-direction:column;gap:12px}
+.belegung{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;max-height:min(44vh,380px);overflow-y:scroll;padding:4px 10px 4px 4px}.belegung div{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}.belegung button{padding:5px 8px;min-width:104px;font-size:14px}.belegung button.wartet{background:var(--gold);color:#352a22}
+#figur .tafel{width:min(760px,100%)}.malen{display:flex;gap:20px;align-items:center;justify-content:center;flex-wrap:wrap}.malen .blatt{width:min(420px,100%)}#fVorschau{background:var(--feld);border-radius:14px;cursor:grab;touch-action:none}#fGitter{image-rendering:pixelated;cursor:crosshair;touch-action:none;border-radius:6px;box-shadow:0 0 0 1px var(--licht)}.mitte{display:flex;gap:16px;align-items:center}.feldchen{width:166px;height:246px;flex:none;display:flex;align-items:center;justify-content:center}.zeug{flex:1}#fTeile{display:grid;grid-template-columns:repeat(3,1fr)}#fZeug{display:grid;grid-template-columns:1fr 1fr}
+#wiki{z-index:7}#wiki .tafel{width:min(940px,100%);height:min(720px,calc(100vh - 48px))}.wkopf{display:flex;align-items:center;gap:16px}.wkopf .suche{flex:1;margin:0}.wkopf button{padding:7px 18px}
+.wbuch{display:flex;gap:20px;flex:1;min-height:0}#wListe{width:210px;flex:none;display:flex;flex-direction:column;gap:7px;overflow-y:auto;padding:4px 8px 4px 4px}#wListe button{flex:none;padding:5px 10px;font-size:14px;text-align:left}#wListe button[aria-pressed=true]{background:linear-gradient(#75865a,#61714a)}
+.wseite{flex:1;min-width:0;display:flex;flex-direction:column}#wBlatt{flex:1;min-height:0;overflow-y:scroll;padding-right:12px;outline:0}#wBlatt section{display:flex;flex-direction:column;gap:7px;padding-bottom:18px}#wBlatt p{margin:0;line-height:1.5}#wBlatt h3{margin:10px 0 0;font-size:16px;color:var(--gold)}
+.wpunkt{position:relative;padding-left:18px}.wpunkt::before{content:"";position:absolute;left:3px;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--gold)}.wzeile{border-radius:10px;display:flex;align-items:center;gap:12px;background:var(--feld);padding:6px 11px}.wbilder{display:flex;flex-wrap:wrap;gap:4px;flex:none;max-width:120px}.wbilder:empty{display:none}.wtext{flex:1;min-width:0;font-size:15px;line-height:1.35}.wtext b,.wtext span{display:block}.wtext span{color:var(--leise);font-size:14px}.wrechts{flex:none;color:#bdcaa6;font-size:14px}
+.wtaste{flex:none;width:150px;font-weight:700}.wgitter{display:grid;gap:2px;flex:none;width:70px;justify-content:center}.wfach{width:22px;height:22px;border-radius:5px;background:rgba(14,8,3,.4);display:flex;align-items:center;justify-content:center}.zeiger.klein{width:22px;height:14px;flex:none}.symbol.mini.gross{width:32px;height:32px}
+.klein3{flex-wrap:wrap;gap:8px}.klein3 button{padding:5px 8px;font-size:14px;flex:1 0 auto}#fFarben{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}#fFarben button{padding:0;height:26px;border-radius:7px}#fFarben button[aria-pressed=true]{box-shadow:0 0 0 2px #281f18,0 0 0 4px var(--gold)}#figur .frei{display:flex;flex-direction:row;align-items:center;gap:10px;font-size:14px}#fFrei{flex:1;width:auto;height:30px;padding:2px;border:0;border-radius:8px;background:rgba(14,8,3,.45);cursor:pointer}
+h1{margin:0;font-size:clamp(38px,8vw,68px);line-height:1;letter-spacing:-.025em;color:#fff;text-shadow:0 2px 3px rgba(20,12,4,.45),0 10px 40px rgba(20,12,4,.5);text-align:center}
+h2{margin:0;font-size:22px}
+#menue h1{margin:auto 0 22px}#menue .tafel{margin:0 0 auto}
+#welten{display:flex;flex-direction:column;gap:10px;flex:none;max-height:max(34vh,150px);overflow:auto;padding:4px}
+.welt{flex:none;display:flex;align-items:center;gap:12px;background:var(--feld);padding:10px 12px 10px 14px;border-radius:var(--rund)}
+.welt div{flex:1;min-width:0}.welt b,.welt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.welt span,.leise{color:var(--leise);font-size:14px}
+.welt button{padding:7px 13px}@media(max-height:900px){#welten:has(.welt)~.tasten{display:none}}
+label{display:flex;flex-direction:column;gap:5px;font-weight:700}
+input[type=text]{background:rgba(14,8,3,.42);border:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--licht);padding:10px 12px;width:100%;user-select:text;-webkit-user-select:text;font-weight:400}
+.auswahl{display:flex;flex-direction:column;gap:6px;font-size:15px}.auswahl>div{display:flex;gap:7px;flex-wrap:wrap}.auswahl button{flex:1 1 auto;padding:6px 9px;font-size:14px}.auswahl button[aria-pressed=false]{background:rgba(255,232,200,.07);color:var(--leise)}
+.wahl{display:flex;gap:12px}.wahl button{flex:1}.wahl button[aria-pressed=false]{background:rgba(255,232,200,.07);color:var(--leise)}
+.reihe{display:flex;gap:14px;flex-wrap:wrap}.reihe button{flex:1}
+#e_grafik{grid-template-columns:1fr 1fr;gap:11px 24px;align-items:center}#e_grafik .auswahl{grid-column:1/-1}@media(max-width:700px){#e_grafik{grid-template-columns:1fr}}
+.sicht{font-weight:400;font-size:15px}.sicht input{width:100%}
+input[type=range]{appearance:none;-webkit-appearance:none;height:22px;background:transparent;cursor:pointer}input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(14,8,3,.5);box-shadow:inset 0 0 0 1px var(--licht)}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;background:#dcb272;border:0;border-radius:50%;box-shadow:0 1px 4px rgba(10,6,2,.55)}input[type=range]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.tasten{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0;font-size:14px;color:var(--leise)}.tasten dt{color:var(--text)}.tasten dd{margin:0}
+#pause,#tot{background:rgba(38,22,8,.34);z-index:6}#tot{background:rgba(70,14,8,.6)}
+#pause .tafel,#tot .tafel{width:min(420px,100%)}
+#laden{z-index:7}#laden .tafel{width:min(380px,100%);text-align:center}
+.lauf{height:8px;border-radius:4px;overflow:hidden;background:rgba(14,8,3,.5)}.lauf div{height:100%;background:var(--gold);transform-origin:0 0;transform:scaleX(0)}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:2}
+#unten{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:468px;display:flex;flex-direction:column;gap:7px}
+#leiste{display:grid;grid-template-columns:repeat(9,48px);gap:4px;background:rgba(38,27,18,.66);padding:5px;border-radius:14px;box-shadow:0 0 0 1px rgba(255,236,208,.12),0 6px 22px rgba(10,6,2,.32)}#leiste .fach{background:rgba(18,11,6,.42);box-shadow:inset 0 0 0 1px rgba(255,236,208,.09)}
+#leiste .fach.an{box-shadow:0 0 0 2px #e2b878,0 0 14px rgba(226,184,120,.4);background:rgba(120,96,72,.62)}
+#werte{width:460px;height:46px;margin:0 4px;filter:drop-shadow(0 1px 3px rgba(10,6,2,.5))}
+#name,#meldung{text-align:center;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.85),0 0 10px rgba(0,0,0,.5);min-height:1.45em;transition:opacity .3s;opacity:0}#meldung{color:#ffd98a}
+#f3{position:absolute;left:12px;top:12px;white-space:pre;background:rgba(34,24,16,.68);border-radius:12px;padding:10px 14px;font:14px/1.5 Consolas,Menlo,monospace;display:none}
+#dunkel{position:absolute;inset:0;background:#05070a;opacity:0;transition:opacity .9s}
+#chat{position:absolute;left:12px;bottom:96px;width:min(440px,calc(100vw - 24px));display:flex;flex-direction:column;gap:6px;font-size:15px}
+#chatListe{max-height:min(310px,46vh);overflow:hidden;display:flex;flex-direction:column}#chatListe::before{content:"";margin-top:auto}
+#chatListe div{flex:none;background:rgba(34,24,16,.6);border-radius:7px;margin-bottom:2px;padding:3px 10px;overflow-wrap:anywhere;transition:opacity .4s}#chatListe .falsch{color:#ffb09c}#chatListe .alt{opacity:0}
+#chatEingabe{visibility:hidden}#chat.offen{pointer-events:auto}#chat.offen #chatEingabe{visibility:visible}#chat.offen #chatListe{overflow:auto}#chat.offen #chatListe div{opacity:1}
+.grade{gap:8px}.grade button{padding:8px 2px;font-size:14px}.feld{display:flex;flex-direction:column;gap:8px;font-weight:700}
+.kacheln{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.kacheln div{border-radius:var(--rund);background:var(--feld);padding:8px 6px;text-align:center;font-size:13px;color:var(--leise)}.kacheln b{display:block;font-size:19px;color:var(--text);line-height:1.25}@media(max-width:560px){.kacheln{grid-template-columns:repeat(3,1fr)}}
+#statistik{background:rgba(38,22,8,.34);z-index:6}#statistik .tafel{width:min(620px,100%)}
+#sListe{max-height:min(46vh,420px);overflow-y:scroll;display:flex;flex-direction:column;gap:3px}.szeile{border-radius:8px;flex:none;display:grid;grid-template-columns:22px 1fr 92px 92px 92px;gap:8px;align-items:center;background:var(--feld);padding:4px 10px;font-size:15px}.szahl{text-align:right}#sKopf{background:none;color:var(--leise);font-size:13px;overflow-y:scroll;scrollbar-color:transparent transparent}
+#rot{position:absolute;inset:0;background:radial-gradient(transparent 40%,rgba(180,20,10,.75));display:none}
+.fach{width:48px;height:48px;border-radius:10px;background:rgba(255,236,208,.085);box-shadow:inset 0 0 0 1px rgba(255,236,208,.06);position:relative}
+.symbol{position:absolute;inset:4px;background:var(--symbole) 0 0/var(--symbolmass);image-rendering:pixelated;visibility:hidden}.fein .symbol{image-rendering:auto}
+.zahl{position:absolute;right:4px;bottom:0;font-weight:700;font-size:15px;text-shadow:0 1px 2px #000,0 0 4px rgba(0,0,0,.8)}
+#fenster{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;gap:9px;background:var(--dunkel);box-shadow:0 0 0 1px var(--licht),0 18px 50px rgba(14,8,3,.45);border-radius:18px;backdrop-filter:blur(14px) saturate(1.15);padding:16px 18px;z-index:4;max-height:calc(100vh - 16px);overflow:auto}
+#fenster .fach:hover{background:rgba(255,236,208,.2)}
+.titel{font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:space-between}button.ordnen{padding:3px 10px;font-size:13px}.fach.fremd .symbol,.fach.fremd .zahl{opacity:.22}.titel.zwei{font-size:15px;color:var(--leise)}
+.gitter{display:grid;grid-template-columns:repeat(9,48px);gap:4px;flex:none}.gitter.leiste{margin-top:4px}.haupt .gitter:not(.palette){justify-content:center}
+.palette{grid-template-columns:repeat(auto-fill,48px);justify-content:center;overflow:auto;flex:0 1 auto;height:270px;align-content:start;padding-right:4px}.reiter{gap:6px}.wahl.reiter button{padding:5px 2px;font-size:12.5px}input[type=text].suche{padding:5px 9px;font-size:14px;width:calc(100% - 6px);margin:2px 3px}
+.haupt{display:flex;flex-direction:column;gap:9px;min-height:0}
+#fenster.werkbank,#fenster.inventar{flex-direction:row;gap:22px}
+.liste{width:286px;display:flex;flex-direction:column;gap:9px;min-height:0;padding-right:20px;border-right:1px solid var(--licht)}
+.wahl.eng button{padding:5px 8px;font-size:14px}.rezepte{display:flex;flex-direction:column;gap:5px;overflow-y:scroll;flex:1 1 0;min-height:0;padding:2px 6px 2px 2px}
+.gruppe{font-size:13px;font-weight:700;color:var(--gold);padding-top:5px}.gruppe:first-child{padding-top:0}
+.rezept{display:flex;gap:9px;align-items:center;background:var(--feld);padding:4px 7px 4px 4px;cursor:pointer;flex:none;border-radius:10px}.rezept .fach{flex:none;width:40px;height:40px;background:none;box-shadow:none}.rezept:not(.geht) .fach,.rezept:not(.geht) .rname{opacity:.5}
+.rezept.geht{background:rgba(142,166,104,.24)}.rezept:hover{background:rgba(255,236,208,.17)}.rezept.liegt{box-shadow:inset 0 0 0 2px var(--gold)}
+.rtext{min-width:0;font-size:14px;line-height:1.25}.rname{font-weight:700}.zutaten{display:flex;gap:11px;color:#bdcaa6;font-size:13px}.zutat{display:flex;align-items:center;gap:4px;white-space:nowrap}.fehlt{color:#d49a8a}.symbol.mini{position:static;width:18px;height:18px;visibility:visible;flex:none}
+.legen{display:flex;align-items:center;justify-content:center;gap:20px;padding:8px 0;background:var(--feld);border-radius:14px}.zeiger{width:44px;height:26px;background:var(--leise);clip-path:polygon(0 34%,58% 34%,58% 0,100% 50%,58% 100%,58% 66%,0 66%);opacity:.75}
+.ergebnis{width:64px;height:64px;border-radius:14px;box-shadow:inset 0 0 0 2px var(--gold)}.ergebnis .symbol{inset:8px}.ergname{width:104px;font-weight:700;color:var(--text)}.fach.blass .symbol{opacity:.38}.leer{padding:8px 4px}
+.schalter{display:flex;align-items:center;justify-content:space-between;font-size:15px}.schalter button{padding:5px 0;width:76px;font-size:14px}.schalter button[aria-pressed=false]{background:rgba(255,232,200,.07);color:var(--leise)}
+.ofenfeld{display:flex;align-items:center;justify-content:center;gap:26px;padding:4px 0}.spalte{display:flex;flex-direction:column;align-items:center;gap:5px}.klein{font-size:13px;color:var(--leise)}
+.flamme,.pfeil{background:rgba(14,8,3,.5);border-radius:7px;overflow:hidden}.flamme{width:14px;height:32px}.pfeil{width:92px;height:14px}.fuell{width:100%;height:100%;background:var(--gold)}.flamme .fuell{background:linear-gradient(#ffd35c,#d9542b);transform-origin:0 100%}.pfeil .fuell{transform-origin:0 0}
+#hand,#fenster .rezept .fach:hover{background:none}#hand{position:fixed;left:0;top:0;z-index:9;pointer-events:none;background:none;box-shadow:none;display:none}
+#tipp{position:fixed;left:0;top:0;z-index:10;pointer-events:none;background:rgba(30,20,13,.94);border-radius:8px;padding:5px 11px;display:none;font-size:14px;font-weight:700;box-shadow:0 0 0 1px var(--licht),0 6px 18px rgba(10,6,2,.4);white-space:nowrap}
+#fehler{position:fixed;inset:0;display:none;z-index:20;background:#352a22;padding:40px;white-space:pre-wrap;user-select:text}
+@media (max-height:680px){.palette{height:170px}.fach{height:42px}.symbol{inset:1px 4px}#fenster{gap:5px;padding:10px 18px}.haupt{gap:5px}}
+@media (max-height:560px){#fenster.truhe .fach{height:36px}#fenster.truhe .symbol{inset:0 6px}}
+@media (max-width:860px){.liste{width:220px}#fenster.werkbank,#fenster.inventar{gap:10px;padding:10px}.liste{padding-right:10px}}
+</style>
+</head>
+<body>
+<canvas id="bild"></canvas>
+<div id="buehne"><div></div><div></div><div></div><div></div></div>
+<div id="hud">
+  <div id="dunkel"></div><div id="rot"></div><div id="f3"></div>
+  <div id="unten">
+    <div id="meldung"></div><div id="name"></div>
+    <canvas id="werte" role="img" aria-label="Leben, Hunger und Luft"></canvas>
+    <div id="leiste"></div>
+  </div>
+  <div id="chat"><div id="chatListe"></div><input type="text" id="chatEingabe" maxlength="200" autocomplete="off" spellcheck="false" aria-label="Chat" placeholder="Nachricht oder /hilfe"></div>
+</div>
+<div id="fenster"></div>
+
+<div id="menue" class="seite">
+  <h1>Quadrat-Land</h1>
+  <div class="tafel">
+    <div id="welten"></div>
+    <button id="bNeu">Neue Welt erstellen</button>
+    <div class="reihe"><button id="bFigur" class="ruhig">Spielfigur</button><button id="bEinstellungen" class="ruhig">Einstellungen</button></div>
+    <dl class="tasten" id="tastenliste"></dl>
+  </div>
+</div>
+<form id="neu" class="seite">
+  <div class="tafel">
+    <h2>Neue Welt</h2>
+    <label>Name<input type="text" id="nName" maxlength="40" autocomplete="off"></label>
+    <label>Seed (optional)<input type="text" id="nSeed" maxlength="60" autocomplete="off"></label>
+    <div class="wahl"><button type="button" id="nUeber" aria-pressed="true">Überlebensmodus</button><button type="button" id="nKreativ" aria-pressed="false">Kreativmodus</button></div>
+    <div class="feld">Schwierigkeit<div class="wahl grade" id="nGrad"></div></div>
+    <div class="reihe"><button type="submit">Erstellen</button><button type="button" class="ruhig" id="nZurueck">Abbrechen</button></div>
+  </div>
+</form>
+<div id="loeschen" class="seite">
+  <div class="tafel"><h2>Welt löschen?</h2><div id="lText"></div><div class="reihe"><button class="rot" id="lJa">Endgültig löschen</button><button class="ruhig" id="lNein">Abbrechen</button></div></div>
+</div>
+<div id="laden" class="seite"><div class="tafel"><h2>Welt wird geladen</h2><div class="lauf"><div id="ladeB"></div></div></div></div>
+<div id="pause" class="seite">
+  <div class="tafel"><h2>Pause</h2>
+    <button id="pWeiter">Weiterspielen</button>
+    <button id="pSichern" class="ruhig">Speichern</button>
+    <div class="feld">Spielmodus<div class="wahl"><button type="button" id="pUeber">Überleben</button><button type="button" id="pKreativ">Kreativ</button></div></div>
+    <div class="feld">Schwierigkeit<div class="wahl grade" id="pGrad"></div></div>
+    <div class="reihe"><button id="pStatistik" class="ruhig">Statistik</button><button id="pEinstellungen" class="ruhig">Einstellungen</button></div>
+    <button id="pMenue" class="ruhig">Speichern und zum Hauptmenü</button>
+  </div>
+</div>
+<div id="statistik" class="seite"><div class="tafel"><h2>Statistik</h2>
+  <div class="kacheln" id="sWerte"></div>
+  <div><div class="szeile" id="sKopf"><span></span><span></span><span class="szahl">Abgebaut</span><span class="szahl">Gesetzt</span><span class="szahl">Hergestellt</span></div><div id="sListe"></div><div id="sLeer" class="leise">Noch nichts abgebaut, gesetzt oder hergestellt.</div></div>
+  <button id="sZurueck" class="ruhig">Zurück</button></div></div>
+<div id="tot" class="seite"><div class="tafel"><h2>Du bist gestorben</h2><button id="tWeiter">Am Startpunkt weiterspielen</button></div></div>
+<div id="einstellungen" class="seite"><div class="tafel"><h2>Einstellungen</h2>
+  <div class="wahl"><button id="t_grafik">Grafik</button><button id="t_toene">Töne</button><button id="t_tastatur">Tastatur</button></div>
+  <div class="blatt" id="e_grafik"></div><div class="blatt" id="e_toene"></div><div class="blatt" id="e_tastatur"></div>
+  <button id="eWiki" class="ruhig">Wiki: so funktioniert das Spiel</button>
+  <div class="reihe"><button id="eZurueck">Fertig</button><button id="eWerk" class="ruhig">Werkseinstellungen</button></div></div></div>
+<div id="wiki" class="seite"><div class="tafel"><div class="wkopf"><h2>Wiki</h2><input type="text" id="wSuche" class="suche" placeholder="Im Wiki suchen" aria-label="Im Wiki suchen" autocomplete="off" spellcheck="false"><button id="wZurueck">Zurück</button></div>
+  <div class="wbuch"><nav id="wListe"></nav><div class="wseite"><div id="wNichts" class="leise">Dazu steht nichts im Wiki.</div><div id="wBlatt" tabindex="0"></div></div></div></div></div>
+<div id="figur" class="seite"><div class="tafel"><h2>Spielfigur bearbeiten</h2>
+  <div class="malen"><canvas id="fVorschau" width="250" height="370" aria-label="Vorschau, mit der Maus drehen"></canvas>
+    <div class="blatt"><div class="wahl klein3" id="fTeile"></div><div class="wahl klein3" id="fSeiten"></div><div class="mitte"><div class="feldchen"><canvas id="fGitter"></canvas></div><div class="blatt zeug"><div class="wahl klein3" id="fZeug"></div><div id="fFarben"></div><label class="frei">Eigene Farbe<input type="color" id="fFrei"></label></div></div></div></div>
+  <div class="reihe"><button id="fFertig">Übernehmen</button><button id="fStandard" class="ruhig">Standardfigur</button><button id="fAbbrechen" class="ruhig">Abbrechen</button></div></div></div>
+<div id="fehler"></div>
+<script>/*SPIEL*/</script>
+</body>
+</html>
