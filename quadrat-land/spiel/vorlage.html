@@ -7,10 +7,14 @@
 <style>
 :root{--dunkel:#352a22;--feld:#43362b;--rand:#1d130b;--licht:#6f5843;--text:#eee5d4;--leise:#c6b69c;--gold:#c79c5a;--rot:#b05a48}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#8fb6d4;color:var(--text);font:16px/1.45 "Trebuchet MS","Segoe UI",Verdana,sans-serif;user-select:none;-webkit-user-select:none}
+/* Schrift Inter, Copyright 2016-2023 The Inter Project Authors, SIL Open Font License 1.1 (https://openfontlicense.org). Liegt bei, damit alles auf jedem Gerät gleich sitzt. */
+@font-face{font-family:Inter;font-weight:400;src:url(SCHRIFT-regular) format("woff2");ascent-override:96.875%;descent-override:24.121%;line-gap-override:0%}
+@font-face{font-family:Inter;font-weight:700;src:url(SCHRIFT-bold) format("woff2");ascent-override:96.875%;descent-override:24.121%;line-gap-override:0%}
+html,body{margin:0;height:100%;overflow:hidden;background:#8fb6d4;color:var(--text);font:16px/1.45 Inter,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none}
 canvas#bild{position:fixed;inset:0;width:100%;height:100%;display:none}
 button,input{font:inherit;color:inherit}
-button{background:#5e6d46;border:0;padding:10px 20px;box-shadow:inset 0 3px #7b8a61,inset 0 -4px #434e33,0 0 0 3px var(--rand);cursor:pointer;font-weight:700;color:#fff}
+button{background:#5e6d46;border:0;padding:10px 20px;box-shadow:inset 0 3px #7b8a61,inset 0 -4px #434e33,0 0 0 3px var(--rand);cursor:pointer;font-weight:700;color:#fff;line-height:1.5;text-align:center}
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track{background:#23170e}::-webkit-scrollbar-thumb{background:#735942;border:2px solid #23170e}::-webkit-scrollbar-thumb:hover{background:#8d7257}::-webkit-scrollbar-corner{background:#23170e}
 button:hover{background:#69794f}button:active{box-shadow:inset 0 -3px #7b8a61,inset 0 4px #434e33,0 0 0 3px var(--rand)}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 button.ruhig{background:#735942;box-shadow:inset 0 3px #8d7257,inset 0 -4px #4e3a2b,0 0 0 3px var(--rand)}button.ruhig:hover{background:#7f644b}
@@ -37,7 +41,7 @@ h2{margin:0;font-size:22px}
 #welten{display:flex;flex-direction:column;gap:10px;flex:none;max-height:max(34vh,150px);overflow:auto;padding:4px}
 .welt{flex:none;display:flex;align-items:center;gap:12px;background:var(--feld);padding:10px 12px;box-shadow:0 0 0 2px var(--rand)}
 .welt div{flex:1;min-width:0}.welt b,.welt span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.welt span,.leise{color:var(--leise);font-size:14px}
-.welt button{padding:7px 13px}
+.welt button{padding:7px 13px}@media(max-height:900px){#welten:has(.welt)~.tasten{display:none}}
 label{display:flex;flex-direction:column;gap:5px;font-weight:700}
 input[type=text]{background:#23170e;border:0;box-shadow:0 0 0 3px var(--rand),inset 0 0 0 2px var(--licht);padding:10px 12px;width:100%;user-select:text;-webkit-user-select:text;font-weight:400}
 .auswahl{display:flex;flex-direction:column;gap:6px;font-size:15px}.auswahl>div{display:flex;gap:7px;flex-wrap:wrap}.auswahl button{flex:1 1 auto;padding:6px 9px;font-size:14px}.auswahl button[aria-pressed=false]{background:#503f32;box-shadow:inset 0 3px #675240,inset 0 -4px #382b21,0 0 0 3px var(--rand);color:var(--leise)}
