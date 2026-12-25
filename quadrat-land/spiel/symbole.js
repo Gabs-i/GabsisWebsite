@@ -24,12 +24,26 @@ const EIFARBEN = [[[142, 92, 54], [222, 200, 166]], [[186, 160, 126], [240, 230,
   [[156, 112, 68], [234, 218, 188]], [[158, 124, 82], [84, 70, 58]], [[142, 122, 100], [82, 66, 54]], [[184, 88, 40], [246, 236, 218]], [[142, 154, 168], [48, 54, 66]], [[236, 176, 52], [58, 40, 28]], [[112, 78, 54], [206, 184, 156]]];
 for (let i = 0; i < D.TIERNAMEN.length; i++) GEGENSTAENDE[D.EI_AB + i] = EI;
 GEGENSTAENDE[D.FLEISCH_GEBRATEN] = GEGENSTAENDE[D.FLEISCH_ROH].map(z => z.replace(/W/g, 'H'));
+const BILD = (id, ...zeilen) => { while (zeilen.length < 16) zeilen.push('................'); GEGENSTAENDE[id] = zeilen.map(z => z.padEnd(16, '.')); };
+const L0 = '................';
+BILD(D.FLIEGENPILZ, L0, '.....rrrrrr.....', '...rrrwrrrrrr...', '..rrrrrrrrwrrr..', '..rwrrrrrrrrrr..', '.rrrrrrwrrrrwrr.', '.rrwrrrrrrrrrrr.', '.rrrrrrrrrwrrrr.', '..nnnnccccnnnn..', '......cccc......', '......cccn......', '.....cccccc.....', '......cccn......', '......cccn......', '.....ccccnn.....', '......ccnn......');
+BILD(D.STEINPILZ, L0, L0, L0, '....iiiiiiii....', '..iiiiiiiiiiii..', '..iiiiiiiiiiii..', '.iiiiiiiiiiiiii.', '.iiiiiiiiiiiiii.', '..ccccccccccnn..', '.....cccccc.....', '....cccccccn....', '....cccccccn....', '....cccccccn....', '....ccccccnn....', '.....cccccn.....', L0);
+BILD(D.PARASOL, '.......ii.......', '.....cciicc.....', '...ccncccccnc...', '..cccccnccccccc.', '.ccnccccccccnccc', '.nnnnnnccnnnnnnn', '.......cc.......', '......nccn......', '.......cc.......', '.......cn.......', '.......cc.......', '.......cn.......', '.......cc.......', '.......cn.......', '......cccn......', '......cccn......');
+BILD(D.BAUMPILZ, L0, L0, L0, '.nnnnnnn........', '.nggggggnn......', '.ngggggggggn....', '.niiiiiiiiiin...', '.ciiiiiiiiiiic..', '.ccccccccccccc..', '..nnnnnnnnnn....', L0, '.ggggg..........', '.iiiiiii........', '.cccccccc.......', '..nnnnn.........', L0);
+BILD(D.ZWEIGE, L0, L0, '............h...', '...h.......hh...', '...hh.....hh....', '....hh...hh.....', '.....hh.hh......', '......hhhhhhhh..', '.....hhh....hhh.', '....hh.hh.......', '...hh...hh......', '..hh.....hh.....', '.hh.......hhh...', '............hh..', L0, L0);
+BILD(D.STEINCHEN, L0, L0, L0, L0, '.........ggg....', '........ggggg...', '........gggkk...', '...gg....kkk....', '..gggg..........', '..ggkkk...gg....', '...kkk...gggg...', '.........gkkk...', '.....gg...kk....', '....ggkk........', '.....kk.........', L0);
+const BEEREN = (id, a) => BILD(id, L0, '........ll......', '......llll......', '.......l..ll....', '....aa.laall....', '...aaaaaaaa.....', '...awaaawaaa....', '...aaaaaaaaa....', '..aabaaabaaaa...', '..awaabaaawaa...', '..aaaawaaaaaa...', '...abaaaabaa....', '....aaabaaa.....', '......aaa.......', L0, L0);
+for (const b of [D.HEIDELBEEREN, D.PREISELBEEREN, D.HIMBEEREN, D.BROMBEEREN]) BEEREN(b);
+BILD(D.APFEL, '........h.......', '........h.ll....', '.......h.lll....', '...rrr.hrrr.....', '..rrrrrrrrrrr...', '.rrwwrrrrrrrrr..', '.rwwrrrrrrrrrr..', '.rwrrrrrrrrryy..', '.rrrrrrrrrrryy..', '.rrrrrrrrrryyy..', '.rrrrrrrrryyyb..', '..rrrrrrrryyb...', '..rrrrrrryybb...', '...rrrrrrybb....', '....rrr.rbb.....', L0);
+const BEERENFARBE = { [D.HEIDELBEEREN]: [70, 84, 150], [D.PREISELBEEREN]: [206, 40, 48], [D.HIMBEEREN]: [214, 62, 96], [D.BROMBEEREN]: [58, 34, 66] };
+const FEIN = { r: [204, 44, 36], w: [250, 244, 232], c: [236, 224, 200], n: [196, 178, 146], i: [140, 88, 52], g: [150, 144, 134], k: [104, 100, 94], h: [118, 86, 58], l: [92, 146, 54], y: [226, 190, 70], b: [170, 60, 40] };
 const BARREN = ['................', '................', '................', '................', '.....MMMMMMMMM..', '....MMMMMMMMMMM.', '...MMMMMMMMMMDD.', '..MMMMMMMMMMDDD.', '.MMMMMMMMMMDDDD.', '.DDDDDDDDDDDDD..', '.DDDDDDDDDDDD...', '.DDDDDDDDDDD....', '................', '................', '................', '................'];
 for (const b of [D.KUPFERBARREN, D.EISENBARREN, D.GOLDBARREN]) GEGENSTAENDE[b] = BARREN;
 
 const FARBE = { S: [140, 100, 60], K: [44, 43, 47], L: [92, 90, 98], B: [238, 230, 210], O: [238, 233, 222], P: [204, 196, 180], U: [44, 112, 118], V: [226, 214, 184], X: [206, 202, 192] };
 const STOFF = [null, [168, 126, 78], [138, 139, 141], [214, 217, 221], [176, 116, 236]];
 const farbeFuer = (z, id) => {
+  if (z >= 'a') { const f = BEERENFARBE[id]; return f && z === 'a' ? f : f && z === 'b' ? f.map(v => v * 0.68) : f && z === 'w' ? f.map(v => v * 0.45 + 140) : FEIN[z]; }
   if (z === 'E' || z === 'F') return EIFARBEN[id - D.EI_AB][z === 'E' ? 0 : 1];
   if (z === 'W' && id === D.BETT) return [248, 245, 238];
   if (z === 'R') return id === D.FLEISCH_GEBRATEN ? [138, 80, 42] : [206, 66, 62];
@@ -70,11 +84,11 @@ export function baueSymbole(kacheln) {
   alle.forEach((d, i) => {
     g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = false;
     if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }
-    else if (D.FORM[d.id] >= D.F_KREUZ && D.FORM[d.id] < D.F_TEPPICH && D.BLOECKE[d.id]) { const k = D.BLOECKE[d.id].k; if (D.HOCH[d.id]) { g.drawImage(tafeln[k[0]], 16, 0, 32, 32); g.drawImage(tafeln[k[2]], 16, 32, 32, 32); } else g.drawImage(tafeln[k[2]], 4, 4, 56, 56); }
-    else if (d.id === D.MOOSTEPPICH) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0, 4);
-    else if (D.BLOECKE[d.id] && d.id !== D.BETT) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
+    else if (D.FORM[d.id] >= D.F_KREUZ && D.FORM[d.id] !== D.F_TEPPICH && D.FORM[d.id] !== D.F_QUADER && D.BLOECKE[d.id]) { const k = D.BLOECKE[d.id].k; if (D.HOCH[d.id]) { g.drawImage(tafeln[k[0]], 16, 0, 32, 32); g.drawImage(tafeln[k[2]], 16, 32, 32, 32); } else g.drawImage(tafeln[k[2]], 4, 4, 56, 56); }
+    else if (D.BLOECKE[d.id] && D.FORM[d.id] === D.F_TEPPICH) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0, 4);
+    else if (D.BLOECKE[d.id] && !GEGENSTAENDE[d.id]) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
     else pixelbild(g, d.werkzeug ? WERKZEUGE[d.werkzeug.art] : GEGENSTAENDE[d.id], d.id, 0, 0);
-    mg.clearRect(0, 0, T, T); mg.imageSmoothingEnabled = !!D.BLOECKE[d.id] && d.id !== D.BETT; mg.drawImage(klein, 0, 0, T, T); bilder.set(mg.getImageData(0, 0, T, T).data, i * T * T * 4); schicht[d.id] = i;
+    mg.clearRect(0, 0, T, T); mg.imageSmoothingEnabled = !!D.BLOECKE[d.id] && !GEGENSTAENDE[d.id]; mg.drawImage(klein, 0, 0, T, T); bilder.set(mg.getImageData(0, 0, T, T).data, i * T * T * 4); schicht[d.id] = i;
     z.drawImage(klein, i % SPALTEN * G, Math.floor(i / SPALTEN) * G);
     lage[d.id] = `${i % SPALTEN / (SPALTEN - 1) * 100}% ${Math.floor(i / SPALTEN) / (c.height / G - 1) * 100}%`;
   });

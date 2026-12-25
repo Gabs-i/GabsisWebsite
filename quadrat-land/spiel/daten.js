@@ -1,6 +1,6 @@
 // Blöcke, Gegenstände, Rezepte. Einzige Quelle für alles, was es im Spiel gibt.
 
-export const CH = 192;            // Chunkhöhe, höchstens 256
+export const CH = 256;            // Chunkhöhe, höchstens 256
 export const VOLUMEN = CH * 256;  // Blöcke je Chunk
 export const MEER = 46;           // oberste Wasserschicht
 export const STAPEL = 99;
@@ -21,8 +21,19 @@ export const MARGERITE = 140, KORNBLUME = 141, KLATSCHMOHN = 142, SCHNEEGLOECKCH
   GLOCKENBLUME_PFIRSICH = 146, GLOCKENBLUME_RUND = 147, EDELWEISS = 148, ENZIAN = 149, BIENENSTOCK = 150,
   FICHTENSTAMM = 151, FICHTENNADELN = 152, FICHTENBRETTER = 153;
 
+// Heimische Natur: Hölzer, Laub, Böden, Pflanzen
+export const BUCHESTAMM = 154, LAERCHESTAMM = 155, ZIRBESTAMM = 156, FOEHRESTAMM = 157, WEIDESTAMM = 158, ERLESTAMM = 159, AHORNSTAMM = 160, MOOSSTAMM = 161, TOTHOLZ = 164, BUCHEBRETTER = 165,
+  LAERCHEBRETTER = 166, ZIRBEBRETTER = 167, FOEHREBRETTER = 168, WEIDEBRETTER = 169, ERLEBRETTER = 170, AHORNBRETTER = 171, BUCHENLAUB = 172, LAERCHENNADELN = 173, ZIRBENNADELN = 174,
+  FOEHRENNADELN = 175, WEIDENLAUB = 176, ERLENLAUB = 177, AHORNLAUB = 178, VOGELBEERLAUB = 179, HASELLAUB = 180, HOLUNDERLAUB = 183, WACHOLDER = 184, LATSCHE = 186, APFELLAUB = 187, LAUBBODEN
+  = 188, KALKSTEIN = 189, GNEIS = 190, GEROELL = 191, FLECHTENFELS = 192, TORFMOOS = 193, TROCKENRASEN = 194, ALMRASEN = 195, WURZELWERK = 196, AMEISENHAUFEN = 197, SCHNEEDECKE = 198,
+  LAUBDECKE = 199, FARN = 200, ADLERFARN = 201, SCHILF = 202, ROHRKOLBEN = 204, HEIDELBEERE = 205, PREISELBEERE = 207, HIMBEERE = 208, BROMBEERE = 210, ALMRAUSCH = 211, HEIDEKRAUT = 212,
+  BAERLAUCH = 213, BRENNNESSEL = 214, FLIEGENPILZ = 215, STEINPILZ = 216, PARASOL = 217, EIERSCHWAMMERL = 218, BAUMPILZ = 219, EFEU = 220, BARTFLECHTE = 221, FEDERGRAS = 222, WOLLGRAS = 223,
+  SEGGE = 224, PESTWURZ = 225, SAUERKLEE = 228, BUSCHWINDROESCHEN = 229, ALPENVEILCHEN = 230, KNABENKRAUT = 231, SCHLUESSELBLUME = 232, HERBSTZEITLOSE = 233, LOEWENZAHN = 234, SILBERDISTEL =
+  235, SUMPFDOTTERBLUME = 236, TROLLBLUME = 237, WIESENSALBEI = 238, KUHSCHELLE = 239, ARNIKA = 240, JUNGFICHTE = 241, JUNGBUCHE = 242, TEICHROSE = 243, WASSERLINSEN = 244, ZWEIGE = 247,
+  STEINCHEN = 248;
+
 export const STOCK = 64, KOHLE = 65, KUPFERBARREN = 66, EISENBARREN = 67, GOLDBARREN = 68,
-  FLEISCH_ROH = 69, FLEISCH_GEBRATEN = 70, WOLLE = 71, WERKZEUG_AB = 80, EI_AB = 96;
+  FLEISCH_ROH = 69, FLEISCH_GEBRATEN = 70, WOLLE = 71, HEIDELBEEREN = 72, PREISELBEEREN = 73, HIMBEEREN = 74, BROMBEEREN = 75, APFEL = 76, WERKZEUG_AB = 80, EI_AB = 96;
 
 // Werkzeugarten
 export const HACKE = 0, AXT = 1, SCHAUFEL = 2, SCHWERT = 3;
@@ -40,7 +51,18 @@ export const KACHELN = ['gras_oben', 'gras_seite', 'erde', 'stein', 'sand', 'kie
   'bett_fuss0', 'bett_fuss1', 'bett_fuss2', 'bett_fuss3', 'bett_kopf0', 'bett_kopf1', 'bett_kopf2', 'bett_kopf3', 'bett_seite_fuss', 'bett_seite_kopf', 'bett_ende',
   'moos_bruchstein', 'liane', 'gras_niedrig', 'gras_hoch_unten', 'gras_hoch_oben', 'seegras_niedrig', 'seegras_hoch_unten', 'seegras_hoch_oben', 'seerose',
   'flusskiesel', 'dunkler_sand', 'algenstein', 'torf', 'margerite', 'kornblume', 'klatschmohn', 'schneegloeckchen', 'leberbluemchen', 'maerzenbecher', 'glockenblume_pfirsich', 'glockenblume_rund', 'edelweiss', 'enzian',
-  'bienenstock_seite', 'bienenstock_vorn', 'bienenstock_oben', 'fichte_rinde', 'fichte_schnitt', 'fichte_nadeln', 'fichte_bretter', 'riss6', 'riss7', 'riss8', 'riss9'];
+  'bienenstock_seite', 'bienenstock_vorn', 'bienenstock_oben', 'fichte_rinde', 'fichte_schnitt', 'fichte_nadeln', 'fichte_bretter', 'riss6', 'riss7', 'riss8', 'riss9',
+  'buche_schnitt', 'buche_rinde', 'laerche_schnitt', 'laerche_rinde', 'zirbe_schnitt', 'zirbe_rinde', 'foehre_schnitt', 'foehre_rinde', 'weide_schnitt', 'weide_rinde', 'erle_schnitt',
+  'erle_rinde', 'ahorn_schnitt', 'ahorn_rinde', 'totholz_schnitt', 'moos_rinde', 'totholz_rinde', 'buche_bretter', 'laerche_bretter', 'zirbe_bretter', 'foehre_bretter', 'weide_bretter',
+  'erle_bretter', 'ahorn_bretter', 'buche_laub', 'laerche_nadeln', 'zirbe_nadeln', 'foehre_nadeln', 'weide_laub', 'erle_laub', 'ahorn_laub', 'vogelbeere_laub', 'hasel_laub', 'holunder_laub',
+  'wacholder', 'latsche', 'apfel_laub', 'laubboden', 'laubboden_seite', 'kalkstein', 'gneis', 'geroell', 'flechtenfels', 'torfmoos', 'trockenrasen', 'trockenrasen_seite', 'almrasen',
+  'almrasen_seite', 'wurzelwerk', 'ameisenhaufen', 'farn', 'adlerfarn_oben', 'adlerfarn_unten', 'schilf_oben', 'schilf_unten', 'rohrkolben_oben', 'rohrkolben_unten', 'heidelbeere',
+  'preiselbeere', 'himbeere_oben', 'himbeere_unten', 'brombeere', 'almrausch', 'heidekraut', 'baerlauch', 'brennnessel', 'fliegenpilz', 'steinpilz', 'parasol', 'eierschwammerl', 'baumpilz',
+  'efeu', 'bartflechte', 'federgras', 'wollgras', 'segge', 'pestwurz', 'sauerklee', 'buschwindroeschen', 'alpenveilchen', 'knabenkraut', 'schluesselblume', 'herbstzeitlose', 'loewenzahn',
+  'silberdistel', 'sumpfdotterblume', 'trollblume', 'wiesensalbei', 'kuhschelle', 'arnika', 'jungfichte', 'jungbuche', 'teichrose', 'wasserlinsen', 'pilz_stiel_hell'];
+// zu jeder Laubkachel ein ausgefranstes Büschel gleicher Farbe
+export const BUESCHEL = KACHELN.filter(n => n.endsWith('_laub') || n.endsWith('_nadeln') || n === 'wacholder' || n === 'latsche');
+KACHELN.push(...BUESCHEL.map(n => n + '_b'));
 const K = {};
 KACHELN.forEach((n, i) => { K[n] = i; });
 export const KACHEL = K;
@@ -125,6 +147,89 @@ block(BIENENSTOCK, 'Bienenstock', ['bienenstock_oben', 'bienenstock_oben', 'bien
 block(FICHTENSTAMM, 'Fichtenstamm', ['fichte_schnitt', 'fichte_schnitt', 'fichte_rinde'], 2, AXT, 0, 'holz');
 block(FICHTENNADELN, 'Fichtennadeln', a('fichte_nadeln'), 0.2, -1, 0, 'laub');
 block(FICHTENBRETTER, 'Fichtenbretter', a('fichte_bretter'), 2, AXT, 0, 'holz');
+block(BUCHESTAMM, 'Buchenstamm', ['buche_schnitt', 'buche_schnitt', 'buche_rinde'], 2, AXT, 0, 'holz');
+block(LAERCHESTAMM, 'Lärchenstamm', ['laerche_schnitt', 'laerche_schnitt', 'laerche_rinde'], 2, AXT, 0, 'holz');
+block(ZIRBESTAMM, 'Zirbenstamm', ['zirbe_schnitt', 'zirbe_schnitt', 'zirbe_rinde'], 2, AXT, 0, 'holz');
+block(FOEHRESTAMM, 'Föhrenstamm', ['foehre_schnitt', 'foehre_schnitt', 'foehre_rinde'], 2, AXT, 0, 'holz');
+block(WEIDESTAMM, 'Weidenstamm', ['weide_schnitt', 'weide_schnitt', 'weide_rinde'], 2, AXT, 0, 'holz');
+block(ERLESTAMM, 'Erlenstamm', ['erle_schnitt', 'erle_schnitt', 'erle_rinde'], 2, AXT, 0, 'holz');
+block(AHORNSTAMM, 'Ahornstamm', ['ahorn_schnitt', 'ahorn_schnitt', 'ahorn_rinde'], 2, AXT, 0, 'holz');
+block(MOOSSTAMM, 'Bemooster Stamm', ['totholz_schnitt', 'totholz_schnitt', 'moos_rinde'], 1.6, AXT, 0, 'holz');
+block(TOTHOLZ, 'Totholz', ['totholz_schnitt', 'totholz_schnitt', 'totholz_rinde'], 1.2, AXT, 0, 'holz');
+block(BUCHEBRETTER, 'Buchenbretter', a('buche_bretter'), 2, AXT, 0, 'holz');
+block(LAERCHEBRETTER, 'Lärchenbretter', a('laerche_bretter'), 2, AXT, 0, 'holz');
+block(ZIRBEBRETTER, 'Zirbenbretter', a('zirbe_bretter'), 2, AXT, 0, 'holz');
+block(FOEHREBRETTER, 'Föhrenbretter', a('foehre_bretter'), 2, AXT, 0, 'holz');
+block(WEIDEBRETTER, 'Weidenbretter', a('weide_bretter'), 2, AXT, 0, 'holz');
+block(ERLEBRETTER, 'Erlenbretter', a('erle_bretter'), 2, AXT, 0, 'holz');
+block(AHORNBRETTER, 'Ahornbretter', a('ahorn_bretter'), 2, AXT, 0, 'holz');
+block(BUCHENLAUB, 'Buchenlaub', a('buche_laub'), 0.2, -1, 0, 'laub');
+block(LAERCHENNADELN, 'Lärchennadeln', a('laerche_nadeln'), 0.2, -1, 0, 'laub');
+block(ZIRBENNADELN, 'Zirbennadeln', a('zirbe_nadeln'), 0.2, -1, 0, 'laub');
+block(FOEHRENNADELN, 'Föhrennadeln', a('foehre_nadeln'), 0.2, -1, 0, 'laub');
+block(WEIDENLAUB, 'Weidenlaub', a('weide_laub'), 0.2, -1, 0, 'laub');
+block(ERLENLAUB, 'Erlenlaub', a('erle_laub'), 0.2, -1, 0, 'laub');
+block(AHORNLAUB, 'Ahornlaub', a('ahorn_laub'), 0.2, -1, 0, 'laub');
+block(VOGELBEERLAUB, 'Vogelbeerlaub', a('vogelbeere_laub'), 0.2, -1, 0, 'laub');
+block(HASELLAUB, 'Haselstrauch', a('hasel_laub'), 0.2, -1, 0, 'laub');
+block(HOLUNDERLAUB, 'Holunderstrauch', a('holunder_laub'), 0.2, -1, 0, 'laub');
+block(WACHOLDER, 'Wacholder', a('wacholder'), 0.2, -1, 0, 'laub');
+block(LATSCHE, 'Latschenkiefer', a('latsche'), 0.2, -1, 0, 'laub');
+block(APFELLAUB, 'Apfelbaumlaub', a('apfel_laub'), 0.2, -1, 0, 'laub', APFEL);
+block(LAUBBODEN, 'Laubboden', ['laubboden', 'erde', 'laubboden_seite'], 0.5, SCHAUFEL, 0, 'laub', ERDE);
+block(KALKSTEIN, 'Kalkstein', a('kalkstein'), 1.5, HACKE, 1, 'stein');
+block(GNEIS, 'Gneis', a('gneis'), 1.6, HACKE, 1, 'stein');
+block(GEROELL, 'Geröll', a('geroell'), 0.8, SCHAUFEL, 0, 'kies');
+block(FLECHTENFELS, 'Flechtenfels', a('flechtenfels'), 1.5, HACKE, 1, 'stein');
+block(TORFMOOS, 'Torfmoos', a('torfmoos'), 0.3, SCHAUFEL, 0, 'moos');
+block(TROCKENRASEN, 'Trockenrasen', ['trockenrasen', 'erde', 'trockenrasen_seite'], 0.6, SCHAUFEL, 0, 'gras', ERDE);
+block(ALMRASEN, 'Almrasen', ['almrasen', 'erde', 'almrasen_seite'], 0.6, SCHAUFEL, 0, 'gras', ERDE);
+block(WURZELWERK, 'Wurzelwerk', a('wurzelwerk'), 0.8, AXT, 0, 'erde');
+block(AMEISENHAUFEN, 'Ameisenhaufen', a('ameisenhaufen'), 0.4, SCHAUFEL, 0, 'erde');
+block(SCHNEEDECKE, 'Schneedecke', a('schnee'), 0.1, SCHAUFEL, 0, 'schnee');
+block(LAUBDECKE, 'Laubdecke', a('laubboden'), 0.1, -1, 0, 'laub');
+block(FARN, 'Wurmfarn', a('farn'), 0, -1, 0, 'pflanze');
+block(ADLERFARN, 'Adlerfarn', ['adlerfarn_oben', 'adlerfarn_oben', 'adlerfarn_unten'], 0, -1, 0, 'pflanze');
+block(SCHILF, 'Schilf', ['schilf_oben', 'schilf_oben', 'schilf_unten'], 0, -1, 0, 'pflanze');
+block(ROHRKOLBEN, 'Rohrkolben', ['rohrkolben_oben', 'rohrkolben_oben', 'rohrkolben_unten'], 0, -1, 0, 'pflanze');
+block(HEIDELBEERE, 'Heidelbeerstrauch', a('heidelbeere'), 0, -1, 0, 'pflanze', HEIDELBEEREN);
+block(PREISELBEERE, 'Preiselbeerstrauch', a('preiselbeere'), 0, -1, 0, 'pflanze', PREISELBEEREN);
+block(HIMBEERE, 'Himbeerstrauch', ['himbeere_oben', 'himbeere_oben', 'himbeere_unten'], 0, -1, 0, 'pflanze', HIMBEEREN);
+block(BROMBEERE, 'Brombeerstrauch', a('brombeere'), 0, -1, 0, 'pflanze', BROMBEEREN);
+block(ALMRAUSCH, 'Almrausch', a('almrausch'), 0, -1, 0, 'pflanze');
+block(HEIDEKRAUT, 'Heidekraut', a('heidekraut'), 0, -1, 0, 'pflanze');
+block(BAERLAUCH, 'Bärlauch', a('baerlauch'), 0, -1, 0, 'pflanze');
+block(BRENNNESSEL, 'Brennnessel', a('brennnessel'), 0, -1, 0, 'pflanze');
+block(FLIEGENPILZ, 'Fliegenpilz', a('fliegenpilz'), 0, -1, 0, 'pilz');
+block(STEINPILZ, 'Steinpilz', a('steinpilz'), 0, -1, 0, 'pilz');
+block(PARASOL, 'Parasol', a('parasol'), 0, -1, 0, 'pilz');
+block(EIERSCHWAMMERL, 'Eierschwammerl', a('eierschwammerl'), 0, -1, 0, 'pilz');
+block(BAUMPILZ, 'Zunderschwamm', a('baumpilz'), 0.2, AXT, 0, 'pilz');
+block(EFEU, 'Efeu', a('efeu'), 0.2, AXT, 0, 'pflanze');
+block(BARTFLECHTE, 'Bartflechte', a('bartflechte'), 0, -1, 0, 'pflanze');
+block(FEDERGRAS, 'Federgras', a('federgras'), 0, -1, 0, 'pflanze');
+block(WOLLGRAS, 'Wollgras', a('wollgras'), 0, -1, 0, 'pflanze');
+block(SEGGE, 'Segge', a('segge'), 0, -1, 0, 'pflanze');
+block(PESTWURZ, 'Pestwurz', a('pestwurz'), 0, -1, 0, 'pflanze');
+block(SAUERKLEE, 'Sauerklee', a('sauerklee'), 0, -1, 0, 'pflanze');
+block(BUSCHWINDROESCHEN, 'Buschwindröschen', a('buschwindroeschen'), 0, -1, 0, 'pflanze');
+block(ALPENVEILCHEN, 'Alpenveilchen', a('alpenveilchen'), 0, -1, 0, 'pflanze');
+block(KNABENKRAUT, 'Knabenkraut', a('knabenkraut'), 0, -1, 0, 'pflanze');
+block(SCHLUESSELBLUME, 'Schlüsselblume', a('schluesselblume'), 0, -1, 0, 'pflanze');
+block(HERBSTZEITLOSE, 'Herbstzeitlose', a('herbstzeitlose'), 0, -1, 0, 'pflanze');
+block(LOEWENZAHN, 'Löwenzahn', a('loewenzahn'), 0, -1, 0, 'pflanze');
+block(SILBERDISTEL, 'Silberdistel', a('silberdistel'), 0, -1, 0, 'pflanze');
+block(SUMPFDOTTERBLUME, 'Sumpfdotterblume', a('sumpfdotterblume'), 0, -1, 0, 'pflanze');
+block(TROLLBLUME, 'Trollblume', a('trollblume'), 0, -1, 0, 'pflanze');
+block(WIESENSALBEI, 'Wiesensalbei', a('wiesensalbei'), 0, -1, 0, 'pflanze');
+block(KUHSCHELLE, 'Kuhschelle', a('kuhschelle'), 0, -1, 0, 'pflanze');
+block(ARNIKA, 'Arnika', a('arnika'), 0, -1, 0, 'pflanze');
+block(JUNGFICHTE, 'Junge Fichte', a('jungfichte'), 0, -1, 0, 'pflanze');
+block(JUNGBUCHE, 'Junge Buche', a('jungbuche'), 0, -1, 0, 'pflanze');
+block(TEICHROSE, 'Teichrose', a('teichrose'), 0, -1, 0, 'pflanze');
+block(WASSERLINSEN, 'Wasserlinsen', a('wasserlinsen'), 0, -1, 0, 'pflanze');
+block(ZWEIGE, 'Zweige', a('totholz_rinde'), 0, -1, 0, 'holz', STOCK);
+block(STEINCHEN, 'Lose Steine', a('geroell'), 0, -1, 0, 'kies');
 export const BLOECKE = def;
 
 // Bits 6/7 eines Blockbytes tragen einen Zusatz: die Richtung (Ofen, Truhe, Bett, Liane), den Zustand "Stiel" (Pilzblöcke)
@@ -137,18 +242,36 @@ export const truhenteil = b => b >= TRUHE_LINKS && b < TRUHE_RECHTS ? 1 : b >= T
 export const richtung = b => truhenteil(b) ? b & 3 : b >> 6;
 export const RECHTSX = [1, 0, -1, 0], RECHTSZ = [0, 1, 0, -1];   // wohin "rechts" zeigt, wenn man vor der Truhe steht
 export const ART = new Uint8Array(256); for (let i = 0; i < 256; i++) ART[i] = truhenteil(i) ? TRUHE : i >= 64 && def[i] ? i : i & 63;
+// Zustände der Blöcke mit eigener Nummer über 128 liegen in Bytes, die sonst niemand nutzt; alle Tabellen hier sind je Byte
+// Stämme: stehend, liegend entlang x, liegend entlang z
+const LAGEN = [[EICHENSTAMM, 75, 203], [BIRKENSTAMM, 78, 206], [TANNENSTAMM, 81, 209], [FICHTENSTAMM, 64, 65], [BUCHESTAMM, 66, 67], [LAERCHESTAMM, 68, 69], [ZIRBESTAMM, 70, 71], [FOEHRESTAMM, 72, 73], [WEIDESTAMM, 74, 76], [ERLESTAMM, 77, 79], [AHORNSTAMM, 80, 82], [MOOSSTAMM, 83, 84], [TOTHOLZ, 85, 86]];
+export const ACHSE = new Uint8Array(256), LIEGT_X = new Uint8Array(256), LIEGT_Z = new Uint8Array(256);
+for (const [id, x, z] of LAGEN) { ART[x] = ART[z] = id; ACHSE[x] = 1; ACHSE[z] = 2; LIEGT_X[id] = x; LIEGT_Z[id] = z; }
+// Zwei Blöcke hohe Pflanzen: Byte der oberen Hälfte, und ob ein Byte eine obere Hälfte ist
+export const OBERTEIL = new Uint8Array(256), IST_OBEN = new Uint8Array(256);
+for (const [id, o] of [[GRAS_HOCH, GRAS_HOCH | OBEN], [SEEGRAS_HOCH, SEEGRAS_HOCH | OBEN], [ADLERFARN, 87], [SCHILF, 88], [ROHRKOLBEN, 89], [HIMBEERE, 90]]) { ART[o] = id; OBERTEIL[id] = o; IST_OBEN[o] = 1; }
+// Pflanzen an Wänden: Richtung der Wand 0..3 = -z, -x, +z, +x
+export const WANDBYTE = { [LIANE]: [0, 1, 2, 3].map(r => LIANE | r << 6) }, WANDSEITE = new Uint8Array(256);
+for (const [id, a, b, c] of [[BAUMPILZ, 91, 92, 93], [EFEU, 94, 95, 96]]) { WANDBYTE[id] = [id, a, b, c]; ART[a] = ART[b] = ART[c] = id; }
+for (const id in WANDBYTE) WANDBYTE[id].forEach((b, r) => { WANDSEITE[b] = r; });
 const tab = f => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++) t[i] = f(ART[i]) ? 1 : 0; return t; };
 // Form: 0 ganzer Würfel, sonst eigene Gestalt
-export const F_FACKEL = 1, F_BETT = 2, F_KREUZ = 3, F_LIANE = 4, F_SEEROSE = 5, F_TEPPICH = 6;
-export const istBlume = b => b >= MARGERITE && b <= ENZIAN;
-const formVon = b => b === FACKEL ? F_FACKEL : b === BETT || b === BETT_KOPF ? F_BETT : (b >= GRAS_NIEDRIG && b <= SEEGRAS_HOCH) || istBlume(b) ? F_KREUZ : b === LIANE ? F_LIANE : b === SEEROSE ? F_SEEROSE : b === MOOSTEPPICH ? F_TEPPICH : 0;
+export const F_FACKEL = 1, F_BETT = 2, F_KREUZ = 3, F_LIANE = 4, F_SEEROSE = 5, F_TEPPICH = 6, F_QUADER = 7, F_HAENGT = 8;
+export const istBlume = b => (b >= MARGERITE && b <= ENZIAN) || BLUMEN.has(b);
+const BLUMEN = new Set([BAERLAUCH, SAUERKLEE, BUSCHWINDROESCHEN, ALPENVEILCHEN, KNABENKRAUT, SCHLUESSELBLUME, HERBSTZEITLOSE, LOEWENZAHN, SILBERDISTEL, SUMPFDOTTERBLUME, TROLLBLUME, WIESENSALBEI, KUHSCHELLE, ARNIKA, ALMRAUSCH, HEIDEKRAUT]);
+const KRAUT = new Set([GRAS_NIEDRIG, GRAS_HOCH, SEEGRAS_NIEDRIG, SEEGRAS_HOCH, FARN, ADLERFARN, SCHILF, ROHRKOLBEN, HEIDELBEERE, PREISELBEERE, HIMBEERE, BROMBEERE, BRENNNESSEL, EIERSCHWAMMERL, FEDERGRAS, WOLLGRAS, SEGGE, PESTWURZ, JUNGFICHTE, JUNGBUCHE]);
+const formVon = b => b === FACKEL ? F_FACKEL : b === BETT || b === BETT_KOPF ? F_BETT : KRAUT.has(b) || istBlume(b) ? F_KREUZ : b === LIANE || b === EFEU ? F_LIANE : b === SEEROSE || b === TEICHROSE || b === WASSERLINSEN ? F_SEEROSE
+  : b === MOOSTEPPICH || b === SCHNEEDECKE || b === LAUBDECKE ? F_TEPPICH : b === FLIEGENPILZ || b === STEINPILZ || b === PARASOL || b === ZWEIGE || b === STEINCHEN || b === BAUMPILZ ? F_QUADER : b === BARTFLECHTE ? F_HAENGT : 0;
 export const FORM = new Uint8Array(256); for (let i = 0; i < 256; i++) FORM[i] = formVon(ART[i]);
+export const DICKE = new Uint8Array(256).fill(1); DICKE[SCHNEEDECKE] = 2;   // Stärke der Teppiche in 1/16
 export const istBett = b => FORM[b] === F_BETT;
 // Wasser und alles, was im Wasser steht
 export const NASS = tab(b => b === WASSER || b === SEEGRAS_NIEDRIG || b === SEEGRAS_HOCH);
-export const HOCH = tab(b => b === GRAS_HOCH || b === SEEGRAS_HOCH);
+export const HOCH = tab(b => OBERTEIL[b] > 0);
+// Pflanzen, die im seichten Wasser stehen dürfen
+export const UFER = tab(b => b === SCHILF || b === ROHRKOLBEN || b === SEGGE);
 // Landgräser weichen, wenn man an ihre Stelle baut
-export const WEICHT = tab(b => b === GRAS_NIEDRIG || b === GRAS_HOCH);
+export const WEICHT = tab(b => b === GRAS_NIEDRIG || b === GRAS_HOCH || b === SCHNEEDECKE || b === LAUBDECKE || b === FEDERGRAS || b === ZWEIGE);
 export const FEST = tab(b => def[b] && b !== WASSER && (formVon(b) === 0 || formVon(b) === F_BETT));
 export const BETTHOEHE = 9 / 16;
 export const HOEHE = new Float32Array(256); for (let i = 0; i < 256; i++) HOEHE[i] = istBett(i) ? BETTHOEHE : 1;
@@ -156,17 +279,20 @@ export const HOEHE = new Float32Array(256); for (let i = 0; i < 256; i++) HOEHE[
 export const HALT = tab(b => FEST[b] && formVon(b) === 0);
 // verdeckt die Fläche des Nachbarblocks vollständig
 export const DECKEND = tab(b => HALT[b] && b !== GLAS);
-export const LAUB = tab(b => b === EICHENLAUB || b === BIRKENLAUB || b === TANNENNADELN || b === FICHTENNADELN);
-export const STAMM = tab(b => b === EICHENSTAMM || b === BIRKENSTAMM || b === TANNENSTAMM || b === FICHTENSTAMM);
+export const LAUB = tab(b => b === EICHENLAUB || b === BIRKENLAUB || b === TANNENNADELN || b === FICHTENNADELN || (b >= BUCHENLAUB && b <= APFELLAUB && def[b] && def[b].klang === 'laub'));
+export const NADELN = tab(b => b === TANNENNADELN || b === FICHTENNADELN || b === LAERCHENNADELN || b === ZIRBENNADELN || b === FOEHRENNADELN || b === WACHOLDER || b === LATSCHE);
+export const STAMM = tab(b => LIEGT_X[b] > 0);
 // Lichtdämpfung: 0 frei, 1 etwas, 255 lichtdicht
 export const DAEMPFUNG = new Uint8Array(256);
 for (let i = 0; i < 256; i++) { const b = ART[i]; DAEMPFUNG[i] = LAUB[b] || NASS[b] ? 1 : DECKEND[i] ? 255 : 0; }
 // Gestein, in dem Erzadern und andere Gesteine liegen können
-export const GESTEIN = tab(b => b === STEIN || (b >= GRANIT && b <= BASALT));
+export const GESTEIN = tab(b => b === STEIN || (b >= GRANIT && b <= BASALT) || b === KALKSTEIN || b === GNEIS);
 // Boden, auf dem Kreaturen erscheinen
-export const BODEN = tab(b => (b >= GRAS && b <= KIES) || b === SCHNEE || b === EIS || b === PACKEIS || (b >= GRANIT && b <= SCHLAMM) || b === MOOS_BRUCHSTEIN || b === FLUSSKIESEL || (b >= DUNKLER_SAND && b <= TORF));
+export const BODEN = tab(b => (b >= GRAS && b <= KIES) || b === SCHNEE || b === EIS || b === PACKEIS || (b >= GRANIT && b <= SCHLAMM) || b === MOOS_BRUCHSTEIN || b === FLUSSKIESEL || (b >= DUNKLER_SAND && b <= TORF) || (b >= LAUBBODEN && b <= AMEISENHAUFEN && def[b] !== undefined));
 // Boden, auf dem Landgräser stehen
-export const ERDIG = tab(b => b === GRAS || b === ERDE || b === MOOSBLOCK || b === PODSOL || b === GROBE_ERDE || b === SCHLAMM || b === TORF);
+export const ERDIG = tab(b => b === GRAS || b === ERDE || b === MOOSBLOCK || b === PODSOL || b === GROBE_ERDE || b === SCHLAMM || b === TORF || b === LAUBBODEN || b === TORFMOOS || b === TROCKENRASEN || b === ALMRASEN || b === WURZELWERK);
+// begrünter Boden, von dem Tiere fressen
+export const WEIDE = tab(b => b === GRAS || b === MOOSBLOCK || b === TROCKENRASEN || b === ALMRASEN);
 export const FACKEL_LICHT = 14;
 
 // Werkzeuge: Stufe 1 Holz, 2 Stein, 3 Eisen, 4 Kristall
@@ -190,6 +316,11 @@ ding(GOLDBARREN, 'Goldbarren');
 ding(FLEISCH_ROH, 'Rohes Fleisch', { nahrung: 3 });
 ding(FLEISCH_GEBRATEN, 'Gebratenes Fleisch', { nahrung: 8 });
 ding(WOLLE, 'Wolle');
+ding(HEIDELBEEREN, 'Heidelbeeren', { nahrung: 2 });
+ding(PREISELBEEREN, 'Preiselbeeren', { nahrung: 2 });
+ding(HIMBEEREN, 'Himbeeren', { nahrung: 2 });
+ding(BROMBEEREN, 'Brombeeren', { nahrung: 2 });
+ding(APFEL, 'Apfel', { nahrung: 4 });
 export const werkzeug = (stufe, art) => WERKZEUG_AB + (stufe - 1) * 4 + art;
 for (let s = 1; s <= 4; s++) for (let art = 0; art < 4; art++) {
   ding(werkzeug(s, art), STUFEN[s].name + ARTNAMEN[art], { stapel: 1, werkzeug: { stufe: s, art } });
@@ -203,21 +334,29 @@ export const REIHE = DINGE.filter(Boolean).sort((a, b) => (BLOECKE[a.id] ? 0 : 1
 
 // Rezepte mit Legemuster: höchstens 2x2 geht im Inventar, Größeres nur an der Werkbank.
 // zeichen: Buchstabe im Muster -> Ding oder Liste gleichwertiger Dinge. formlos: Anordnung egal
-const BRETTER = [EICHENBRETTER, BIRKENBRETTER, TANNENBRETTER, FICHTENBRETTER];
+const BRETTER = [EICHENBRETTER, BIRKENBRETTER, TANNENBRETTER, FICHTENBRETTER, BUCHEBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, WEIDEBRETTER, ERLEBRETTER, AHORNBRETTER];
 export const REZEPTE = [];
 export const GRUPPEN = ['Bauen', 'Einrichtung', 'Werkzeuge'];
 let gruppe = 0;
 function rezept(id, anzahl, muster, zeichen, formlos = false) {
   const b = Math.max(...muster.map(z => z.length)), h = muster.length, felder = [], zutaten = [];
   for (const z of muster) for (let x = 0; x < b; x++) felder.push(z[x] && z[x] !== '.' ? [].concat(zeichen[z[x]]) : null);
-  for (const k in zeichen) { const was = [].concat(zeichen[k]); zutaten.push({ was, n: muster.join('').split(k).length - 1, name: was.length > 1 ? 'Bretter' : DINGE[was[0]].name }); }
+  for (const k in zeichen) { const was = [].concat(zeichen[k]); zutaten.push({ was, n: muster.join('').split(k).length - 1, name: was.length > 1 ? (was[0] === EICHENBRETTER ? 'Bretter' : 'Totholz') : DINGE[was[0]].name }); }
   REZEPTE.push({ id, anzahl, b, h, felder, formlos, bank: b > 2 || h > 2, zutaten, gruppe });
 }
 rezept(EICHENBRETTER, 4, ['A'], { A: EICHENSTAMM });
 rezept(BIRKENBRETTER, 4, ['A'], { A: BIRKENSTAMM });
 rezept(TANNENBRETTER, 4, ['A'], { A: TANNENSTAMM });
 rezept(FICHTENBRETTER, 4, ['A'], { A: FICHTENSTAMM });
+rezept(BUCHEBRETTER, 4, ['A'], { A: BUCHESTAMM });
+rezept(LAERCHEBRETTER, 4, ['A'], { A: LAERCHESTAMM });
+rezept(ZIRBEBRETTER, 4, ['A'], { A: ZIRBESTAMM });
+rezept(FOEHREBRETTER, 4, ['A'], { A: FOEHRESTAMM });
+rezept(WEIDEBRETTER, 4, ['A'], { A: WEIDESTAMM });
+rezept(ERLEBRETTER, 4, ['A'], { A: ERLESTAMM });
+rezept(AHORNBRETTER, 4, ['A'], { A: AHORNSTAMM });
 rezept(STOCK, 4, ['A', 'A'], { A: BRETTER });
+rezept(STOCK, 6, ['A'], { A: [TOTHOLZ, MOOSSTAMM] });
 rezept(STEINZIEGEL, 4, ['AA', 'AA'], { A: STEIN });
 rezept(SANDSTEIN, 1, ['AA', 'AA'], { A: SAND });
 rezept(MOOS_BRUCHSTEIN, 1, ['AB'], { A: BRUCHSTEIN, B: MOOSBLOCK }, true);
@@ -247,7 +386,7 @@ export const BRENNSTOFF = new Map([[KOHLE, 64], [KRISTALLERZ, 320]]); // Brennda
 
 export const TAGESLAENGE = 1200;  // 20 Minuten
 // Namen der Biome, Reihenfolge wie die Nummern in welt-gen.js
-export const BIOME = ['Wiese', 'Wald', 'Berge', 'Wüste', 'Schneegebiet', 'Seenlandschaft', 'Moor', 'Weitläufige Wiesen', 'Hügelland', 'Alpen', 'Gletscher', 'Fichtenwald', 'Seichtes Gewässer'];
+export const BIOME = ['Wiese', 'Wald', 'Berge', 'Wüste', 'Schneegebiet', 'Seenlandschaft', 'Moor', 'Weitläufige Wiesen', 'Hügelland', 'Alpen', 'Gletscher', 'Fichtenwald', 'Schilfgürtel', 'Buchenwald', 'Mischwald', 'Auwald', 'Zirben- und Lärchenwald', 'Alm', 'Föhrenwald', 'Trockensteppe', 'Streuobstwiese'];
 
 // Schwierigkeitsgrade: Schaden durch Gegner, Gegner zugleich, Hungertempo, Leben, unter das Hungern nicht drückt
 export const GRADE = [

@@ -7,12 +7,12 @@ const QM = (1 << 19) - 1, schlange = new Int32Array(QM + 1);
 const hoch = new Int16Array(SY), tief = new Int16Array(SY);
 const NACHBAR = [1, -1, SY, -SY, B, -B];           // +x -x +y -y +z -z
 
-// Kopf des Ergebnisses (Int32): 0 Quads deckend, 1 Quads durchsichtig, ab 2 Quadanfang je Abschnitt (einer mehr als Abschnitte), dann Sichtverbindungen je Abschnitt, dann Pflanzenquads (stehen am Ende)
-export const TEILE = D.CH / 16, K_ENDE = 2 + TEILE, K_VERB = K_ENDE + 1, K_PFLANZ = K_VERB + TEILE;
-export const KOPF = 128, LICHT = D.VOLUMEN, NETZ_AB = KOPF + LICHT, QUAD = 32;
+// Kopf des Ergebnisses (Int32): 0 Quads deckend, 1 Quads durchsichtig, ab 2 Quadanfang je Abschnitt (einer mehr als Abschnitte), dann Sichtverbindungen je Abschnitt, dann Pflanzenquads und Laubbüschel (stehen in dieser Folge am Ende)
+export const TEILE = D.CH / 16, K_ENDE = 2 + TEILE, K_VERB = K_ENDE + 1, K_PFLANZ = K_VERB + TEILE, K_LAUB = K_PFLANZ + 1;
+export const KOPF = 256, LICHT = D.VOLUMEN, NETZ_AB = KOPF + LICHT, QUAD = 32;
 export const AUFTRAG_BYTES = 9 * D.VOLUMEN;
 
-let opak = new Uint32Array(8 * 4096), klar = new Uint32Array(8 * 1024), pflanz = new Uint32Array(8 * 1024), nOpak = 0, nKlar = 0, nPflanz = 0;
+let opak = new Uint32Array(8 * 4096), klar = new Uint32Array(8 * 1024), pflanz = new Uint32Array(8 * 1024), busch = new Uint32Array(8 * 4096), nOpak = 0, nKlar = 0, nPflanz = 0, nBusch = 0;
 
 function lichtFluten(feld, q0, q1) {
   while (q0 !== q1) {
@@ -92,6 +92,11 @@ function ecken(i, dir) {                           // glattes Licht und Umgebung
     eA[0] === eA[1] && eA[1] === eA[2] && eA[2] === eA[3];
 }
 
+// Kachelwort im Netz: Bits 0-7 und 25-26 Nummer, 27 Laub (wiegt im Wind), 28 nimmt den Grünton der Gegend an, 29 Muster quer (liegende Stämme)
+const QUER = 1024, GRUEN = new Uint8Array(D.KACHELN.length);
+D.KACHELN.forEach((n, i) => { GRUEN[i] = /^(gras_|almrasen|farn|adlerfarn|segge|moos$|trockenrasen)/.test(n) ? 2 : /_laub|_nadeln|^wacholder|^latsche/.test(n) ? 3 : 0; });
+const wort = k => { const n = k & 1023; return n & 255 | (n >> 8) << 25 | GRUEN[n] << 27 | (k >> 10 & 1) << 29; };
+
 function platz(transparent) {
   if (transparent) {
     if ((nKlar + 1) * 8 > klar.length) { const n = new Uint32Array(klar.length * 2); n.set(klar); klar = n; }
@@ -120,7 +125,7 @@ function rechteck(dir, x, y, z, w, h, kachel, transparent, spiegel) {
     let oy = 0;
     if (spiegel && (dir === 2 || (dir !== 3 && pv))) { py -= 1; oy = spiegel; }  // niedrigere Oberseite in 1/16: Wasserspiegel 14, Bett 9
     feld[o++] = px | pz << 5 | py << 10 | dir << 18 | eA[k] << 21 | eH[k] << 23 | eG[k] << 27;
-    feld[o++] = kachel | oy << 12 | k << 20 | (transparent && kachel === D.KACHEL.wasser ? 1 << 22 : 0);
+    feld[o++] = wort(kachel) | oy << 12 | k << 20 | (transparent && kachel === D.KACHEL.wasser ? 1 << 22 : 0);
   }
 }
 
@@ -132,24 +137,74 @@ function pflanzflaeche(x, y, z, i, kachel, dreh) {
   for (let k = 0; k < 4; k++) {
     const a = EX[k], b = EZ[k], c = EY[k];
     pflanz[o++] = x + (a >> 4) | z + (b >> 4) << 5 | y + (c >> 4) << 10 | 2 << 18 | 3 << 21 | himmel[i] << 23 | glut[i] << 27;
-    pflanz[o++] = kachel | (a & 15) << 8 | (b & 15) << 16 | (c & 15) << 12 | (k + dreh & 3) << 20 | 1 << 24;
+    pflanz[o++] = wort(kachel) & ~(1 << 27) | (a & 15) << 8 | (b & 15) << 16 | (c & 15) << 12 | (k + dreh & 3) << 20 | 1 << 24;
   }
 }
 function pflanze(x, y, z, i, b) {
   const form = D.FORM[b], art = D.ART[b], k = D.BLOECKE[art].k, wuerfeln = Math.imul(x * 7 + z * 13 + 5, 0x9e3779b1) >>> 24;
   if (form === D.F_KREUZ) {
-    const vx = (wuerfeln & 3) - 1, vz = (wuerfeln >> 2 & 3) - 1, kachel = D.HOCH[b] && b & D.OBEN ? k[0] : k[2];
+    const vx = (wuerfeln & 3) - 1, vz = (wuerfeln >> 2 & 3) - 1, kachel = D.IST_OBEN[b] ? k[0] : k[2];
     for (let q = 0; q < 2; q++) {
       for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2; EX[e] = (s ? 14 : 2) + vx; EZ[e] = (s === (q === 0) ? 14 : 2) + vz; EY[e] = e >= 2 ? 16 : 0; }
       pflanzflaeche(x, y, z, i, kachel, 0);
     }
+  } else if (form === D.F_HAENGT) {
+    for (let q = 0; q < 2; q++) { for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2; EX[e] = s ? 14 : 2; EZ[e] = s === (q === 0) ? 14 : 2; EY[e] = e >= 2 ? 16 : 0; } pflanzflaeche(x, y, z, i, k[2], 0); }
   } else if (form === D.F_LIANE) {                  // Richtung: Wand bei -z, -x, +z, +x
-    const w = b >> 6;
+    const w = D.WANDSEITE[b];
     for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2 ? 16 : 0; EX[e] = w === 1 ? 1 : w === 3 ? 15 : s; EZ[e] = w === 0 ? 1 : w === 2 ? 15 : s; EY[e] = e >= 2 ? 16 : 0; }
     pflanzflaeche(x, y, z, i, k[2], 0);
   } else {                                          // Seerose: liegt knapp über dem Wasserspiegel der Zelle darunter
     for (let e = 0; e < 4; e++) { EX[e] = e === 1 || e === 2 ? 16 : 0; EZ[e] = e >= 2 ? 0 : 16; EY[e] = 15; }
     pflanzflaeche(x, y - 1, z, i, k[2], wuerfeln & 3);
+  }
+}
+
+// Laubbüschel: zwei schräge Flächen, die aus einem freiliegenden Laubblock herausstehen; Lage und Größe rechnet der Schattierer
+const BUESCHELTAB = new Uint16Array(256); for (let b = 1; b < 256; b++) if (D.LAUB[b]) BUESCHELTAB[b] = D.KACHEL[D.KACHELN[D.BLOECKE[D.ART[b]].k[2]] + '_b'];
+const HINAUS = [1, -1, 3, -3, 9, -9];              // wie NACHBAR, als Dreierzahl x + 3y + 9z
+function bueschel(x, y, z, i, b) {
+  let h = himmel[i], g = glut[i], frei = 0, hin = 13;   // hin: wohin der Büschel aus dem Laub ragt, je Achse -1, 0, 1
+  for (let d = 0; d < 6; d++) { const j = i + NACHBAR[d], n = reg[j]; if (D.DECKEND[n]) continue; frei++; hin += HINAUS[d]; if (himmel[j] > h) h = himmel[j]; if (glut[j] > g) g = glut[j]; }
+  if (frei === 0) return;
+  if ((nBusch + 2) * 8 > busch.length) { const n = new Uint32Array(busch.length * 2); n.set(busch); busch = n; }
+  const w = Math.imul(x * 31 + y * 17 + z * 7 + 3, 0x9e3779b1) >>> 20 & 255, k = wort(BUESCHELTAB[b]);
+  let o = nBusch * 8; nBusch += 2;
+  for (let q = 0; q < 2; q++) for (let e = 0; e < 4; e++) { busch[o++] = x | z << 5 | y << 10 | hin << 18 | h << 23 | g << 27; busch[o++] = k | w << 8 | q << 16 | e << 20 | 1 << 24; }
+}
+
+// Kleine Quader in 1/16: Pilze, lose Steine, Zweige, Zunderschwämme. Je Block Listen [x0, y0, z0, x1, y1, z1, Kachel]
+const Q = (...a) => { a[6] = D.KACHEL[a[6]]; return a; };
+const STUECKE = {
+  [D.FLIEGENPILZ]: [[Q(7, 0, 7, 9, 6, 9, 'pilz_stiel_hell'), Q(4, 6, 4, 12, 8, 12, 'fliegenpilz'), Q(5, 8, 5, 11, 10, 11, 'fliegenpilz')], [Q(4, 0, 5, 6, 7, 7, 'pilz_stiel_hell'), Q(1, 7, 2, 9, 9, 10, 'fliegenpilz'), Q(2, 9, 3, 8, 11, 9, 'fliegenpilz'), Q(11, 0, 11, 12, 3, 12, 'pilz_stiel_hell'), Q(10, 3, 10, 13, 5, 13, 'fliegenpilz')]],
+  [D.STEINPILZ]: [[Q(6, 0, 6, 10, 5, 10, 'pilz_stiel_hell'), Q(4, 5, 4, 12, 8, 12, 'steinpilz'), Q(5, 8, 5, 11, 9, 11, 'steinpilz')], [Q(4, 0, 4, 7, 4, 7, 'pilz_stiel_hell'), Q(2, 4, 2, 9, 7, 9, 'steinpilz'), Q(3, 7, 3, 8, 8, 8, 'steinpilz'), Q(11, 0, 10, 13, 3, 12, 'pilz_stiel_hell'), Q(10, 3, 9, 14, 5, 13, 'steinpilz')]],
+  [D.PARASOL]: [[Q(7, 0, 7, 9, 12, 9, 'pilz_stiel_hell'), Q(6, 8, 6, 10, 9, 10, 'parasol'), Q(2, 12, 2, 14, 13, 14, 'parasol'), Q(4, 13, 4, 12, 14, 12, 'parasol'), Q(7, 14, 7, 9, 15, 9, 'steinpilz')]],
+  [D.STEINCHEN]: [[Q(3, 0, 4, 9, 4, 10, 'geroell'), Q(10, 0, 9, 14, 2, 13, 'geroell'), Q(9, 0, 3, 12, 1, 6, 'geroell')], [Q(5, 0, 5, 12, 5, 11, 'flechtenfels'), Q(2, 0, 9, 5, 2, 13, 'geroell')], [Q(2, 0, 2, 6, 2, 6, 'geroell'), Q(8, 0, 5, 13, 3, 9, 'geroell'), Q(4, 0, 10, 9, 2, 14, 'geroell'), Q(12, 0, 12, 14, 1, 15, 'geroell')]],
+  [D.ZWEIGE]: [[Q(1, 0, 6, 15, 1, 7, 'moos_rinde'), Q(4, 0, 2, 5, 1, 6, 'totholz_rinde'), Q(9, 0, 7, 10, 1, 13, 'totholz_rinde'), Q(11, 1, 3, 12, 2, 7, 'totholz_rinde')], [Q(3, 0, 1, 4, 1, 14, 'totholz_rinde'), Q(4, 0, 8, 10, 1, 9, 'totholz_rinde'), Q(9, 0, 9, 10, 1, 14, 'moos_rinde')]],
+  [D.BAUMPILZ]: [[Q(3, 9, 0, 13, 11, 5, 'baumpilz'), Q(5, 11, 0, 11, 12, 3, 'baumpilz'), Q(6, 3, 0, 12, 5, 4, 'baumpilz'), Q(2, 6, 0, 6, 7, 3, 'baumpilz')]],
+};
+function quader(x, y, z, i, b) {
+  const art = D.ART[b], l = STUECKE[art], w = Math.imul(x * 7 + z * 13 + y * 5 + 5, 0x9e3779b1) >>> 24, dreh = art === D.BAUMPILZ ? D.WANDSEITE[b] : w & 3, h = himmel[i], g = glut[i];
+  for (const q of l[(w >> 2) % l.length]) {
+    let x0 = q[0], z0 = q[2], x1 = q[3], z1 = q[5]; const y0 = q[1], y1 = q[4];
+    for (let d = 0; d < dreh; d++) { const a = x0, c = x1; x0 = z0; x1 = z1; z0 = 16 - c; z1 = 16 - a; }     // -z -> -x -> +z -> +x
+    for (let dir = 0; dir < 6; dir++) {
+      if (dir === 3 && y0 === 0) continue;
+      let o = platz(false);
+      for (let k = 0; k < 4; k++) {
+        const pu = k === 1 || k === 2, pv = k >= 2; let px, py, pz;
+        switch (dir) {
+          case 0: px = x1; pz = pu ? z0 : z1; py = pv ? y1 : y0; break;
+          case 1: px = x0; pz = pu ? z1 : z0; py = pv ? y1 : y0; break;
+          case 2: py = y1; px = pu ? x1 : x0; pz = pv ? z0 : z1; break;
+          case 3: py = y0; px = pu ? x1 : x0; pz = pv ? z1 : z0; break;
+          case 4: pz = z1; px = pu ? x1 : x0; py = pv ? y1 : y0; break;
+          default: pz = z0; px = pu ? x0 : x1; py = pv ? y1 : y0;
+        }
+        opak[o++] = x + (px >> 4) | z + (pz >> 4) << 5 | y + (py >> 4) << 10 | dir << 18 | 3 << 21 | h << 23 | g << 27;
+        opak[o++] = wort(q[6]) | (px & 15) << 8 | (py & 15) << 12 | (pz & 15) << 16 | k << 20;
+      }
+    }
   }
 }
 
@@ -200,7 +255,7 @@ function bett(x, y, z, i, b) {
 
 function teppich(x, y, z, i, b) {
   eH.fill(himmel[i]); eG.fill(glut[i]); eA.fill(3);
-  for (let dir = 0; dir < 6; dir++) if (dir !== 3 && (dir === 2 || !D.DECKEND[reg[i + NACHBAR[dir]]])) rechteck(dir, x, y, z, 1, 1, KACHELTAB[b * 6 + dir], false, 1);
+  for (let dir = 0; dir < 6; dir++) if (dir !== 3 && (dir === 2 || !D.DECKEND[reg[i + NACHBAR[dir]]])) rechteck(dir, x, y, z, 1, 1, KACHELTAB[b * 6 + dir], false, D.DICKE[b]);
 }
 
 function kachelFuer(b, dir) {
@@ -215,6 +270,7 @@ function kachelFuer(b, dir) {
     if (dir >> 1 !== vorn >> 1) return def[2];
     return D.KACHEL[(dir === vorn ? 'truhe_vorn_' : 'truhe_wand_') + ((teil === 1) === (dir === vorn) ? 'l' : 'r')];
   }
+  if (D.ACHSE[b]) { const laengs = D.ACHSE[b] === 1 ? dir < 2 : dir > 3; return laengs ? def[0] : def[2] | (D.ACHSE[b] === 1 || dir < 2 ? QUER : 0); }
   if (art === D.BIENENSTOCK) return dir === 2 || dir === 3 ? def[0] : dir === 4 ? def[3] : def[2];
   if ((art === D.PILZ_BRAUN || art === D.PILZ_ROT) && b & D.STIEL) return dir === 2 || dir === 3 ? D.KACHEL.pilz_unten : D.KACHEL.pilz_stiel;
   if (dir === 2) return def[0];
@@ -223,7 +279,7 @@ function kachelFuer(b, dir) {
   return def[2];
 }
 // Vorberechnet, damit das Meshing keine Objekte anfasst
-const KACHELTAB = new Uint8Array(256 * 6);
+const KACHELTAB = new Uint16Array(256 * 6);
 for (let b = 1; b < 256; b++) if (D.BLOECKE[D.ART[b]]) for (let d = 0; d < 6; d++) KACHELTAB[b * 6 + d] = kachelFuer(b, d);
 
 const besucht = new Uint8Array(4096), stapel = new Int16Array(4096);
@@ -274,12 +330,13 @@ function abschnitt(s) {
       if (form !== 0) {
         if (form === D.F_FACKEL) { fackel(x, s * 16 + y, z, i); continue; }
         if (form === D.F_BETT) { bett(x, s * 16 + y, z, i, b); continue; }
+        if (form === D.F_QUADER) { quader(x, s * 16 + y, z, i, b); continue; }
         if (form === D.F_TEPPICH) { teppich(x, s * 16 + y, z, i, b); continue; }
         pflanze(x, s * 16 + y, z, i, b);
         if (D.NASS[b] === 0) continue;
         b = D.WASSER;                               // Seegras steht im Wasser
       }
-      const nass = b === D.WASSER;
+      const nass = b === D.WASSER; if (D.LAUB[b]) bueschel(x, s * 16 + y, z, i, b);
       const deckt = D.DECKEND[b];
       voll += deckt;
       for (let dir = 0; dir < 6; dir++) {
@@ -296,7 +353,7 @@ function abschnitt(s) {
         let sch, u, v;
         if (dir < 2) { sch = x; u = z; v = y; } else if (dir < 4) { sch = y; u = x; v = z; } else { sch = z; u = x; v = y; }
         const m = dir * 16 + sch;
-        maske[m * 256 + v * 16 + u] = (GLEICH | kachel | eH[0] << 8 | eG[0] << 12 | eA[0] << 16 | (deckt ? 0 : 1 << 18) | spiegel << 19) >>> 0;
+        maske[m * 256 + v * 16 + u] = (GLEICH | kachel & 255 | (kachel >> 8) << 20 | eH[0] << 8 | eG[0] << 12 | eA[0] << 16 | (deckt ? 0 : 1 << 18) | spiegel << 19) >>> 0;
         belegt[m]++;
       }
     }
@@ -321,7 +378,7 @@ function abschnitt(s) {
       eH.fill(w0 >> 8 & 15); eG.fill(w0 >> 12 & 15); eA.fill(w0 >> 16 & 3);
       let x, y, z;
       if (dir < 2) { x = sch; z = u; y = v; } else if (dir < 4) { y = sch; x = u; z = v; } else { z = sch; x = u; y = v; }
-      rechteck(dir, x, s * 16 + y, z, w, h, w0 & 255, (w0 >> 18 & 1) === 1, (w0 >> 19 & 1) * 14);
+      rechteck(dir, x, s * 16 + y, z, w, h, w0 & 255 | (w0 >> 20 & 7) << 8, (w0 >> 18 & 1) === 1, (w0 >> 19 & 1) * 14);
       u += w - 1;
     }
   }
@@ -362,16 +419,16 @@ export function vernetzen(puffer) {
   for (let i = SY, e = (oben + 2) * SY; i < e; i++) if (reg[i] === D.FACKEL) { glut[i] = D.FACKEL_LICHT; schlange[q1] = i; q1 = q1 + 1 & QM; }
   if (q1) lichtFluten(glut, 0, q1);
 
-  nOpak = nKlar = nPflanz = 0;
+  nOpak = nKlar = nPflanz = nBusch = 0;
   kopf.fill(0);
   for (let s = 0; s < TEILE; s++) {
     kopf[2 + s] = nOpak;
     if (s * 16 > oben) { kopf[K_VERB + s] = 0x7fff; continue; }
     kopf[K_VERB + s] = verbindungen(s, abschnitt(s));
   }
-  kopf[0] = nOpak; kopf[1] = nKlar; kopf[K_ENDE] = nOpak; kopf[K_PFLANZ] = nPflanz;
+  kopf[0] = nOpak; kopf[1] = nKlar; kopf[K_ENDE] = nOpak; kopf[K_PFLANZ] = nPflanz; kopf[K_LAUB] = nBusch;
 
-  const bytes = NETZ_AB + (nOpak + nKlar + nPflanz) * QUAD;
+  const bytes = NETZ_AB + (nOpak + nKlar + nPflanz + nBusch) * QUAD;
   const aus = bytes <= puffer.byteLength ? puffer : new ArrayBuffer(bytes);
   new Int32Array(aus, 0, KOPF / 4).set(kopf);
   const l = new Uint8Array(aus, KOPF, LICHT);
@@ -380,9 +437,10 @@ export function vernetzen(puffer) {
     if (y > oben) { l.fill(240, n); break; }
     for (let z = 0; z < 16; z++) for (let x = 0, i = (y + 1) * SY + (z + 16) * B + 16; x < 16; x++, i++) l[n++] = himmel[i] << 4 | glut[i];
   }
-  const v = new Uint32Array(aus, NETZ_AB, (nOpak + nKlar + nPflanz) * 8);
+  const v = new Uint32Array(aus, NETZ_AB, (nOpak + nKlar + nPflanz + nBusch) * 8);
   for (let i = 0, e = nOpak * 8; i < e; i++) v[i] = opak[i];
   for (let i = 0, e = nKlar * 8, o = nOpak * 8; i < e; i++) v[o + i] = klar[i];
   for (let i = 0, e = nPflanz * 8, o = (nOpak + nKlar) * 8; i < e; i++) v[o + i] = pflanz[i];
+  for (let i = 0, e = nBusch * 8, o = (nOpak + nKlar + nPflanz) * 8; i < e; i++) v[o + i] = busch[i];
   return aus;
 }

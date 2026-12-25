@@ -1,6 +1,6 @@
 // Chunkverwaltung: Laden, Entladen, Meshing-Aufträge, Blockzugriff, Sichtbarkeitssuche.
 import * as D from './daten.js';
-import { AUFTRAG_BYTES, KOPF, LICHT, PAAR, TEILE, K_VERB, K_PFLANZ } from './netz.js';
+import { AUFTRAG_BYTES, KOPF, LICHT, PAAR, TEILE, K_VERB, K_PFLANZ, K_LAUB } from './netz.js';
 
 const G = 64, GM = 63;                              // Ringgitter, größer als der größte Ladebereich
 export const schluessel = (cx, cz) => (cx + 1048576) * 2097152 + (cz + 1048576);
@@ -10,7 +10,7 @@ class Chunk {
   constructor() {
     this.cx = 0; this.cz = 0; this.bloecke = null; this.licht = new Uint8Array(LICHT); this.hatLicht = false;
     this.erzeugt = false; this.schmutzig = false; this.eilig = false; this.laeuft = false; this.hatNetz = false;
-    this.stoecke = null; this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0; this.nPflanz = 0;
+    this.stoecke = null; this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0; this.nPflanz = 0; this.nLaub = 0;
     this.kopf = new Int32Array(KOPF / 4);
     this.sichtStempel = 0; this.sMin = 0; this.sMax = 0;
     this.kennung = 0;
@@ -40,7 +40,7 @@ export class Welt {
     this.ungespeichert = new Set();
     // Sichtbarkeitssuche
     this.sichtStempel = 1; this.sichtNeu = true; this.sichtOrt = -1;
-    this.besucht = new Uint8Array(G * G * 16); this.sQ = new Int32Array(80000);
+    this.besucht = new Uint8Array(G * G * 16); this.sQ = new Int32Array(160000);
   }
   setzeSichtweite(r) {
     this.sichtweite = r;
@@ -147,7 +147,7 @@ export class Welt {
     if (m.s === this.sitzung && c.kennung === m.k) {
       c.kopf.set(new Int32Array(m.buf, 0, KOPF / 4));
       c.licht.set(new Uint8Array(m.buf, KOPF, LICHT)); c.hatLicht = true;
-      this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1], c.kopf[K_PFLANZ]);
+      this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1], c.kopf[K_PFLANZ], c.kopf[K_LAUB]);
       c.laeuft = false; c.hatNetz = true; this.sichtNeu = true;
       if (c.schmutzig) this.offen = true;
     }

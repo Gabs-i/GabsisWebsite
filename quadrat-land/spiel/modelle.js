@@ -1,6 +1,6 @@
 // Tiere und Gegner: Modelle aus Quadern und Eigenschaften der Arten. Das Verhalten steht in kreaturen.js.
 import { FELL } from './texturen.js';
-import { WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE, MOOR, WEITE, HUEGEL, ALPEN, GLETSCHER, FICHTENWALD, SEICHT } from './welt-gen.js';
+import { WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE, MOOR, WEITE, HUEGEL, ALPEN, GLETSCHER, FICHTENWALD, SEICHT, BUCHENWALD, MISCHWALD, AUWALD, BERGWALD, ALM, FOEHRENWALD, STEPPE, STREUOBST } from './welt-gen.js';
 
 // Maße in 1/16 Block, Blickrichtung -z. Knochen: 0 Rumpf, 1 Kopf, 2-5 Beine, 6 Schwanz, 7/8 Flügel, 9 Hörner (wie der Kopf, fehlen Jungtieren)
 class Bau {

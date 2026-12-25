@@ -6,26 +6,33 @@ import { NETZ_AB, QUAD, K_ENDE } from './netz.js';
 // Himmel und Nebel nutzen dieselbe Funktion, deshalb geht die Landschaft nahtlos in den Himmel über
 const HIMMEL = `
 uniform vec3 uZenit, uHorizont, uGlut, uSonne;
-uniform float uTauch; uniform highp float uVib;
+uniform float uTauch; uniform highp float uVib, uHimSatt;
 vec3 himmel(vec3 d) {
   float h = clamp(d.y, 0., 1.);
   vec3 c = mix(uHorizont, uZenit, 1. - pow(1. - h, 3.2));
   float r = max(dot(normalize(vec3(d.x, .0001, d.z)), normalize(vec3(uSonne.x, 0., uSonne.z + .0001))), 0.);
   c += uGlut * (r * r * .75 + .25) * pow(1. - h, 6.);
-  if (uVib > .5 && uTauch < .5) c = max(mix(vec3(dot(c, vec3(.25, .6, .15))), c, 1.42), vec3(0.)) * .97;
+  if (uVib > .5 && uTauch < .5) c = max(mix(vec3(dot(c, vec3(.25, .6, .15))), c, uHimSatt), vec3(0.)) * .97;
   return mix(c, uHorizont, uTauch);
 }
 // Leuchtkraft-Modus: mit linearem Licht über 1 hinaus rechnen; die Farbabstimmung am Ende holt es ins Bild zurück
 vec3 linear(vec3 c) { return uVib < .5 ? c : pow(max(c, vec3(0.)), vec3(2.2)); }`;
-const SONNENKRAFT = '4.6';
+// Lichtstile: Kraft der Sonne, Farbe von Sonne und Himmelslicht, Belichtung, Sättigung, Kontrast, Leuchten, Strahlen, Randabdunklung, Tönung von Schatten und Lichtern
+export const STILE = [
+  { name: 'Standard' },
+  { name: 'Natürlich', kraft: 2.7, sonne: [1, 0.98, 0.93], kuehl: [1.2, 1.28, 1.42], hell: 0.74, satt: 0.92, kontrast: 1.0, blum: 0.2, strahl: 0.5, rand: 0.1, tief: [1, 1, 1], hoch: [1, 1, 1], himmel: 1.18 },
+  { name: 'Kräftig', kraft: 3.7, sonne: [1.04, 0.98, 0.86], kuehl: [1.02, 1.2, 1.52], hell: 0.66, satt: 1.12, kontrast: 1.06, blum: 0.34, strahl: 1, rand: 0.2, tief: [0.97, 1, 1.05], hoch: [1.02, 1, 0.97], himmel: 1.42 },
+  { name: 'Stimmungsvoll', kraft: 3.9, sonne: [1.2, 0.95, 0.68], kuehl: [0.8, 0.98, 1.4], hell: 0.68, satt: 0.94, kontrast: 1.12, blum: 0.6, strahl: 2.6, rand: 0.42, tief: [0.9, 1, 1.14], hoch: [1.08, 1, 0.88], himmel: 1.05 }];
+const SONNENKRAFT = 'uKraft';
 // Licht: Himmelslicht von überall (vL), dazu Sonne oder Mond aus einer Richtung (vD), die der Schatten abschneidet
 const LICHT = `
-uniform vec3 uTagLicht, uDirekt, uRichtung, uSOrt; uniform float uMin, uVoll; uniform mat4 uSMat; uniform highp float uSchatten;
+uniform vec3 uTagLicht, uDirekt, uRichtung, uSOrt; uniform float uMin, uVoll, uGamma; uniform mat4 uSMat; uniform highp float uSchatten;
 out vec3 vL, vD; out highp vec3 vSch;
 vec3 umlicht(float h, float g, float himmel, float flaeche) {
   vec3 t = uTagLicht * (h < .5 ? 0. : pow(.83, 15. - h)) * himmel;
   vec3 f = vec3(1., .89, .72) * (g < .5 ? 0. : 1.08 * pow(.84, 14. - g)) * flaeche;
-  return t + f * (1. - min(t, 1.) * .85) + uMin * flaeche;
+  vec3 l = t + f * (1. - min(t, 1.) * .85) + uMin * flaeche; vec3 d = 1. - min(l, vec3(1.));   // Helligkeit hebt vor allem dunkle Stufen
+  return mix(l, max(l, 1. - d * d * d * d), uGamma);
 }
 // n·l bereits ausgerechnet; ohne Schattenkarte gilt nur als besonnt, was unter freiem Himmel liegt
 vec3 direkt(vec3 r, vec3 n, float h, float nl) {
@@ -52,26 +59,35 @@ float besonnt() {
 // Farbe der Fläche mal Licht; im Leuchtkraft-Modus kräftige warme Sonne gegen kühlen Himmel
 vec3 beleuchte(vec3 c) {
   if (uVib < .5) { vec3 l = vL; if (vD.r > .004) l += vD * besonnt(); return c * min(l, vec3(1.1)); }
-  vec3 l = pow(vL, vec3(2.2)) * uKuehl; if (vD.r > .004) l += vD * ${SONNENKRAFT} * besonnt();
+  vec3 l = pow(vL, vec3(2.2)) * uKuehl; if (vD.r > .004) l += vD * uSonnig * uKraft * besonnt();
   return pow(c, vec3(2.2)) * l;
 }`;
 
 const VS_CHUNK = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in uvec2 aD;
-uniform mat4 uVP; uniform vec3 uOrt, uKam; uniform vec2 uNebel; uniform float uZeit, uDehn; uniform vec4 uLaub;
+uniform mat4 uVP; uniform vec3 uOrt, uKam; uniform vec2 uNebel; uniform float uZeit, uDehn, uWeich, uBuschWeit;
 ${HIMMEL}${LICHT}${FLAECHE}
 const vec3 U[6] = vec3[6](vec3(0,0,-1), vec3(0,0,1), vec3(1,0,0), vec3(1,0,0), vec3(1,0,0), vec3(-1,0,0));
 const vec3 V[6] = vec3[6](vec3(0,1,0), vec3(0,1,0), vec3(0,0,-1), vec3(0,0,1), vec3(0,1,0), vec3(0,1,0));
-out vec2 vUV; flat out float vS; out vec4 vN; out highp vec3 vW; flat out vec3 vArt;   // vW: Ort zur Kamera; vArt: Wasser?, Seite, Himmelslicht
+out vec2 vUV; flat out float vS; out vec4 vN; out highp vec3 vW; flat out vec3 vArt; flat out float vG;   // vW: Ort zur Kamera; vArt: Wasser?, Seite, Himmelslicht; vG: 2 Gras, 3 Laub
 void main() {
-  uint a = aD.x, b = aD.y;
+  uint a = aD.x, b = aD.y; vG = float(b >> 27 & 3u); bool busch = (b >> 24 & 1u) == 1u && vG > 2.5;
   vec3 p = vec3(a & 31u, a >> 10 & 255u, a >> 5 & 31u) + vec3(b >> 8 & 15u, b >> 12 & 15u, b >> 16 & 15u) / 16.;
   int n = int(a >> 18 & 7u); uint e = b >> 20 & 3u;
   float su = e == 1u || e == 2u ? 1. : -1., sv = e >= 2u ? 1. : -1.;
+  if (busch) {                                      // Laubbüschel: schräge Fläche um die Mitte des Laubblocks
+    uint w = b >> 8 & 255u; p = vec3(a & 31u, a >> 10 & 255u, a >> 5 & 31u); float dreh = float(w & 7u) * .3927 + float(b >> 16 & 1u) * 1.5708, kipp = (float(w >> 3 & 7u) / 7. - .5) * 1.1; vec3 m = p + .5 + uOrt;
+    uint hin = a >> 18 & 31u; p += (vec3(hin % 3u, hin / 3u % 3u, hin / 9u) - 1.) * .3; float g = (.86 + .08 * float(w >> 6 & 3u)) * smoothstep(uBuschWeit, uBuschWeit * .82, length(m.xz));
+    p += .5 + (vec3(cos(dreh), 0., sin(dreh)) * su + vec3(-sin(dreh) * sin(kipp), cos(kipp), cos(dreh) * sin(kipp)) * sv) * g;
+  }
   vec3 r = p + uOrt;
   float weit = length(r); vArt = vec3(float(b >> 22 & 1u), float(n), float(a >> 23 & 15u) / 15.);
-  if ((b >> 24 & 1u) == 1u) {                       // Pflanze
+  if (busch) {
+    vUV = vec2(.5 + su * .5, .5 - sv * .498); float h = float(a >> 23 & 15u); vL = umlicht(h, float(a >> 27 & 15u), .69, .95); vD = direkt(r, vec3(0., 1., 0.), h, .3 + .5 * uRichtung.y);
+    if (uVoll > .5) { vL = vec3(.95); vD = vec3(0.); }
+    if (uVib > .5) { vec3 w = p + uOrt + uKam; r += vec3(sin(uZeit * 1.3 + w.x * .5 + w.y * .4 + w.z * .3), sin(uZeit * 1.1 + w.x * .4 + w.z * .5) * .6, cos(uZeit * 1.2 + w.z * .5 + w.y * .35)) * .05 * min(1., h / 8.); }
+  } else if ((b >> 24 & 1u) == 1u) {                // Pflanze
     vUV = vec2(.5 + su * .5, .5 - sv * .498);
     float h = float(a >> 23 & 15u); vL = umlicht(h, float(a >> 27 & 15u), .74, 1.); vD = direkt(r, vec3(0., 1., 0.), h, .35 + .55 * uRichtung.y);
     if (uVoll > .5) { vL = vec3(1.); vD = vec3(0.); }
@@ -82,32 +98,39 @@ void main() {
   } else {
     vUV = vec2(dot(p, U[n]), -dot(p, V[n]));
     if ((b >> 22 & 1u) == 1u) vUV += vec2(uZeit * .035, uZeit * .02);
-    float h = float(a >> 23 & 15u), ecke = .46 + .18 * float(a >> 21 & 3u);
+    float h = float(a >> 23 & 15u), ecke = mix(1., .46 + .18 * float(a >> 21 & 3u), uWeich); if ((b >> 29 & 1u) == 1u) vUV = vUV.yx;
     vL = umlicht(h, float(a >> 27 & 15u), FH[n], FL[n]) * ecke; vD = direkt(r, NO[n], h, dot(NO[n], uRichtung)) * (.4 + .6 * ecke);
     if (uVoll > .5) { vL = vec3(FL[n] * (.3 + .7 * ecke)); vD = vec3(0.); }
     if (uVib > .5) {
-      vec3 w = r + uKam; vec4 q = abs(uLaub - float(b & 255u)); 
-      if (min(min(q.x, q.y), min(q.z, q.w)) < .5) r += vec3(sin(uZeit * 1.3 + w.x * .5 + w.y * .4 + w.z * .3), sin(uZeit * 1.1 + w.x * .4 + w.z * .5) * .6, cos(uZeit * 1.2 + w.z * .5 + w.y * .35)) * .032 * min(1., h / 8.);
+      vec3 w = r + uKam;
+      if (vG > 2.5) r += vec3(sin(uZeit * 1.3 + w.x * .5 + w.y * .4 + w.z * .3), sin(uZeit * 1.1 + w.x * .4 + w.z * .5) * .6, cos(uZeit * 1.2 + w.z * .5 + w.y * .35)) * .032 * min(1., h / 8.);
       else if (vArt.x > .5 && (n == 2 || (n != 3 && sv > 0.))) r.y += (sin(uZeit * 1.6 + w.x * .8 + w.z * .4) + sin(uZeit * 1.1 - w.x * .35 + w.z * .7)) * .022 - .03;
     }
     r += (U[n] * su + V[n] * sv) * weit * uDehn;    // schließt Haarrisse zwischen verschmolzenen Flächen
   }
-  vS = float(b & 255u); vW = r;
+  vS = float(b & 255u | (b >> 25 & 3u) << 8); vW = r;
   float f = clamp((max(length(r.xz), weit * uTauch) - uNebel.x) / (uNebel.y - uNebel.x), 0., 1.);
   vN = vec4(himmel(r / max(weit, .001)), f * f * (3. - 2. * f));
   gl_Position = uVP * vec4(r, 1.);
 }`;
 const FS_CHUNK = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
-uniform sampler2DArray uTex; uniform highp float uVib; uniform vec3 uKuehl;
+uniform sampler2DArray uTex; uniform highp float uVib; uniform vec3 uKuehl, uSonnig; uniform float uKraft;
 in highp vec2 vUV; flat in float vS; in vec4 vN; out vec4 aus;${SCHATTEN}
-void main() { vec4 c = texture(uTex, vec3(vUV, vS), -.6); vec3 nebel = uVib < .5 ? vN.rgb : pow(vN.rgb, vec3(2.2)); aus = vec4(mix(beleuchte(c.rgb), nebel, vN.a), mix(c.a, 1., vN.a)); }`;
+void main() { vec4 c = texture(uTex, vec3(vUV, vS), -.6);/*TON*/ vec3 nebel = uVib < .5 ? vN.rgb : pow(vN.rgb, vec3(2.2)); aus = vec4(mix(beleuchte(c.rgb), nebel, vN.a), mix(c.a, 1., vN.a)); }`;
 // wie FS_CHUNK, aber mit ausgestanzten Stellen: Pflanzen und liegende Gegenstände
+// Grünton der Gegend: weiche Übergänge zwischen den Biomen, dazu leichte Flecken, damit Wiesen und Kronen nicht gleichförmig wirken
+const TONKOPF = `flat in float vG; in highp vec3 vW; uniform sampler2D uGruen; uniform highp vec3 uKam;
+vec3 toene(vec3 c) {
+  if (vG < 1.5) return c; highp vec2 w = vW.xz + uKam.xz; vec4 t = texture(uGruen, w / 512.); float f = texture(uGruen, w.yx / 73.).a - .5;
+  float an = vG > 2.5 ? .5 : clamp((c.g - max(c.r, c.b) * .94) * 9., 0., 1.); return c * mix(vec3(1.), t.rgb * 2., an) * (1. + f * (vG > 2.5 ? .22 : .30) * an);
+}`;
+const mitTon = q => q.replace('void main()', TONKOPF + '\nvoid main()').replace('/*TON*/', ' c.rgb = toene(c.rgb);');
 const FS_LOCH = FS_CHUNK.replace('aus = vec4(', 'if (c.a < .4) discard; aus = vec4(').replace('mix(c.a, 1., vN.a)', '1.');
 // Wasser im Leuchtkraft-Modus: Wellen, Brechung, Trübung mit der Tiefe, Spiegelung von Himmel und Ufer, Sonnenglitzern
 const FS_WASSER = `#version 300 es
 precision highp float; precision mediump sampler2DArray;
-uniform sampler2DArray uTex; uniform highp sampler2D uSzene, uTiefe; uniform mat4 uVP; uniform vec3 uKam, uRichtung, uDirekt, uKuehl, uTagLicht; uniform vec4 uBild; uniform float uZeit, uVoll;
+uniform sampler2DArray uTex; uniform highp sampler2D uSzene, uTiefe; uniform mat4 uVP; uniform vec3 uKam, uRichtung, uDirekt, uKuehl, uSonnig, uTagLicht; uniform vec4 uBild; uniform float uZeit, uVoll, uKraft;
 in highp vec2 vUV; flat in float vS; in vec4 vN; in highp vec3 vW; flat in vec3 vArt; out vec4 aus;
 ${HIMMEL}${SCHATTEN}
 float fern(float d) { float z = d * 2. - 1.; return 2. * uBild.z * uBild.w / (uBild.w + uBild.z - z * (uBild.w - uBild.z)); }
@@ -123,7 +146,7 @@ void main() {
   if (uTauch > .5) { aus = vec4(mix(vec3(.05, .2, .27) * (licht + .1), nebel, vN.a), .45); return; }
   float ob = vArt.y > 1.5 && vArt.y < 2.5 ? 1. : 0.; vec3 n = ob > .5 ? wellen((vW + uKam).xz, 1. / (1. + weit * .02)) : vec3(0., 1., 0.);
   vec2 b = gl_FragCoord.xy * uBild.xy; float hier = fern(gl_FragCoord.z), t = fern(texture(uTiefe, b).r); vec2 b2 = b + n.xz * .11 * clamp((t - hier) * .5, 0., 1.) / (1. + hier * .06); float t2 = fern(texture(uTiefe, b2).r); if (t2 < hier) { b2 = b; t2 = t; }
-  float tief = max(t2 - hier, 0.), sonne = vD.r > .004 ? besonnt() : 0.; vec3 S = vD * ${SONNENKRAFT} * sonne;
+  float tief = max(t2 - hier, 0.), sonne = vD.r > .004 ? besonnt() : 0.; vec3 S = vD * uSonnig * uKraft * sonne;
   vec3 unten = texture(uSzene, b2).rgb * exp(-tief * vec3(.36, .10, .065)) + vec3(.012, .115, .15) * (licht * .9 + S * .16) * (1. - exp(-tief * .2));
   unten *= .94 + .12 * c.g;
   float frei = smoothstep(.35, .95, vArt.z), fr = .025 + .975 * pow(1. - clamp(dot(-v, n), 0., 1.), 5.); vec3 r = reflect(v, n); r.y = abs(r.y) + .01;
@@ -137,7 +160,7 @@ void main() {
     }
   }
   vec3 f = mix(unten, spiegel, ob > .5 ? fr : fr * .5);
-  f += uDirekt * ${SONNENKRAFT} * sonne * ob * (pow(max(dot(r, uRichtung), 0.), 420.) * 26. + pow(max(dot(r, uRichtung), 0.), 40.) * .25);
+  f += uDirekt * uSonnig * uKraft * sonne * ob * (pow(max(dot(r, uRichtung), 0.), 420.) * 18. + pow(max(dot(r, uRichtung), 0.), 40.) * .25);
   f += vec3(.55, .65, .7) * (licht + S * .4) * .35 * ob * (1. - smoothstep(0., .22, t - hier)) * step(t, hier + .5);   // heller Saum am Ufer
   aus = vec4(mix(f, nebel, vN.a), 1.);
 }`;
@@ -148,7 +171,7 @@ uniform mat4 uInv; out vec3 vR;
 void main() { vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.); vec4 q = uInv * vec4(p, 1., 1.); vR = q.xyz / q.w; gl_Position = vec4(p, 1., 1.); }`;
 const FS_HIMMEL = `#version 300 es
 precision highp float;
-in vec3 vR; out vec4 aus; uniform float uSterne, uKlar; uniform mat3 uDreh;
+in vec3 vR; out vec4 aus; uniform float uSterne, uKlar, uGlanz; uniform mat3 uDreh;
 ${HIMMEL}
 float zz(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 void main() {
@@ -166,7 +189,7 @@ void main() {
     if (q.x > .5) {
       vec2 s = abs(q.yz / q.x); float k = max(s.x, s.y);
       c += vec3(1., .8, .45) * exp(-k * 9.) * .35 * hz;
-      if (uVib > .5) { hell += vec3(1., .72, .42) * (exp(-k * 5.) * .5 + (k < .075 ? 14. : 0.)) * hz; }
+      if (uVib > .5) { hell += vec3(1., .72, .42) * (exp(-k * 5.) * .4 + (k < .075 ? 9. : 0.)) * hz * uGlanz; }
       if (k < .075) c = mix(c, vec3(1., .97, .8), hz); else if (k < .088) c = mix(c, vec3(1., .88, .55), .8 * hz);
     } else if (q.x < -.5) {
       vec2 s = q.yz / q.x; float k = max(abs(s.x), abs(s.y));
@@ -220,14 +243,14 @@ precision mediump float;
 void main() {}`;
 const VS_WOLKE = `#version 300 es
 precision highp float;
-layout(location=0) in vec4 aP; uniform mat4 uVP; uniform vec3 uOrt, uTagLicht, uDirekt, uRichtung; uniform vec2 uWeit; uniform float uTruebe;
+layout(location=0) in vec4 aP; uniform mat4 uVP; uniform vec3 uOrt, uTagLicht, uDirekt, uRichtung, uSonnig; uniform vec2 uWeit; uniform float uTruebe, uKraft;
 ${HIMMEL}
 out vec4 vF;
 const vec3 N[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
 void main() {
   vec3 r = aP.xyz + uOrt, n = N[int(aP.w)]; float w = length(r.xz), f = smoothstep(uWeit.x, uWeit.y, w);
   vec3 c = uTagLicht * (.80 + .12 * n.y) * mix(1., .72, uTruebe) + uDirekt * max(dot(n, uRichtung), 0.) * .9 + uDirekt * .25;
-  if (uVib > .5) c = pow(uTagLicht * (.78 + .14 * n.y) * mix(1., .72, uTruebe), vec3(2.2)) * vec3(.92, .98, 1.08) + uDirekt * 3.4 * (max(dot(n, uRichtung), 0.) * .8 + .22); else c = min(c, vec3(1.));
+  if (uVib > .5) c = pow(uTagLicht * (.78 + .14 * n.y) * mix(1., .72, uTruebe), vec3(2.2)) * vec3(.92, .98, 1.08) + uDirekt * uSonnig * uKraft * .8 * (max(dot(n, uRichtung), 0.) * .8 + .22); else c = min(c, vec3(1.));
   vF = vec4(mix(c, linear(himmel(normalize(r))), f * .7), .86 * (1. - f)); gl_Position = uVP * vec4(r, 1.);
 }`;
 const FS_FARBE = `#version 300 es
@@ -296,16 +319,16 @@ void main() {
   float m = max(dot(d, uRichtung), 0.); aus = vec4(uDirekt * s / 14. * w * (.0004 + .0045 * pow(m, 5.) + .013 * pow(m, 24.)), 1.);
 }`;
 const FS_FERTIG = `#version 300 es
-precision highp float; in vec2 vB; out vec4 aus; uniform sampler2D uBildT, uBlum, uStrahl; uniform vec2 uSchritt; uniform float uTauch;
+precision highp float; in vec2 vB; out vec4 aus; uniform sampler2D uBildT, uBlum, uStrahl; uniform vec2 uSchritt; uniform float uTauch, uKraft; uniform vec4 uBildwerte, uMehr; uniform vec3 uTief, uHoch;   // Belichtung, Sättigung, Kontrast, Leuchten; Strahlen, Rand
 vec3 film(vec3 x) { return clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.); }
 void main() {
   vec3 c = texture(uBildT, vB).rgb, s = vec3(0.); for (int i = 0; i < 4; i++) s += texture(uStrahl, vB + (vec2(i & 1, i >> 1) * 2. - 1.) * uSchritt).rgb;
-  c += texture(uBlum, vB).rgb * .42 + s * .25 * ${SONNENKRAFT};
-  c = film(c * .62); float g = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(g), c, 1.24 - .1 * g); c = pow(max(c, vec3(0.)), vec3(1. / 2.2));
-  vec2 q = vB - .5; c *= 1. - dot(q, q) * .28;
+  c += texture(uBlum, vB).rgb * uBildwerte.w + s * .25 * uKraft * uMehr.x;
+  c = film(c * uBildwerte.x); float g = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(g), c, uBildwerte.y); c *= mix(uTief, uHoch, smoothstep(.02, .55, g)); c = pow(max(c, vec3(0.)), vec3(1. / 2.2));
+  c = mix(vec3(.5), c, uBildwerte.z); vec2 q = vB - .5; c *= 1. - dot(q, q) * uMehr.y;
   aus = vec4(c + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255., 1.);
 }`;
-const EINHEIT = { uTex: 0, uSTex: 1, uSzene: 2, uTiefe: 3, uBildT: 4, uBlum: 5, uStrahl: 6 };   // feste Textureinheiten
+const EINHEIT = { uTex: 0, uSTex: 1, uSzene: 2, uTiefe: 3, uBildT: 4, uBlum: 5, uStrahl: 6, uGruen: 7 };   // feste Textureinheiten
 export const SKARTE = 2048, SPLITTERZAHL = 900, WETTERZAHL = 600;
 
 export class Grafik {
@@ -313,8 +336,8 @@ export class Grafik {
     this.leinwand = leinwand;
     const gl = this.gl = leinwand.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false });
     if (!gl) throw new Error('WebGL2 wird von diesem Gerät nicht unterstützt.');
-    this.pChunk = this.programm(VS_CHUNK, FS_CHUNK);
-    this.pPflanze = this.programm(VS_CHUNK, FS_LOCH);
+    this.pChunk = this.programm(VS_CHUNK, mitTon(FS_CHUNK));
+    this.pPflanze = this.programm(VS_CHUNK, mitTon(FS_LOCH));
     this.pDing = this.programm(VS_WESEN, FS_LOCH);
     this.pHimmel = this.programm(VS_HIMMEL, FS_HIMMEL);
     this.pWesen = this.programm(VS_WESEN, FS_CHUNK);
@@ -322,7 +345,7 @@ export class Grafik {
     this.pSChunk = this.programm(VS_SCHATTENCHUNK, FS_LEER); this.pSWesen = this.programm(VS_SCHATTENWESEN, FS_LEER);
     this.pWolke = this.programm(VS_WOLKE, FS_FARBE); this.pWetter = this.programm(VS_WETTER, FS_WETTER);
     this.pSplitter = this.programm(VS_SPLITTER, FS_LOCH); this.pKreuz = this.programm(VS_KREUZ, FS_WEISS);
-    this.bauSchatten(); this.vibrant = true; this.vib = false; this.ziele = null; this.kannVib = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
+    this.bauSchatten(); this.bauGruen(); this.stil = 1; this.weich = 1; this.gamma = 0; this.buschig = true; this.vib = false; this.ziele = null; this.kannVib = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float');
     if (this.kannVib) { this.pWasser = this.programm(VS_CHUNK, FS_WASSER); this.pKleiner = this.programm(VS_BILD, FS_KLEINER); this.pGroesser = this.programm(VS_BILD, FS_GROESSER); this.pStrahl = this.programm(VS_BILD, FS_STRAHL); this.pFertig = this.programm(VS_BILD, FS_FERTIG); }
     this.kacheln = baueKacheln();
     this.tBlock = this.array(this.kacheln, D.KACHELN.length);
@@ -395,10 +418,10 @@ export class Grafik {
   }
 
   // --- Chunknetze ---
-  netzLaden(c, puffer, nOpak, nKlar, nPflanz) {
+  netzLaden(c, puffer, nOpak, nKlar, nPflanz, nLaub) {
     this.netzFrei(c);
-    const gl = this.gl, n = nOpak + nKlar + nPflanz;
-    c.nOpak = nOpak; c.nKlar = nKlar; c.nPflanz = nPflanz;
+    const gl = this.gl, n = nOpak + nKlar + nPflanz + nLaub;
+    c.nOpak = nOpak; c.nKlar = nKlar; c.nPflanz = nPflanz; c.nLaub = nLaub;
     if (n === 0) return;
     this.indizes(n);
     c.vao = gl.createVertexArray(); c.vbo = gl.createBuffer();
@@ -411,14 +434,14 @@ export class Grafik {
   }
   netzFrei(c) {
     if (c.vao) { this.gl.deleteVertexArray(c.vao); this.gl.deleteBuffer(c.vbo); c.vao = c.vbo = null; }
-    c.nOpak = c.nKlar = c.nPflanz = 0;
+    c.nOpak = c.nKlar = c.nPflanz = c.nLaub = 0;
   }
 
   // --- Bild ---
   groesse() {
     const l = this.leinwand, d = Math.min(window.devicePixelRatio || 1, 1.5) * this.schaerfe, b = Math.max(1, Math.round(l.clientWidth * d)), h = Math.max(1, Math.round(l.clientHeight * d));
     if (l.width !== b || l.height !== h) { l.width = b; l.height = h; }
-    this.vib = this.vibrant && this.kannVib && this.zieleBauen();
+    this.vib = this.stil > 0 && this.kannVib && this.zieleBauen();
   }
   kamera(x, y, z, gier, nick, fov, weite) {
     this.kx = x; this.ky = y; this.kz = z; this.nah = 0.06; this.weite = weite;
@@ -450,8 +473,28 @@ export class Grafik {
     const gl = this.gl;
     gl.uniform3fv(u.uZenit, this.zenit); gl.uniform3fv(u.uHorizont, this.horizont); gl.uniform3fv(u.uGlut, this.glut); gl.uniform3fv(u.uSonne, this.sonne); gl.uniform1f(u.uTauch, this.tauch); gl.uniform1f(u.uMin, this.mindest);
     gl.uniform3fv(u.uTagLicht, this.tag); gl.uniform3fv(u.uDirekt, this.direkt); gl.uniform3fv(u.uRichtung, this.richtung); gl.uniform1f(u.uVoll, this.voll);
-    gl.uniform1f(u.uVib, this.vib ? 1 : 0); gl.uniform3f(u.uKuehl, 1.12, 1.27, 1.56);
+    const S = STILE[this.vib ? this.stil : 1]; gl.uniform1f(u.uVib, this.vib ? 1 : 0); gl.uniform3fv(u.uKuehl, S.kuehl); gl.uniform3fv(u.uSonnig, S.sonne); gl.uniform1f(u.uKraft, S.kraft); gl.uniform1f(u.uHimSatt, S.himmel); gl.uniform1f(u.uGlanz, S.blum * 2.2); gl.uniform1f(u.uGamma, this.gamma); gl.uniform1f(u.uWeich, this.weich);
     gl.uniform1f(u.uSchatten, this.schattenDa ? 1 : 0); gl.uniformMatrix4fv(u.uSMat, false, this.sMat); gl.uniform3f(u.uSOrt, this.kx - this.sx, this.ky - this.sy, this.kz - this.sz);
+  }
+
+  // --- Grüntöne: 128x128 Felder zu 4 Blöcken, wiederholt sich alle 512 Blöcke; wird rund um die Kamera nachgeführt ---
+  bauGruen() {
+    const gl = this.gl; this.tGruen = gl.createTexture(); this.gruenOrt = new Int32Array(128 * 128 * 2).fill(1e9); this.gruenWerte = new Uint8Array(128 * 128 * 4).fill(128); this.gruenNeu = false; this.gruenReihe = 0; this.gruenVoll = false;
+    let s = 5; const wert = () => { s = Math.imul(s ^ s >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; return (s >>> 16 & 255); }; for (let i = 3; i < 128 * 128 * 4; i += 4) this.gruenWerte[i] = wert();
+    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.tGruen); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 128, 128, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.gruenWerte);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0);
+  }
+  gruenLeeren() { this.gruenOrt.fill(1e9); this.gruenVoll = false; }
+  // ton(x, z, aus) schreibt drei Faktoren (1 = unverändert); je Aufruf wird nur eine begrenzte Zahl Felder gerechnet
+  gruenen(ton, zahl) {
+    const mx = Math.floor(this.kx / 4) - 64, mz = Math.floor(this.kz / 4) - 64, o = this.gruenOrt, w = this.gruenWerte, aus = [1, 1, 1]; let rest = zahl, lauf = 0;
+    if (this.gruenVoll && mx === this.gmx && mz === this.gmz) return; if (mx !== this.gmx || mz !== this.gmz) { this.gmx = mx; this.gmz = mz; this.gruenVoll = false; }
+    for (; lauf < 16384 && rest > 0; lauf++) {
+      const q = this.gruenReihe = this.gruenReihe + 1 & 16383, a = q & 127, b = q >> 7, fx = mx + ((a - mx) % 128 + 128) % 128, fz = mz + ((b - mz) % 128 + 128) % 128; if (o[q * 2] === fx && o[q * 2 + 1] === fz) continue;
+      o[q * 2] = fx; o[q * 2 + 1] = fz; ton(fx * 4 + 2, fz * 4 + 2, aus); for (let k = 0; k < 3; k++) w[q * 4 + k] = Math.max(0, Math.min(255, aus[k] * 127.5)); rest--; this.gruenNeu = true;
+    }
+    if (lauf >= 16384) this.gruenVoll = true;
+    if (this.gruenNeu) { this.gruenNeu = false; const gl = this.gl; gl.activeTexture(gl.TEXTURE7); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 128, gl.RGBA, gl.UNSIGNED_BYTE, w); gl.activeTexture(gl.TEXTURE0); }
   }
 
   // --- Schatten ---
@@ -542,7 +585,7 @@ export class Grafik {
     u = this.pGroesser; gl.useProgram(u.p); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = 4; i > 0; i--) lauf(u, B[i - 1], B[i]); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); gl.disable(gl.BLEND);
     if (this.schattenDa && !this.tauch) { u = this.pStrahl; gl.useProgram(u.p); gl.uniformMatrix4fv(u.uInv, false, this.inv); gl.uniformMatrix4fv(u.uSMat, false, this.sMat); gl.uniform3f(u.uSOrt, this.kx - this.sx, this.ky - this.sy, this.kz - this.sz); gl.uniform3fv(u.uRichtung, this.richtung); gl.uniform3fv(u.uDirekt, this.direkt); gl.uniform2f(u.uNF, this.nah, this.weite); gl.uniform1f(u.uReich, this.schattenWeit * 0.92); lauf(u, z.strahl, null); }
     else { gl.bindFramebuffer(gl.FRAMEBUFFER, z.strahl.f); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
-    u = this.pFertig; gl.useProgram(u.p); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, B[0].t); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, z.strahl.t); gl.uniform2f(u.uSchritt, 1 / z.strahl.b, 1 / z.strahl.h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, z.bild.t); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, z.b, z.h); gl.drawArrays(gl.TRIANGLES, 0, 3); this.draws++;
+    const S = STILE[this.stil]; u = this.pFertig; gl.useProgram(u.p); gl.uniform4f(u.uBildwerte, S.hell, S.satt, S.kontrast, S.blum); gl.uniform4f(u.uMehr, S.strahl, S.rand, 0, 0); gl.uniform3fv(u.uTief, S.tief); gl.uniform3fv(u.uHoch, S.hoch); gl.uniform1f(u.uKraft, S.kraft); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, B[0].t); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, z.strahl.t); gl.uniform2f(u.uSchritt, 1 / z.strahl.b, 1 / z.strahl.h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, z.bild.t); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, z.b, z.h); gl.drawArrays(gl.TRIANGLES, 0, 3); this.draws++;
     gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.depthMask(true);
   }
 
@@ -569,7 +612,7 @@ export class Grafik {
     gl.drawArrays(gl.TRIANGLES, 0, 12); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); this.draws++;
   }
 
-  chunkUniforms(u) { const gl = this.gl; gl.uniform1f(u.uZeit, this.zeit); gl.uniform3f(u.uKam, (this.kx % 1024 + 1024) % 1024, this.ky, (this.kz % 1024 + 1024) % 1024); gl.uniform4f(u.uLaub, D.KACHEL.eiche_laub, D.KACHEL.birke_laub, D.KACHEL.tanne_nadeln, D.KACHEL.fichte_nadeln); }
+  chunkUniforms(u) { const gl = this.gl; gl.uniform1f(u.uZeit, this.zeit); gl.uniform3f(u.uKam, (this.kx % 1024 + 1024) % 1024, this.ky, (this.kz % 1024 + 1024) % 1024); gl.uniform1f(u.uBuschWeit, this.pflanzenWeit * 16); }
   beginne(welt) {
     const gl = this.gl;
     this.nSicht = 0; this.draws = 0; gl.bindFramebuffer(gl.FRAMEBUFFER, this.vib ? this.ziele.bild.f : null);
@@ -596,13 +639,13 @@ export class Grafik {
   pflanzen() {
     const gl = this.gl, u = this.pPflanze, weit = this.pflanzenWeit * 16; let an = false;
     for (let i = 0; i < this.nSicht; i++) {
-      const c = this.sicht[i]; if (c.nPflanz === 0) continue;
+      const c = this.sicht[i], n = c.nPflanz + (this.buschig ? c.nLaub : 0); if (n === 0) continue;
       const x = c.cx * 16 - this.kx, z = c.cz * 16 - this.kz; if ((x + 8) * (x + 8) + (z + 8) * (z + 8) > weit * weit) continue;
       if (!an) {
         an = true; gl.useProgram(u.p); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.tBlock); gl.disable(gl.CULL_FACE);
         gl.uniformMatrix4fv(u.uVP, false, this.vp); this.himmelUniforms(u); this.chunkUniforms(u); gl.uniform2f(u.uNebel, this.nebel0, this.nebel1);
       }
-      gl.uniform3f(u.uOrt, x, -this.ky, z); gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.nPflanz * 6, gl.UNSIGNED_INT, (c.nOpak + c.nKlar) * 24); this.draws++;
+      gl.uniform3f(u.uOrt, x, -this.ky, z); gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, n * 6, gl.UNSIGNED_INT, (c.nOpak + c.nKlar) * 24); this.draws++;
     }
     if (an) gl.enable(gl.CULL_FACE);
   }

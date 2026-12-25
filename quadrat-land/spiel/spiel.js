@@ -2,7 +2,8 @@
 import * as D from './daten.js';
 import { Grafik } from './grafik.js';
 import { Welt } from './welt.js';
-import { Generator, seedZahl, FASSUNG } from './welt-gen.js';
+import { seedZahl, FASSUNG } from './welt-gen.js';
+import { neuerGenerator } from './landschaft.js';
 import { bewege, strahl, treffer, kasten, lageBei, frei } from './physik.js';
 import { Kreaturen, ARTEN, TUN, KINDZEIT } from './kreaturen.js';
 import { Klang } from './klang.js';
@@ -133,14 +134,14 @@ async function laden(id) {
   oefenSammeln();
   akte.fassung = akte.fassung || 1; akte.statistik = akte.statistik || { meter: 0, abgebaut: {}, gesetzt: {}, hergestellt: {} };
   setzeGrad(akte.grad ?? D.NORMAL); chat.leeren(); einpassen = false;
-  const seed = seedZahl(akte.seed); gen = new Generator(seed, akte.fassung);
+  const seed = seedZahl(akte.seed); gen = neuerGenerator(seed, akte.fassung);
   if (!akte.start) { const s = gen.start(); akte.start = [s.x, s.y, s.z]; }
   const s = akte.spieler, p = spieler;
   p.vx = p.vy = p.vz = 0; p.heil = p.darben = p.schritt = 0; rot = 0;
   if (s) { p.x = s.x; p.y = s.y; p.z = s.z; p.gier = s.gier; p.nick = s.nick; p.leben = s.leben; p.hunger = s.hunger; p.fliegt = s.fliegt && kreativ; }
   else { p.x = akte.start[0] + 0.5; p.y = akte.start[1]; p.z = akte.start[2] + 0.5; p.gier = 0.6; p.nick = -0.05; p.leben = p.hunger = 20; p.fliegt = false; }
   wartetAufStart = !s || s.leben <= 0; if (wartetAufStart && s) auferstehen();
-  welt.oeffne(seed, d.aenderungen, akte.fassung); kreaturen.lade(akte.tiere); beute.lade(akte.liegt); splitter.leeren(); wetter.lade(akte.wetter); ansicht = 0; p.sprint = false; figur.gier = p.gier; abbau.an = false; sicherUhr = 0; geaendert = !s;
+  grafik.gruenLeeren(); welt.oeffne(seed, d.aenderungen, akte.fassung); kreaturen.lade(akte.tiere); beute.lade(akte.liegt); splitter.leeren(); wetter.lade(akte.wetter); ansicht = 0; p.sprint = false; figur.gier = p.gier; abbau.an = false; sicherUhr = 0; geaendert = !s;
   anzLeben = anzHunger = anzStand = -1; nameId = -1; fpsT = performance.now();
   $('bild').style.display = 'block'; setzeModus(kreativ);
   starte();
@@ -392,7 +393,7 @@ function entferne(x, y, z, b, bekommt) {
   stuetze(x, y, z);
 }
 // hohe Gräser belegen zwei Felder, die gemeinsam verschwinden
-function haelfteWeg(x, y, z, roh) { if (!D.HOCH[roh]) return; const u = roh & D.OBEN ? y - 1 : y + 1; if (welt.roh(x, u, z) === (roh ^ D.OBEN)) welt.setze(x, u, z, D.NASS[roh] ? D.WASSER : D.LUFT); }
+function haelfteWeg(x, y, z, roh) { if (!D.HOCH[roh]) return; const art = D.ART[roh], oben = D.IST_OBEN[roh] === 1, u = oben ? y - 1 : y + 1; if (welt.roh(x, u, z) === (oben ? art : D.OBERTEIL[art])) welt.setze(x, u, z, D.NASS[roh] ? D.WASSER : D.LUFT); }
 // Fackeln und Pflanzen neben einer geänderten Stelle fallen ab, wenn sie keinen Halt mehr haben
 function stuetze(x, y, z) {
   for (let i = 0; i < 6; i++) {
@@ -485,13 +486,13 @@ function benutzen(neu) {
   }
   if (!D.BLOECKE[id]) return;
   let x, y, z, nx = t.nx, nz = t.nz;
-  if (id === D.SEEROSE) { if (!wasserspiegel()) return; x = spiegelOrt[0]; y = spiegelOrt[1]; z = spiegelOrt[2]; } else {
+  if (D.FORM[id] === D.F_SEEROSE) { if (!wasserspiegel()) return; x = spiegelOrt[0]; y = spiegelOrt[1]; z = spiegelOrt[2]; } else {
     if (!t.da || (nx === 0 && t.ny === 0 && nz === 0)) return;
     if (D.WEICHT[t.block]) { x = t.x; y = t.y; z = t.z; nx = nz = 0; } else { x = t.x + nx; y = t.y + t.ny; z = t.z + nz; }   // Landgräser werden ersetzt
   }
   const da = welt.roh(x, y, z);
-  if (y < 1 || y >= D.CH || !welt.bereit(x, z) || (da !== D.LUFT && !D.WEICHT[da] && (da !== D.WASSER || id === D.WASSER)) || D.ART[da] === id) return;
-  let byte = id;
+  if (y < 1 || y >= D.CH - 1 || !welt.bereit(x, z) || (da !== D.LUFT && !D.WEICHT[da] && (da !== D.WASSER || id === D.WASSER)) || D.ART[da] === id) return;
+  let byte = D.LIEGT_X[id] && t.nx ? D.LIEGT_X[id] : D.LIEGT_X[id] && t.nz ? D.LIEGT_Z[id] : id;   // Stämme liegen, wenn man sie an eine Seite setzt
   if (D.FORM[id] !== 0 && id !== D.BETT) { byte = setzbar(welt, id, x, y, z, nx, nz); if (byte < 0) return; }
   if (D.FEST[id]) {
     const p = spieler;
@@ -505,7 +506,7 @@ function benutzen(neu) {
   }
   const richtung = id === D.OFEN || id === D.TRUHE ? -Math.round(spieler.gier / (Math.PI / 2)) & 3 : 0;
   if (id === D.TRUHE) byte = truheNeben(x, y, z, richtung); else byte |= richtung << 6;
-  if (id !== D.BETT) { haelfteWeg(x, y, z, da); welt.setze(x, y, z, byte); if (D.HOCH[id]) welt.setze(x, y + 1, z, id | D.OBEN); }
+  if (id !== D.BETT) { haelfteWeg(x, y, z, da); welt.setze(x, y, z, byte); if (D.HOCH[id]) welt.setze(x, y + 1, z, D.OBERTEIL[id]); }
   stuetze(x, y, z);
   geaendert = true; zaehle('gesetzt', id, 1);
   if (!kreativ) inv.setze(wahl, id, inv.n[wahl] - 1);
@@ -614,7 +615,7 @@ function zeichne(ey, dt) {
   kameraNass = D.NASS[welt.roh(Math.floor(kx), Math.floor(ky), Math.floor(kz))] === 1; p.rot = rot;
   g.groesse(); g.zeit = (g.zeit + dt) % 1000; himmelStellen(dt);
   g.kamera(kx, ky, kz, ansicht === 2 ? p.gier + Math.PI : p.gier, ansicht === 2 ? -p.nick : p.nick, E.w.grafik.sichtfeld * Math.PI / 180, 700);
-  welt.suche(kx, ky, kz);
+  welt.suche(kx, ky, kz); g.gruenen((x, z, aus) => gen.ton(x, z, aus), zustand === 'laden' ? 1400 : 220);
   const l = welt.lichtBei(Math.floor(p.x), Math.floor(ey), Math.floor(p.z)), id = inv.id[wahl], lebt = zustand !== 'tot' && zustand !== 'laden';
   g.schatten(welt, dt, () => { kreaturen.zeichne(); if (lebt) figur.zeichne(p, id, 0, 0); });
   g.beginne(welt); kreaturen.zeichne(); beute.zeichne(welt); if (ansicht > 0 && lebt) figur.zeichne(p, id, l >> 4, l & 15);
@@ -694,7 +695,7 @@ function eingaben() {
 }
 function einstellen() {                              // Einstellungen anwenden
   const g = E.w.grafik; if (welt.sichtweite !== g.sicht) welt.setzeSichtweite(g.sicht);
-  grafik.schaerfe = g.schaerfe / 100; grafik.pflanzenWeit = g.pflanzen; grafik.mindest = 0.003 + g.helligkeit * 0.0025; grafik.schattenWeit = g.schatten; grafik.voll = g.hell ? 1 : 0; grafik.vibrant = g.leuchten; klang.stelle(E.w.toene);
+  grafik.schaerfe = g.schaerfe / 100; grafik.pflanzenWeit = g.pflanzen; grafik.mindest = 0.006 + g.helligkeit * 0.0012; grafik.schattenWeit = g.schatten; grafik.voll = g.hell ? 1 : 0; grafik.stil = g.stil; grafik.gamma = g.helligkeit / 125; grafik.weich = g.weich ? 1 : 0; grafik.buschig = g.laub; klang.stelle(E.w.toene);
 }
 function fehler(e) { laeuft = false; if (document.pointerLockElement) document.exitPointerLock(); $('fehler').style.display = 'block'; $('fehler').textContent = 'Es ist ein Fehler aufgetreten:\n\n' + (e && e.message || e); console.error(e); }
 

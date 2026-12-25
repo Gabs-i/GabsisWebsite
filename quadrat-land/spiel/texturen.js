@@ -1,5 +1,6 @@
 // Alle Texturen entstehen hier per Code, 32x32 Pixel je Kachel.
-import { KACHELN } from './daten.js';
+import { KACHELN, BUESCHEL } from './daten.js';
+import { naturMaler, bueschel } from './naturtexturen.js';
 
 export const T = 32;
 
@@ -409,6 +410,8 @@ function seeband(k, unten) {
   for (let i = 0; i < 6; i++) { const x0 = 3 + i * 4.8, h = 44 + (i * 7 % 4) * 5; for (let j = 0; j < h; j++) { if (unten !== j < 32) continue; const x = Math.round(x0 + Math.sin(j * 0.17 + i * 1.3) * 2), y = 31 - j % 32, c = SEETON[Math.min(3, j / h * 4 | 0)], b = j > h - 5 ? 1 : 3; for (let q = 0; q < b; q++) { k.px(x + q, y, c); if (q === 2) k.hell(x + q, y, 0.8); } } }
 }
 
+Object.assign(MALER, naturMaler({ F, HOLZ, MALER, steine, bretter, rinde, schnitt, laub, koerner, leerbild, halm, blumen, bluete, glocke, GRASTON }));
+for (const n of BUESCHEL) MALER[n + '_b'] = k => bueschel(k, MALER[n], n.endsWith('nadeln') || n === 'wacholder' || n === 'latsche');
 export function baueKacheln() {
   const aus = new Uint8Array(KACHELN.length * T * T * 4);
   KACHELN.forEach((name, i) => {

@@ -1,10 +1,10 @@
 // Wetter: wechselt zwischen trocken und Niederschlag. In kalten und hohen Lagen fällt Schnee, sonst Regen, in der Wüste nichts.
 import * as D from './daten.js';
-import { WUESTE, SCHNEEGEBIET, ALPEN, GLETSCHER } from './welt-gen.js';
+import { WUESTE, STEPPE, SCHNEEGEBIET, ALPEN, GLETSCHER } from './welt-gen.js';
 
 const R = 10;
-export const SCHNEEGRENZE = 82;
-export const niederschlag = (biom, y) => biom === WUESTE ? 0 : biom === SCHNEEGEBIET || biom === ALPEN || biom === GLETSCHER || y >= SCHNEEGRENZE ? 2 : 1;   // 0 nichts, 1 Regen, 2 Schnee
+export const SCHNEEGRENZE = 82;                     // in älteren Welten; neue Landschaften geben ihre eigene vor
+export const niederschlag = (biom, y, grenze = SCHNEEGRENZE) => biom === WUESTE || biom === STEPPE ? 0 : biom === SCHNEEGEBIET || biom === ALPEN || biom === GLETSCHER || y >= grenze ? 2 : 1;   // 0 nichts, 1 Regen, 2 Schnee
 
 export class Wetter {
   constructor(grafik) {
@@ -25,12 +25,12 @@ export class Wetter {
     if (this.uhr > 0 && Math.abs(mx - this.lx) < 2 && Math.abs(mz - this.lz) < 2) return;
     this.uhr = 0.35; this.lx = mx; this.lz = mz; this.n = 0; const o = this.ort, bx = mx - R - 2 & ~3, bz = mz - R - 2 & ~3;
     for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) { gen.spalte(bx + i * 4 + 2, bz + j * 4 + 2); this.biom[j * 8 + i] = gen.biom; }
-    this.hier = niederschlag(this.biom[(mz - bz >> 2) * 8 + (mx - bx >> 2)], y);
+    this.hier = niederschlag(this.biom[(mz - bz >> 2) * 8 + (mx - bx >> 2)], y, gen.schneegrenze);
     if (this.staerke <= 0) return;
     for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
       if (dx * dx + dz * dz > R * R + 4 || this.n >= 600) continue;
       const a = mx + dx, c = mz + dz; if (!welt.bereit(a, c)) continue;
-      const art = niederschlag(this.biom[(c - bz >> 2) * 8 + (a - bx >> 2)], y); if (!art) continue;
+      const art = niederschlag(this.biom[(c - bz >> 2) * 8 + (a - bx >> 2)], y, gen.schneegrenze); if (!art) continue;
       let u = D.CH - 1; while (u > 0) { const b = welt.roh(a, u, c); if (D.FEST[b] || D.NASS[b] || D.LAUB[b]) break; u--; }
       const boden = u + 1; if (boden > y + 14) continue;
       const q = this.n++ * 6; o[q] = a + 0.5; o[q + 1] = c + 0.5; o[q + 2] = Math.max(boden, y - 14); o[q + 3] = y + 15; o[q + 4] = art === 2 ? 1 : 0; o[q + 5] = ((a * 73 + c * 151) % 97 + 97) % 97 / 97;
