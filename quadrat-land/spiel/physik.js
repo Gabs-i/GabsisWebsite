@@ -1,12 +1,18 @@
 // Kollision gegen Blöcke und Blickstrahl. Arbeitet auf vorhandenen Objekten, erzeugt keine neuen.
 import * as D from './daten.js';
 import { fackelLage } from './netz.js';
-import { quaderVon, umriss } from './bauteile.js';
+import { quaderVon, umriss, RX, RZ } from './bauteile.js';
 
 const E = 1e-4;
 
 // Bauteile füllen ihr Feld nur zum Teil: ihre Quader in Sechzehnteln
-let bw = null, bx = 0, by = 0, bz = 0; const nachbarBau = (dx, dz) => bw.zusatz(bx + dx, by, bz + dz), NICHTS = [];
+let bw = null, bx = 0, by = 0, bz = 0; const nachbarBau = (dx, dz, dy = 0) => { const s = bw.zusatz(bx + dx, by + dy, bz + dz); if (s >= 0) return s; const b = bw.roh(bx + dx, by + dy, bz + dz); return D.FORM[b] >= D.F_ZAUN ? -3 : D.HALT[b] ? -2 : -1; }, NICHTS = [];
+export function nachbarn(welt, x, y, z) { bw = welt; bx = x; by = y; bz = z; return nachbarBau; }
+// Offenes Tor oder offene Tür: 1 = man geht entlang z hindurch, 2 = entlang x, 0 = keins von beiden
+export function durchgang(welt, x, y, z) {
+  const b = welt.roh(x, y, z); if (b === D.TOR_X_OFFEN) return 1; if (b === D.TOR_Z_OFFEN) return 2; if (b !== D.BAU_OFFEN) return 0;
+  const s = welt.zusatz(x, y, z), l = D.lageVon(s); return s >= 0 && D.artVon(s) === D.TUER && l & D.AUF ? 1 + (l & 1) : 0;
+}
 export function quader(welt, x, y, z) { const s = welt.zusatz(x, y, z); if (s < 0) return NICHTS; bw = welt; bx = x; by = y; bz = z; return quaderVon(s, nachbarBau); }
 const trifft = (q, x0, y0, z0, x1, y1, z1) => x1 * 16 > q[0] && x0 * 16 < q[3] && y1 * 16 > q[1] && y0 * 16 < q[4] && z1 * 16 > q[2] && z0 * 16 < q[5];
 // Steckt der Punkt in etwas Festem?
@@ -20,15 +26,17 @@ function bauWeg(welt, k, achse, d) {
   const b = k.b - E; u[0] = lo[0] = k.x - b; u[1] = lo[1] = k.y + E; u[2] = lo[2] = k.z - b; o[0] = hi[0] = k.x + b; o[1] = hi[1] = k.y + k.h - E; o[2] = hi[2] = k.z + b;
   const vorn = achse === 1 ? (d > 0 ? k.y + k.h : k.y) : (achse ? k.z : k.x) + (d > 0 ? k.b : -k.b);
   if (d > 0) o[achse] = vorn + d; else u[achse] = vorn + d; let weg = d;
-  for (let y = Math.floor(u[1]); y <= Math.floor(o[1]); y++) for (let z = Math.floor(u[2]); z <= Math.floor(o[2]); z++) for (let x = Math.floor(u[0]); x <= Math.floor(o[0]); x++) {
-    if (D.FORM[welt.roh(x, y, z)] !== D.F_BAU) continue; const ort = [x, y, z];
-    for (const q of quader(welt, x, y, z)) {
-      let da = true; for (let a = 0; a < 3 && da; a++) if (a !== achse && (hi[a] <= ort[a] + q[a] / 16 || lo[a] >= ort[a] + q[a + 3] / 16)) da = false; if (!da) continue;
-      const w = ort[achse] + q[d > 0 ? achse : achse + 3] / 16 - vorn; if (d > 0 ? w > -0.01 && w < weg : w < 0.01 && w > weg) weg = d > 0 ? Math.max(0, w - E) : achse === 1 ? w : Math.min(0, w + E);
+  for (let y = Math.floor(u[1]) - (zaunHoch > 1 ? 2 : 0); y <= Math.floor(o[1]); y++) for (let z = Math.floor(u[2]); z <= Math.floor(o[2]); z++) for (let x = Math.floor(u[0]); x <= Math.floor(o[0]); x++) {
+    if (D.FORM[welt.roh(x, y, z)] !== D.F_BAU || (zaunHoch > 1 && durchgang(welt, x, y, z))) continue; const ort = [x, y, z];
+    const l = quader(welt, x, y, z), hoch = zaunHoch > 1 && istMauer(welt, x, y, z) ? zaunHoch * 16 : 0;   // Mauern sind für Landtiere so hoch wie Zäune
+    for (const q of l) {
+      let da = true; for (let a = 0; a < 3 && da; a++) if (a !== achse && (hi[a] <= ort[a] + q[a] / 16 || lo[a] >= ort[a] + (a === 1 && hoch || q[a + 3]) / 16)) da = false; if (!da) continue;
+      const w = ort[achse] + (d > 0 ? q[achse] : achse === 1 && hoch || q[achse + 3]) / 16 - vorn; if (d > 0 ? w > -0.01 && w < weg : w < 0.01 && w > weg) weg = d > 0 ? Math.max(0, w - E) : achse === 1 ? w : Math.min(0, w + E);
     }
   }
   return weg;
 }
+const istMauer = (welt, x, y, z) => D.artVon(welt.zusatz(x, y, z)) === D.MAUER;
 // Höchste Oberseite bis zur Schrittweite über den Füßen, auf die der Körper an der Stelle x, z treten könnte; -1 = keine
 function trittHoehe(welt, k, nx, nz) {
   const b = k.b - E; let hoch = -1;
@@ -44,20 +52,22 @@ function trittHoehe(welt, k, nx, nz) {
 export function frei(welt, x0, y0, z0, x1, y1, z1, laub = false, ohneBau = false) {
   for (let y = Math.floor(y0) - (zaunHoch > 1 ? 2 : 0); y <= Math.floor(y1); y++) for (let z = Math.floor(z0); z <= Math.floor(z1); z++) for (let x = Math.floor(x0); x <= Math.floor(x1); x++) {
     const q = welt.roh(x, y, z); if (D.FEST[q] === 0 || (laub && D.LAUB[q] === 1)) continue;
-    if (D.FORM[q] === D.F_BAU) { if (!ohneBau) for (const p of quader(welt, x, y, z)) if (trifft(p, x0 - x, y0 - y, z0 - z, x1 - x, y1 - y, z1 - z)) { amZaun = false; return false; } continue; }
+    if (D.FORM[q] === D.F_BAU) { if (!ohneBau && !(zaunHoch > 1 && durchgang(welt, x, y, z))) {   // ein offener Türflügel hält Tiere nicht auf
+      const hoch = zaunHoch > 1 && istMauer(welt, x, y, z) ? y0 - y < zaunHoch ? Math.min(y0 - y, 0.5) : 9 : y0 - y; for (const p of quader(welt, x, y, z)) if (trifft(p, x0 - x, hoch, z0 - z, x1 - x, y1 - y, z1 - z)) { amZaun = false; return false; } } continue; }
     amZaun = D.FORM[q] >= D.F_ZAUN;
     if (y0 >= y + (amZaun ? zaunHoch : D.HOEHE[q])) continue; if (!amZaun || zaunTrifft(welt, x, y, z, q, x0 - x, z0 - z, x1 - x, z1 - z)) return false;
   }
   return true;
 }
+const zaunAn = (welt, x, y, z, r) => { const a = x + RX[r], c = z + RZ[r], b = welt.roh(a, y, c); return D.zaunAn(b, D.FORM[b] === D.F_BAU ? welt.zusatz(a, y, c) : -1, r); };
 // Zäune und Tore füllen ihre Zelle nur zum Teil: Pfosten in der Mitte, Latten zu den Nachbarn
 const Z0 = 0.375, Z1 = 0.625; let amZaun = false, zaunHoch = 1;   // amZaun: das letzte Hindernis war ein Zaun. zaunHoch: so hoch ist er für den, der sich gerade bewegt
 function zaunTrifft(welt, x, y, z, q, x0, z0, x1, z1) {
   const inX = x1 > Z0 && x0 < Z1, inZ = z1 > Z0 && z0 < Z1;
   if (q === D.TOR_X) return inZ && x1 >= 0 && x0 <= 1; if (q === D.TOR_Z) return inX && z1 >= 0 && z0 <= 1;
   if (inX && inZ) return true;
-  if (inZ && ((x1 > Z1 && x0 <= 1 && D.ZAUNHALT[welt.roh(x + 1, y, z)]) || (x0 < Z0 && x1 >= 0 && D.ZAUNHALT[welt.roh(x - 1, y, z)]))) return true;
-  return inX && ((z1 > Z1 && z0 <= 1 && D.ZAUNHALT[welt.roh(x, y, z + 1)] === 1) || (z0 < Z0 && z1 >= 0 && D.ZAUNHALT[welt.roh(x, y, z - 1)] === 1));
+  if (inZ && ((x1 > Z1 && x0 <= 1 && zaunAn(welt, x, y, z, 3)) || (x0 < Z0 && x1 >= 0 && zaunAn(welt, x, y, z, 1)))) return true;
+  return inX && ((z1 > Z1 && z0 <= 1 && zaunAn(welt, x, y, z, 2)) || (z0 < Z0 && z1 >= 0 && zaunAn(welt, x, y, z, 0)));
 }
 // Höchste Oberseite unter den Füßen, auf der der Körper beim Fallen nach n landet
 function landung(welt, k, n) {
@@ -107,10 +117,11 @@ function bewegt(welt, k, dt) {
 
 // Sichtbarer Kasten der Fackel in Blockkoordinaten, je Lage
 const FK = [[0.4, 0, 0.4, 0.2, 0.63, 0.2], [0, 0.18, 0.38, 0.33, 0.64, 0.24], [0.67, 0.18, 0.38, 0.33, 0.64, 0.24], [0.38, 0.18, 0, 0.24, 0.64, 0.33], [0.38, 0.18, 0.67, 0.24, 0.64, 0.33]];
-export function lageBei(welt, x, y, z) { return fackelLage(welt.roh(x, y - 1, z), welt.roh(x + 1, y, z), welt.roh(x - 1, y, z), welt.roh(x, y, z + 1), welt.roh(x, y, z - 1)); }
+export const traegtBei = (welt, x, y, z, r) => { const a = r < 0 ? x : x + RX[r], u = r < 0 ? y - 1 : y, c = r < 0 ? z : z + RZ[r]; return D.traegt(welt.roh(a, u, c), welt.zusatz(a, u, c), r); };
+export function lageBei(welt, x, y, z) { return fackelLage(r => traegtBei(welt, x, y, z, r)); }
 const FORMKASTEN = [null, null, [0, 0, 0, 1, D.BETTHOEHE, 1], [0.15, 0, 0.15, 0.7, 0.7, 0.7], null, [0.06, -0.06, 0.06, 0.88, 0.1, 0.88], [0, 0, 0, 1, 1 / 16, 1], [0.12, 0, 0.12, 0.76, 0.5, 0.76], [0.15, 0.1, 0.15, 0.7, 0.9, 0.7]], FELDHOCH = [0.35, 0.55, 0.85, 0.95];
 const zk = [0, 0, 0, 1, 1, 1], TK = [[0, 0.15, 0.4, 1, 0.85, 0.2], [0.4, 0.15, 0, 0.2, 0.85, 1]];
-function zaunkasten(welt, x, y, z) { const h = (a, c) => D.ZAUNHALT[welt.roh(x + a, y, z + c)]; zk[0] = h(-1, 0) ? 0 : Z0; zk[2] = h(0, -1) ? 0 : Z0; zk[3] = (h(1, 0) ? 1 : Z1) - zk[0]; zk[5] = (h(0, 1) ? 1 : Z1) - zk[2]; return zk; }
+function zaunkasten(welt, x, y, z) { const h = r => zaunAn(welt, x, y, z, r); zk[0] = h(1) ? 0 : Z0; zk[2] = h(0) ? 0 : Z0; zk[3] = (h(3) ? 1 : Z1) - zk[0]; zk[5] = (h(2) ? 1 : Z1) - zk[2]; return zk; }
 const fk = [0, 0, 0, 1, 1, 1];
 const HOCHKASTEN = [0.15, 0, 0.15, 0.7, 1, 0.7], LIANENKASTEN = [[0, 0, 0, 1, 1, 0.1], [0, 0, 0, 0.1, 1, 1], [0, 0, 0.9, 1, 1, 0.1], [0.9, 0, 0, 0.1, 1, 1]];
 const GANZ = [0, 0, 0, 1, 1, 1];

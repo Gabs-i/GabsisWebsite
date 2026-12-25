@@ -1,7 +1,7 @@
 // Symbole für Inventar und Schnellleiste: Blöcke als kleine Würfel, Gegenstände als gezeichnete Pixelbilder.
 import * as D from './daten.js';
 import { T } from './texturen.js';
-import { quaderVon } from './bauteile.js';
+import { quaderVon, MUSTERMAUER } from './bauteile.js';
 
 const G = 64, B = 32, SPALTEN = 10;
 // Grundfarbe und Flecken je Tier, Reihenfolge wie D.TIERNAMEN
@@ -122,6 +122,11 @@ const BILDER = {
   [D.ZAUN]: zaunbild(false), [D.ZAUNTOR]: zaunbild(true),
 };
 function this_blau(b, x, y) { const i = (y * B + x) * 3; return b.c[i + 2] > b.c[i] * 1.6; }
+// Farbstoff: ein Häufchen Pulver in einer Holzschale
+function farbtopf(b, f) {
+  b.kugel(16, 15, 9.6, 6.6, f).kugel(16, 10.4, 5.2, 4.4, f); b.kugel(16, 21.4, 12.4, 6.4, [146, 104, 66]); b.stab(4.4, 18.6, 27.6, 18.6, 1.6, 1.6, [176, 130, 86]);
+  b.misch((x, y) => y < 17 && fleck(x, y, 5) > 0.86 ? f.map(v => Math.min(255, v * 1.18 + 14)) : 0);
+}
 D.TIERNAMEN.forEach((_, i) => {
   BILDER[D.EI_AB + i] = b => {
     const [f, m] = EIFARBEN[i]; b.kugel(16, 18.6, 9.6, 9.8, f).kugel(16, 13.6, 7.8, 10.4, f, 0, 0.86);
@@ -131,6 +136,7 @@ D.TIERNAMEN.forEach((_, i) => {
 });
 function pixelbild(g, d) {
   const b = new Brett(); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (d.farbe !== undefined) { farbtopf(b, D.FARBEN[d.farbe][2]); b.zeichne(g); return; }
   if (d.werkzeug) { const { stufe, art } = d.werkzeug; if (art === D.SCHWERT) b.stab(5, 27, 12, 20, 1.7, 1.5, [104, 70, 44]).kugel(4.6, 27.4, 2.2, 2.2, STOFF[stufe].map(v => v * 0.9)); else stiel(b); const vorher = b.a.slice(); WERKZEUGE[art](b, STOFF[stufe]); if (art === D.SCHWERT) b.stab(8, 16.6, 15.4, 24, 1.5, 1.5, STOFF[stufe].map(v => v * 0.8)); maserung(b, stufe, vorher); }
   else BILDER[d.id](b);
   b.zeichne(g);
@@ -154,7 +160,7 @@ function quaderbild(g, tafeln, k, teil) {
     g.setTransform(u[0], u[1], v[0], v[1], o[0], o[1] + h); g.drawImage(tafeln[kachel], su, sv, bu, bv, 0, 0, bu, bv); if (dunkel) { g.fillStyle = `rgba(0,0,0,${dunkel})`; g.fillRect(0, 0, bu, bv); } g.setTransform(1, 0, 0, 1, 0, 0);
   };
   const s = 26 / T, q = 13 / T, w = 30 / T;
-  for (const [x0, y0, z0, x1, y1, z1] of quaderVon(D.zusatz(teil.stoff, teil.art, teil.art === D.TREPPE ? 1 : 0), () => -1)) {
+  for (const [x0, y0, z0, x1, y1, z1] of teil.art === D.MAUER ? MUSTERMAUER : quaderVon(D.zusatz(teil.stoff, teil.art, teil.art === D.TREPPE ? 1 : 0), () => -1)) {
     zeige(k[2], px(x0, y1, z1), [s, q], [0, w], (x1 - x0) * 2, (y1 - y0) * 2, x0 * 2, (16 - y1) * 2, 0.18);
     zeige(k[2], px(x1, y1, z1), [s, -q], [0, w], (z1 - z0) * 2, (y1 - y0) * 2, (16 - z1) * 2, (16 - y1) * 2, 0.36);
     zeige(k[0], px(x0, y1, z0), [s, q], [-s, q], (x1 - x0) * 2, (z1 - z0) * 2, x0 * 2, z0 * 2, 0);
@@ -169,6 +175,11 @@ export function baueSymbole(kacheln) {
   alle.forEach((d, i) => {
     g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = false;
     if (d.bau && d.bau.art === D.TUER) { const n = D.HOELZER[d.bau.stoff]; g.drawImage(tafeln[D.KACHEL[`tuer_${n}_oben`]], 17, 2, 30, 30); g.drawImage(tafeln[D.KACHEL[`tuer_${n}_unten`]], 17, 32, 30, 30); }
+    else if (d.bau && d.bau.art === D.SCHEIBE) { const k = D.BLOECKE[d.id].k; g.drawImage(tafeln[k[2]], 7, 4, 50, 56); }
+    else if (d.bau && d.bau.art === D.LEITER) {
+      const t = tafeln[D.BLOECKE[d.id].k[2]], st = (sx, sy, b, h, x, y, w, l, a) => { g.drawImage(t, sx, sy, b, h, x, y, w, l); g.fillStyle = `rgba(0,0,0,${a})`; g.fillRect(x + w - 2, y, 2, l); g.fillRect(x, y + l - 2, w, 2); g.fillStyle = 'rgba(255,240,210,.22)'; g.fillRect(x, y, w, 2); g.fillRect(x, y, 2, l); };
+      for (let j = 0; j < 4; j++) st(4, j * 8, 24, 4, 14, 8 + j * 14, 36, 7, 0.3); st(0, 0, 5, 32, 10, 2, 9, 60, 0.35); st(16, 0, 5, 32, 45, 2, 9, 60, 0.35);
+    }
     else if (d.bau) { if (d.bau.art === D.GANZ) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0); else quaderbild(g, tafeln, D.BLOECKE[d.id].k, d.bau); }
     else if (d.setzt) g.drawImage(tafeln[D.BYTEKACHEL[d.setzt]], 4, 4, 56, 56);
     else if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }

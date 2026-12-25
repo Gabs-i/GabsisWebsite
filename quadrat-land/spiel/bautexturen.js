@@ -1,5 +1,5 @@
 // Texturen für Türen, Falltüren und Ziegel aus heimischem Gestein. Baut auf den Kacheln der Bretter und Gesteine auf.
-import { HOELZER, ZIEGEL } from './daten.js';
+import { HOELZER, ZIEGEL, FARBEN } from './daten.js';
 
 const T = 32, EISEN = [[72, 74, 80], [92, 95, 101], [116, 120, 126]], GLAS = [[104, 140, 152], [126, 164, 174], [156, 192, 198]];
 // Bauweise der Tür je Holz: Sprossenfenster, ausgesägtes Herz (Almhütte), eiserne Bänder, zwei schmale Fenster
@@ -40,7 +40,14 @@ export function bauMaler(MALER) {
       k.hell(x, y, ton[r * 2 + s] * (iy === 0 || ix === 0 ? 1.13 : iy === 6 || ix === 14 ? 0.84 : 1));
     });
   };
+  // Buntes Glas: durchscheinende Füllung, kräftiger Rand, helle Schlieren. Der Rand allein ist die Schmalseite von Scheiben
+  const glas = (k, f) => k.alle((x, y) => {
+    const q = Math.max(Math.abs(x - 15.5), Math.abs(y - 15.5)), hell = v => f.map(c => Math.min(255, c * v + 22 * (v - 0.8)));
+    if (q > 14.6) k.px(x, y, hell(x + y < 31 ? 1.12 : 0.86), 238); else if (q > 13.6) k.px(x, y, hell(0.9), 190);
+    else { const s = x + y, st = (s >= 17 && s <= 19 && x > 4 && x < 14) || (s === 22 && x > 5 && x < 16) || (s >= 44 && s <= 45 && x > 18 && x < 27); k.px(x, y, st ? f.map(c => c * 0.55 + 112) : f, st ? 176 : 124); }
+  });
+  const rand = (k, f) => k.alle((x, y) => { k.px(x, y, f, 232); k.hell(x, y, 0.94 + k.r() * 0.1); });
   const GRUND = { basalt: 'basalt_oben', moos: 'steinziegel' }, MOOS = [[78, 104, 46], [94, 122, 54], [112, 142, 66]];
   const moos = k => { MALER.steinziegel(k); const n = k.rausch(5), m = k.rausch(11); k.alle((x, y) => { const v = n(x, y) * 0.7 + m(x, y) * 0.3 + ((y & 7) > 5 ? 0.09 : 0) + (k.r() - 0.5) * 0.1; if (v > 0.6) { k.px(x, y, MOOS[Math.min(2, k.r() * 3 | 0)]); k.hell(x, y, 0.92 + (v - 0.6) * 0.7); } else if (v > 0.56) k.hell(x, y, 0.8); }); };
-  return { ...Object.fromEntries(HOELZER.flatMap(h => [[`tuer_${h}_oben`, k => oben(k, h)], [`tuer_${h}_unten`, k => unten(k, h)], [`klappe_${h}`, k => klappe(k, h)]])), ...Object.fromEntries(ZIEGEL.map(z => ['ziegel_' + z, z === 'moos' ? moos : k => ziegel(k, GRUND[z] || z)])) };
+  return { glasrand: k => rand(k, [186, 212, 218]), ...Object.fromEntries(FARBEN.flatMap(([, n, f]) => [['glas_' + n, k => glas(k, f)], ['glasrand_' + n, k => rand(k, f)]])), ...Object.fromEntries(HOELZER.flatMap(h => [[`tuer_${h}_oben`, k => oben(k, h)], [`tuer_${h}_unten`, k => unten(k, h)], [`klappe_${h}`, k => klappe(k, h)]])), ...Object.fromEntries(ZIEGEL.map(z => ['ziegel_' + z, z === 'moos' ? moos : k => ziegel(k, GRUND[z] || z)])) };
 }

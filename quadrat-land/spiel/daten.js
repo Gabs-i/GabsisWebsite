@@ -45,11 +45,15 @@ export const STOCK = 64, KOHLE = 65, KUPFERBARREN = 66, EISENBARREN = 67, GOLDBA
 // Gegenstände ab 256 haben mit Blockbytes nichts zu tun
 export const WEIZENSAMEN = 256, WEIZEN = 257, BROT = 258, KAROTTE = 259, ERDAPFEL = 260, OFENERDAPFEL = 261, APFELSTRUDEL = 262, KAISERSCHMARRN = 263, HUEHNEREI = 264,
   FISCH_ROH = 265, FISCH_GEBRATEN = 269,            // je vier: Forelle, Lachs, Hecht, Karpfen
-  ANGEL = 273, BOOT = 274, SCHERE = 275, EIMER = 276, WASSEREIMER = 277, MILCHEIMER = 278, HONIG = 279, FELDHACKE_AB = 280, SETZLING_AB = 284;
+  ANGEL = 273, BOOT = 274, SCHERE = 275, EIMER = 276, WASSEREIMER = 277, MILCHEIMER = 278, HONIG = 279, FELDHACKE_AB = 280, SETZLING_AB = 284, FARBE_AB = 300;
 
 // Werkzeugarten
 export const HACKE = 0, AXT = 1, SCHAUFEL = 2, SCHWERT = 3, FELDHACKE = 4;
 
+// Farben für Glas: Name, Kürzel, Ton, Beiwort. Die Reihenfolge steht in Spielständen
+export const FARBEN = [['Weiß', 'weiss', [238, 240, 238], 'Weißes'], ['Hellgrau', 'hellgrau', [168, 172, 172], 'Hellgraues'], ['Grau', 'grau', [92, 97, 102], 'Graues'], ['Schwarz', 'schwarz', [34, 34, 40], 'Schwarzes'], ['Braun', 'braun', [122, 80, 48], 'Braunes'], ['Rot', 'rot', [176, 46, 42], 'Rotes'],
+  ['Orange', 'orange', [222, 124, 40], 'Oranges'], ['Gelb', 'gelb', [236, 198, 62], 'Gelbes'], ['Lindgrün', 'lindgruen', [140, 190, 62], 'Lindgrünes'], ['Grün', 'gruen', [66, 112, 48], 'Grünes'], ['Türkis', 'tuerkis', [36, 140, 142], 'Türkises'], ['Hellblau', 'hellblau', [98, 166, 214], 'Hellblaues'],
+  ['Blau', 'blau', [48, 72, 164], 'Blaues'], ['Violett', 'violett', [118, 62, 162], 'Violettes'], ['Magenta', 'magenta', [184, 70, 156], 'Magentafarbenes'], ['Rosa', 'rosa', [232, 146, 170], 'Rosafarbenes']];
 // Texturschichten; Reihenfolge = Schicht im Texture-Array
 export const KACHELN = ['gras_oben', 'gras_seite', 'erde', 'stein', 'sand', 'kies', 'lehm', 'schnee', 'eis',
   'wasser', 'kernfels', 'eiche_rinde', 'eiche_schnitt', 'eiche_laub', 'eiche_bretter', 'birke_rinde', 'birke_schnitt',
@@ -73,7 +77,8 @@ export const KACHELN = ['gras_oben', 'gras_seite', 'erde', 'stein', 'sand', 'kie
   'efeu', 'bartflechte', 'federgras', 'wollgras', 'segge', 'pestwurz', 'sauerklee', 'buschwindroeschen', 'alpenveilchen', 'knabenkraut', 'schluesselblume', 'herbstzeitlose', 'loewenzahn',
   'silberdistel', 'sumpfdotterblume', 'trollblume', 'wiesensalbei', 'kuhschelle', 'arnika', 'jungfichte', 'jungbuche', 'teichrose', 'wasserlinsen', 'pilz_stiel_hell',
   'acker', 'acker_nass', 'acker_seite', 'weizen0', 'weizen1', 'weizen2', 'weizen3', 'karotte0', 'karotte1', 'karotte2', 'karotte3', 'erdapfel0', 'erdapfel1', 'erdapfel2', 'erdapfel3', 'zaunholz', 'herz',
-  'jungeiche', 'jungbirke', 'junglaerche', 'jungzirbe', 'jungfoehre', 'jungahorn', 'jungtanne', 'funke', 'bootsholz', 'bootsrand', 'weiss', 'rot'];
+  'jungeiche', 'jungbirke', 'junglaerche', 'jungzirbe', 'jungfoehre', 'jungahorn', 'jungtanne', 'funke', 'bootsholz', 'bootsrand', 'weiss', 'rot',
+  ...FARBEN.map(f => 'glas_' + f[1]), 'glasrand', ...FARBEN.map(f => 'glasrand_' + f[1])];
 // Holzarten für Türen und Falltüren, Gesteine für Ziegel: die Kacheln heißen tuer_<n>_oben, tuer_<n>_unten, klappe_<n>, ziegel_<n>
 export const HOELZER = ['eiche', 'birke', 'tanne', 'fichte', 'buche', 'laerche', 'zirbe', 'foehre', 'weide', 'erle', 'ahorn'], ZIEGEL = ['moos', 'granit', 'diorit', 'andesit', 'tiefenschiefer', 'tuffstein', 'kalkstein', 'gneis', 'basalt', 'kalzit'];
 KACHELN.push(...HOELZER.flatMap(h => [`tuer_${h}_oben`, `tuer_${h}_unten`, `klappe_${h}`]), ...ZIEGEL.map(z => 'ziegel_' + z));
@@ -333,6 +338,13 @@ export const ERDIG = tab(b => b === GRAS || b === ERDE || b === MOOSBLOCK || b =
 export const HACKBAR = tab(b => ERDIG[b] && b !== ACKER && b !== MOOSBLOCK && b !== WURZELWERK && b !== SCHLAMM && b !== TORFMOOS);
 // begrünter Boden, von dem Tiere fressen
 export const WEIDE = tab(b => b === GRAS || b === MOOSBLOCK || b === TROCKENRASEN || b === ALMRASEN);
+// Gibt ein Block einer Fackel oder Leiter Halt? r: Richtung von ihr zum Block wie beim Bett, -1 = er liegt darunter. zus: sein Zusatz oder -1
+export function traegt(roh, zus, r) {
+  if (HALT[roh] === 1) return true; if (zus < 0) return r < 0 && roh === ZAUN; const art = artVon(zus);
+  return art === GANZ || (art === TREPPE && r >= 0 && (lageVon(zus) & 3) === (r + 2 & 3)) || (art === MAUER && r < 0);   // Treppen nur an der geschlossenen Rückseite
+}
+// Schließt ein Zaun in Richtung r an diesen Nachbarn an?
+export const zaunAn = (roh, zus, r) => ZAUNHALT[roh] === 1 || (zus >= 0 && (artVon(zus) === MAUER || traegt(roh, zus, r)));
 export const FACKEL_LICHT = 14;
 
 // Werkzeuge: Stufe 1 Holz, 2 Stein, 3 Eisen, 4 Kristall
@@ -389,27 +401,35 @@ for (let s = 1; s <= 4; s++) for (let art = 0; art < 5; art++) {
 export const TIERNAMEN = ['Hirsch', 'Hase', 'Wildschwein', 'Schaf', 'Kuh', 'Huhn', 'Fuchs', 'Dachs', 'Ente', 'Wolf', 'Bär', 'Specht', 'Spatz', 'Meise', 'Forelle', 'Lachs', 'Hecht', 'Karpfen', 'Gämse', 'Murmeltier', 'Steinbock', 'Eichhörnchen', 'Reiher', 'Biene', 'Fischotter', 'Reh', 'Steinadler', 'Storch', 'Frosch', 'Igel', 'Uhu', 'Auerhahn', 'Schmetterling'];
 TIERNAMEN.forEach((n, i) => ding(EI_AB + i, 'Spawn-Ei ' + n, { ei: i }));
 // Bauteile. Zusatz zu einem Bauteil-Byte: Stoff (Bits 0-5) | Art (6-8) | Lage (9-15). Die Nummern der Stoffe stehen in Spielständen: nur hinten anfügen
-export const TREPPE = 0, STUFE_ = 1, TUER = 2, KLAPPE = 3, GANZ = 4, BAU_AB = 320;
+export const TREPPE = 0, STUFE_ = 1, TUER = 2, KLAPPE = 3, GANZ = 4, MAUER = 5, SCHEIBE = 6, LEITER = 7, BAU_AB = 320, KLARGLAS = 43, BUNTGLAS = 44;   // Stoffe ab KLARGLAS sind Glas
 export const OBENHAELFTE = 4, AUF = 8, ANSCHLAG = 16;        // Lage: Bits 0-1 Richtung wie beim Bett, dazu obere Hälfte, offen, Anschlag rechts
 export const zusatz = (stoff, art, lage = 0) => stoff | art << 6 | lage << 9;
 export const stoffVon = z => z & 63, artVon = z => z >> 6 & 7, lageVon = z => z >> 9;
 export const bauDing = z => BAU_AB + (z & 511);             // Zusatz -> Gegenstand
-export const bauByte = art => art === GANZ ? BAU_VOLL : art === TUER || art === KLAPPE ? BAU_OFFEN : BAU_DICHT;
+export const istGlas = stoff => stoff >= KLARGLAS;
+export const bauByte = (art, stoff = 0) => art === GANZ ? istGlas(stoff) ? BAU_OFFEN : BAU_VOLL : art === TREPPE || art === STUFE_ ? BAU_DICHT : BAU_OFFEN;
 // [Wortstamm, Block aus diesem Stoff oder null, bei eigenen Ziegeln: Name, Kachel, Ausgangsblock]
 const holzStoff = [['Eichen', EICHENBRETTER], ['Birken', BIRKENBRETTER], ['Tannen', TANNENBRETTER], ['Fichten', FICHTENBRETTER], ['Buchen', BUCHEBRETTER], ['Lärchen', LAERCHEBRETTER], ['Zirben', ZIRBEBRETTER], ['Föhren', FOEHREBRETTER], ['Weiden', WEIDEBRETTER], ['Erlen', ERLEBRETTER], ['Ahorn', AHORNBRETTER]];
 export const STOFFE = [...holzStoff, null, null, null, null, null,
   ['Stein', STEIN], ['Bruchstein', BRUCHSTEIN], ['Moosbruchstein', MOOS_BRUCHSTEIN], ['Steinziegel', STEINZIEGEL], ['Lehmziegel', LEHMZIEGEL], ['Sandstein', SANDSTEIN], ['Granit', GRANIT], ['Diorit', DIORIT], ['Andesit', ANDESIT], ['Tiefenschiefer', TIEFENSCHIEFER], ['Tuffstein', TUFFSTEIN], ['Kalzit', KALZIT], ['Basalt', BASALT], ['Kalkstein', KALKSTEIN], ['Gneis', GNEIS], ['Flechtenfels', FLECHTENFELS], ['Algenstein', ALGENSTEIN],
   ['Moosziegel', null, 'Bemooste Steinziegel', 'moos', STEINZIEGEL], ['Granitziegel', null, 'Granitziegel', 'granit', GRANIT], ['Dioritziegel', null, 'Dioritziegel', 'diorit', DIORIT], ['Andesitziegel', null, 'Andesitziegel', 'andesit', ANDESIT], ['Schieferziegel', null, 'Tiefenschieferziegel', 'tiefenschiefer', TIEFENSCHIEFER], ['Tuffziegel', null, 'Tuffziegel', 'tuffstein', TUFFSTEIN],
-  ['Kalksteinziegel', null, 'Kalksteinziegel', 'kalkstein', KALKSTEIN], ['Gneisziegel', null, 'Gneisziegel', 'gneis', GNEIS], ['Basaltziegel', null, 'Basaltziegel', 'basalt', BASALT], ['Kalzitziegel', null, 'Kalzitziegel', 'kalzit', KALZIT]];
+  ['Kalksteinziegel', null, 'Kalksteinziegel', 'kalkstein', KALKSTEIN], ['Gneisziegel', null, 'Gneisziegel', 'gneis', GNEIS], ['Basaltziegel', null, 'Basaltziegel', 'basalt', BASALT], ['Kalzitziegel', null, 'Kalzitziegel', 'kalzit', KALZIT],
+  ['Glas', GLAS], ...FARBEN.map(f => [f[3] + ' Glas', null, f[3] + ' Glas', f[1], GLAS])];
 const bauteil = (stoff, art, name, k, vorlage) => { const id = BAU_AB + (stoff | art << 6); def[id] = { id, name, k, haerte: vorlage.haerte, art: vorlage.art, stufe: vorlage.stufe, klang: vorlage.klang, beute: id }; ding(id, name, { bau: { stoff, art } }); };
 STOFFE.forEach((s, i) => {
-  if (!s) return; const [stamm, block, name, kachel, aus] = s, v = def[block || aus], k = block ? v.k : a('ziegel_' + kachel).map(n => K[n]), vor = block ? v : { ...v, klang: 'ziegel', haerte: Math.max(1.5, v.haerte) };
+  if (!s) return;
+  if (istGlas(i)) {                                 // Glas: ganzer Block (nur bunt) und Scheibe; oben und unten zeigt die Scheibe ihren Rand
+    const f = i >= BUNTGLAS ? '_' + s[3] : ''; if (f) bauteil(i, GANZ, s[2], a('glas' + f).map(n => K[n]), def[GLAS]);
+    bauteil(i, SCHEIBE, f ? s[2].replace('es Glas', 'e Glasscheibe') : 'Glasscheibe', ['glasrand' + f, 'glasrand' + f, 'glas' + f].map(n => K[n]), def[GLAS]); return;
+  }
+  const [stamm, block, name, kachel, aus] = s, v = def[block || aus], k = block ? v.k : a('ziegel_' + kachel).map(n => K[n]), vor = block ? v : { ...v, klang: 'ziegel', haerte: Math.max(1.5, v.haerte) };
   if (!block) bauteil(i, GANZ, name, k, vor);
-  bauteil(i, TREPPE, stamm + 'treppe', k, vor); bauteil(i, STUFE_, stamm + 'stufe', k, vor);
-  if (i < HOELZER.length) { bauteil(i, TUER, stamm + 'tür', k, vor); bauteil(i, KLAPPE, stamm + 'falltür', a('klappe_' + HOELZER[i]).map(n => K[n]), vor); }
+  bauteil(i, TREPPE, stamm + 'treppe', k, vor); bauteil(i, STUFE_, stamm + 'stufe', k, vor); if (i >= HOELZER.length) bauteil(i, MAUER, stamm + 'mauer', k, vor);
+  if (i < HOELZER.length) { bauteil(i, TUER, stamm + 'tür', k, vor); bauteil(i, KLAPPE, stamm + 'falltür', a('klappe_' + HOELZER[i]).map(n => K[n]), vor); bauteil(i, LEITER, stamm + 'leiter', k, { ...vor, haerte: 0.6 }); }
 });
-export const STOFFKACHEL = STOFFE.map((s, i) => s ? def[BAU_AB + i].k : null), VOLLKACHEL = STOFFKACHEL.map(k => k ? k[2] : 0);
+export const STOFFKACHEL = STOFFE.map((s, i) => !s ? null : istGlas(i) ? def[BAU_AB + (i | SCHEIBE << 6)].k : def[BAU_AB + i].k), VOLLKACHEL = STOFFKACHEL.map(k => k ? k[2] : 0);
 export const stoffblock = stoff => STOFFE[stoff][1] || BAU_AB + (stoff | GANZ << 6);   // Gegenstand des ganzen Blocks
+FARBEN.forEach((f, i) => ding(FARBE_AB + i, 'Farbstoff ' + f[0], { farbe: i }));
 const alleTeile = (art, von, bis) => STOFFE.flatMap((s, i) => s && i >= von && i < bis && def[BAU_AB + (i | art << 6)] ? [BAU_AB + (i | art << 6)] : []);
 
 // Reihenfolge der Auswahl und beim Aufräumen: Böden, Gestein, Erze, Bäume, Pflanzen, Baustoffe, Einrichtung, Werkzeug, Material, Essen, Tiere
@@ -422,10 +442,10 @@ const FOLGE = [
   GRAS_NIEDRIG, GRAS_HOCH, FEDERGRAS, WOLLGRAS, SEGGE, FARN, ADLERFARN, PESTWURZ, BRENNNESSEL, HEIDELBEERE, PREISELBEERE, HIMBEERE, BROMBEERE, ALMRAUSCH, HEIDEKRAUT, SCHILF, ROHRKOLBEN, SEEGRAS_NIEDRIG, SEEGRAS_HOCH, SEEROSE, TEICHROSE, WASSERLINSEN,
   MARGERITE, KORNBLUME, KLATSCHMOHN, LOEWENZAHN, WIESENSALBEI, SCHLUESSELBLUME, KNABENKRAUT, TROLLBLUME, SUMPFDOTTERBLUME, HERBSTZEITLOSE, SCHNEEGLOECKCHEN, MAERZENBECHER, LEBERBLUEMCHEN, BUSCHWINDROESCHEN, ALPENVEILCHEN, BAERLAUCH, SAUERKLEE, GLOCKENBLUME_PFIRSICH, GLOCKENBLUME_RUND, KUHSCHELLE, EDELWEISS, ENZIAN, ARNIKA, SILBERDISTEL,
   STEINPILZ, EIERSCHWAMMERL, PARASOL, FLIEGENPILZ, BAUMPILZ, PILZ_BRAUN, PILZ_ROT, EFEU, LIANE, BARTFLECHTE, MOOSTEPPICH, LAUBDECKE, ZWEIGE, STEINCHEN, KUERBIS, MELONE,
-  FICHTENBRETTER, TANNENBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, BUCHEBRETTER, EICHENBRETTER, BIRKENBRETTER, AHORNBRETTER, ERLEBRETTER, WEIDEBRETTER, BRUCHSTEIN, MOOS_BRUCHSTEIN, STEINZIEGEL, ...alleTeile(GANZ, 0, 64), LEHMZIEGEL, SANDSTEIN, GLAS, KUPFERBLOCK, EISENBLOCK, GOLDBLOCK, ...alleTeile(TREPPE, 0, 16), ...alleTeile(TREPPE, 16, 64), ...alleTeile(STUFE_, 0, 16), ...alleTeile(STUFE_, 16, 64), ...alleTeile(TUER, 0, 16), ...alleTeile(KLAPPE, 0, 16),
+  FICHTENBRETTER, TANNENBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, BUCHEBRETTER, EICHENBRETTER, BIRKENBRETTER, AHORNBRETTER, ERLEBRETTER, WEIDEBRETTER, BRUCHSTEIN, MOOS_BRUCHSTEIN, STEINZIEGEL, ...alleTeile(GANZ, 0, KLARGLAS), LEHMZIEGEL, SANDSTEIN, KUPFERBLOCK, EISENBLOCK, GOLDBLOCK, GLAS, ...alleTeile(GANZ, KLARGLAS, 64), ...alleTeile(SCHEIBE, 0, 64), ...alleTeile(TREPPE, 0, 16), ...alleTeile(TREPPE, 16, 64), ...alleTeile(STUFE_, 0, 16), ...alleTeile(STUFE_, 16, 64), ...alleTeile(MAUER, 0, 64), ...alleTeile(TUER, 0, 16), ...alleTeile(KLAPPE, 0, 16), ...alleTeile(LEITER, 0, 16),
   WERKBANK, OFEN, TRUHE, BETT, FACKEL, ZAUN, ZAUNTOR, BIENENSTOCK, BOOT,
   ...[HACKE, AXT, SCHAUFEL, FELDHACKE, SCHWERT].flatMap(art => [1, 2, 3, 4].map(st => werkzeug(st, art))), ANGEL, SCHERE, EIMER, WASSEREIMER, MILCHEIMER,
-  STOCK, KOHLE, KUPFERBARREN, EISENBARREN, GOLDBARREN, WOLLE, WEIZENSAMEN, WEIZEN, HUEHNEREI,
+  STOCK, KOHLE, KUPFERBARREN, EISENBARREN, GOLDBARREN, WOLLE, ...FARBEN.map((_, i) => FARBE_AB + i), WEIZENSAMEN, WEIZEN, HUEHNEREI,
   APFEL, HEIDELBEEREN, PREISELBEEREN, HIMBEEREN, BROMBEEREN, KAROTTE, ERDAPFEL, OFENERDAPFEL, BROT, HONIG, APFELSTRUDEL, KAISERSCHMARRN, FLEISCH_ROH, FLEISCH_GEBRATEN, FISCH_ROH, FISCH_GEBRATEN, FISCH_ROH + 1, FISCH_GEBRATEN + 1, FISCH_ROH + 2, FISCH_GEBRATEN + 2, FISCH_ROH + 3, FISCH_GEBRATEN + 3];
 export const PLATZ = []; FOLGE.forEach((id, i) => { PLATZ[id] = i; });
 const platzVon = id => PLATZ[id] ?? 10000 + id;
@@ -442,9 +462,13 @@ export const reiterVon = id => { const i = IM_REITER.findIndex(f => f(id)); retu
 const BRETTER = [EICHENBRETTER, BIRKENBRETTER, TANNENBRETTER, FICHTENBRETTER, BUCHEBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, WEIDEBRETTER, ERLEBRETTER, AHORNBRETTER];
 // Gestein, aus dem sich Werkzeug und Öfen bauen lassen
 const FELS = [BRUCHSTEIN, KALKSTEIN, GNEIS, GRANIT, DIORIT, ANDESIT, TIEFENSCHIEFER, TUFFSTEIN, BASALT, FLECHTENFELS];
-const SAMMELNAME = new Map([[EICHENBRETTER, 'Bretter'], [TOTHOLZ, 'Totholz'], [BRUCHSTEIN, 'Gestein aller Art']]);
+const SAMMELNAME = new Map([[EICHENBRETTER, 'Bretter'], [TOTHOLZ, 'Totholz'], [BRUCHSTEIN, 'Gestein aller Art'], [GLAS, 'Glas'], [BAU_AB + (KLARGLAS | SCHEIBE << 6), 'Glasscheiben']]);
+// Blumen und Kräuter, aus denen die Farbstoffe kommen; alles Übrige wird gemischt
+const FARBQUELLE = [[MARGERITE, SCHNEEGLOECKCHEN, MAERZENBECHER, EDELWEISS, BUSCHWINDROESCHEN, BAERLAUCH, SAUERKLEE, SILBERDISTEL], null, null, [KOHLE], [ROHRKOLBEN], [KLATSCHMOHN], [ARNIKA], [LOEWENZAHN, SCHLUESSELBLUME, SUMPFDOTTERBLUME, TROLLBLUME], [FARN], [BRENNNESSEL], null,
+  [LEBERBLUEMCHEN, GLOCKENBLUME_PFIRSICH, GLOCKENBLUME_RUND], [KORNBLUME, ENZIAN], [WIESENSALBEI, HERBSTZEITLOSE, KUHSCHELLE], [KNABENKRAUT, HEIDEKRAUT], [ALPENVEILCHEN, ALMRAUSCH]];
+const MISCHUNG = [[1, 0, 2], [1, 0, 0, 3], [2, 0, 3], [4, 3, 6], [6, 5, 7], [8, 0, 9], [9, 7, 12], [10, 9, 12], [11, 0, 12], [13, 5, 12], [14, 13, 15], [15, 0, 5]];   // Ergebnis, dann die Zutaten
 export const REZEPTE = [];
-export const GRUPPEN = ['Bauen', 'Einrichtung', 'Werkzeuge', 'Essen', 'Türen', 'Treppen', 'Stufen'];
+export const GRUPPEN = ['Bauen', 'Einrichtung', 'Werkzeuge', 'Essen', 'Türen und Leitern', 'Treppen', 'Stufen', 'Mauern', 'Glas', 'Farbstoffe'];
 let gruppe = 0;
 function rezept(id, anzahl, muster, zeichen, formlos = false) {
   const b = Math.max(...muster.map(z => z.length)), h = muster.length, felder = [], zutaten = [];
@@ -468,7 +492,7 @@ rezept(STOCK, 6, ['A'], { A: [TOTHOLZ, MOOSSTAMM] });
 rezept(STEINZIEGEL, 4, ['AA', 'AA'], { A: STEIN });
 rezept(SANDSTEIN, 1, ['AA', 'AA'], { A: SAND });
 rezept(MOOS_BRUCHSTEIN, 1, ['AB'], { A: BRUCHSTEIN, B: MOOSBLOCK }, true);
-STOFFE.forEach((s, i) => { if (s && !s[1]) { const id = stoffblock(i); if (s[3] === 'moos') rezept(id, 1, ['AB'], { A: STEINZIEGEL, B: MOOSBLOCK }, true); else rezept(id, 4, ['AA', 'AA'], { A: s[4] }); } });
+STOFFE.forEach((s, i) => { if (s && !s[1] && !istGlas(i)) { const id = stoffblock(i); if (s[3] === 'moos') rezept(id, 1, ['AB'], { A: STEINZIEGEL, B: MOOSBLOCK }, true); else rezept(id, 4, ['AA', 'AA'], { A: s[4] }); } });
 rezept(KUPFERBLOCK, 1, ['AAA', 'AAA', 'AAA'], { A: KUPFERBARREN });
 rezept(EISENBLOCK, 1, ['AAA', 'AAA', 'AAA'], { A: EISENBARREN });
 rezept(GOLDBLOCK, 1, ['AAA', 'AAA', 'AAA'], { A: GOLDBARREN });
@@ -500,15 +524,26 @@ rezept(KAISERSCHMARRN, 1, ['EME', 'WPW'], { E: HUEHNEREI, M: MILCHEIMER, W: WEIZ
 
 gruppe = 4; STOFFE.slice(0, HOELZER.length).forEach((s, i) => { rezept(BAU_AB + (i | TUER << 6), 3, ['AA', 'AA', 'AA'], { A: s[1] }); });
 STOFFE.slice(0, HOELZER.length).forEach((s, i) => { rezept(BAU_AB + (i | KLAPPE << 6), 2, ['AAA', 'AAA'], { A: s[1] }); });
-gruppe = 5; STOFFE.forEach((s, i) => { if (s) rezept(BAU_AB + (i | TREPPE << 6), 4, ['A..', 'AA.', 'AAA'], { A: stoffblock(i) }); });
-gruppe = 6; STOFFE.forEach((s, i) => { if (s) rezept(BAU_AB + (i | STUFE_ << 6), 6, ['AAA'], { A: stoffblock(i) }); });
+STOFFE.slice(0, HOELZER.length).forEach((s, i) => { rezept(BAU_AB + (i | LEITER << 6), 4, ['S.S', 'SAS', 'S.S'], { S: STOCK, A: s[1] }); });
+gruppe = 7; STOFFE.forEach((s, i) => { if (s && def[BAU_AB + (i | MAUER << 6)]) rezept(BAU_AB + (i | MAUER << 6), 6, ['AAA', 'AAA'], { A: stoffblock(i) }); });
+gruppe = 8; {
+  const bunt = [GLAS, ...FARBEN.map((_, i) => stoffblock(BUNTGLAS + i))], scheibe = i => BAU_AB + (KLARGLAS + i | SCHEIBE << 6);
+  bunt.forEach((g, i) => rezept(scheibe(i), 16, ['AAA', 'AAA'], { A: g }));
+  FARBEN.forEach((_, i) => rezept(bunt[i + 1], 8, ['AAA', 'AFA', 'AAA'], { A: bunt.filter((_, j) => j !== i + 1), F: FARBE_AB + i }));
+  FARBEN.forEach((_, i) => rezept(scheibe(i + 1), 8, ['AAA', 'AFA', 'AAA'], { A: bunt.map((_, j) => scheibe(j)).filter((_, j) => j !== i + 1), F: FARBE_AB + i }));
+}
+gruppe = 9;
+FARBQUELLE.forEach((q, i) => { if (q) for (const b of q) rezept(FARBE_AB + i, 1, ['A'], { A: b }); });
+for (const [aus, ...teile] of MISCHUNG) { const z = {}; let m = ''; teile.forEach(t => { const b = 'ABCDEFGHIJKLMNOP'[t]; m += b; z[b] = FARBE_AB + t; }); rezept(FARBE_AB + aus, teile.length, m.length > 2 ? [m.slice(0, 2), m.slice(2)] : [m], z, true); }
+gruppe = 5; STOFFE.forEach((s, i) => { if (s && !istGlas(i)) rezept(BAU_AB + (i | TREPPE << 6), 4, ['A..', 'AA.', 'AAA'], { A: stoffblock(i) }); });
+gruppe = 6; STOFFE.forEach((s, i) => { if (s && !istGlas(i)) rezept(BAU_AB + (i | STUFE_ << 6), 6, ['AAA'], { A: stoffblock(i) }); });
 
 // Ofen
 export const SCHMELZEN = new Map([[KUPFERERZ, KUPFERBARREN], [EISENERZ, EISENBARREN], [GOLDERZ, GOLDBARREN],
   [FLEISCH_ROH, FLEISCH_GEBRATEN], [SAND, GLAS], [LEHM, LEHMZIEGEL], [BRUCHSTEIN, STEIN], [ERDAPFEL, OFENERDAPFEL],
   ...FISCHNAMEN.map((_, i) => [FISCH_ROH + i, FISCH_GEBRATEN + i]), ...HOLZARTEN.map(h => [h, KOHLE])]);   // aus Stämmen wird Holzkohle
 export const SCHMELZZEIT = 8;                                 // Sekunden je Stück
-export const BRENNSTOFF = new Map([[KRISTALLERZ, 320], [KOHLE, 64], [TORF, 24], ...HOLZARTEN.map(h => [h, 16]), ...BRETTER.map(b => [b, 12]), ...HOELZER.flatMap((_, i) => [[TREPPE, 12], [STUFE_, 6], [TUER, 8], [KLAPPE, 12]].map(([art, s]) => [BAU_AB + (i | art << 6), s])), [ZAUN, 8], [ZWEIGE, 4], [STOCK, 4]]); // Brenndauer in Sekunden
+export const BRENNSTOFF = new Map([[KRISTALLERZ, 320], [KOHLE, 64], [TORF, 24], ...HOLZARTEN.map(h => [h, 16]), ...BRETTER.map(b => [b, 12]), ...HOELZER.flatMap((_, i) => [[TREPPE, 12], [STUFE_, 6], [TUER, 8], [KLAPPE, 12], [LEITER, 6]].map(([art, s]) => [BAU_AB + (i | art << 6), s])), [ZAUN, 8], [ZWEIGE, 4], [STOCK, 4]]); // Brenndauer in Sekunden
 
 // Womit beim Essen gekrümelt wird und was dabei knackt
 const kr = (ids, ...k) => ids.map(i => [i, k]);

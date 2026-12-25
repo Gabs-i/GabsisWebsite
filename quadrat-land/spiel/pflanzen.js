@@ -1,6 +1,6 @@
 // Halt von Fackeln und Pflanzen: wo sie gesetzt werden dürfen und wann sie abfallen.
 import * as D from './daten.js';
-import { lageBei } from './physik.js';
+import { lageBei, traegtBei } from './physik.js';
 
 export const LX = [0, -1, 0, 1], LZ = [-1, 0, 1, 0];         // Richtung der Wand einer Liane
 // Hat der Block mit dem Byte b an dieser Stelle Halt?
@@ -11,9 +11,9 @@ export function haelt(welt, x, y, z, b) {
     case D.F_LIANE: return D.HALT[welt.roh(x + LX[D.WANDSEITE[b]], y, z + LZ[D.WANDSEITE[b]])] === 1 || welt.roh(x, y + 1, z) === b;
     case D.F_HAENGT: { const o = welt.roh(x, y + 1, z); return D.HALT[o] === 1 || o === b; }
     case D.F_QUADER: return art === D.BAUMPILZ ? D.HALT[welt.roh(x + LX[D.WANDSEITE[b]], y, z + LZ[D.WANDSEITE[b]])] === 1 : D.HALT[unten] === 1;
-    case D.F_BAU: {                                  // Türen brauchen Boden und ihre andere Hälfte
-      const s = welt.zusatz(x, y, z); if (s < 0 || D.artVon(s) !== D.TUER) return true; const oben = D.lageVon(s) & D.OBENHAELFTE, n = welt.zusatz(x, y + (oben ? -1 : 1), z);
-      return n >= 0 && (n & 511) === (s & 511) && (oben !== 0 || (D.FEST[unten] === 1 && unten !== D.BAU_OFFEN));
+    case D.F_BAU: {                                  // Leitern brauchen eine Wand, Türen Boden und ihre andere Hälfte
+      const s = welt.zusatz(x, y, z); if (s >= 0 && D.artVon(s) === D.LEITER) return traegtBei(welt, x, y, z, D.lageVon(s) & 3); if (s < 0 || D.artVon(s) !== D.TUER) return true; const oben = D.lageVon(s) & D.OBENHAELFTE, n = welt.zusatz(x, y + (oben ? -1 : 1), z);
+      return n >= 0 && (n & 511) === (s & 511) && (oben !== 0 || (D.FEST[unten] === 1 && (unten !== D.BAU_OFFEN || D.artVon(welt.zusatz(x, y - 1, z)) === D.GANZ)));
     }
     case D.F_SEEROSE: return D.NASS[unten] === 1;
     case D.F_TEPPICH: return D.HALT[unten] === 1;

@@ -4,7 +4,7 @@ import { Grafik, STILE } from './grafik.js';
 import { Welt } from './welt.js';
 import { seedZahl, FASSUNG } from './welt-gen.js';
 import { neuerGenerator } from './landschaft.js';
-import { bewege, strahl, treffer, kasten, quader, lageBei, frei } from './physik.js';
+import { bewege, strahl, treffer, kasten, quader, lageBei, frei, nachbarn, traegtBei } from './physik.js';
 import { quaderVon, RX as BAUX, RZ as BAUZ } from './bauteile.js';
 import { Kreaturen, ARTEN, TUN, KINDZEIT } from './kreaturen.js';
 import { Klang } from './klang.js';
@@ -48,7 +48,7 @@ const taste = Object.create(null), an = aktion => taste[E.w.tasten[aktion]] === 
 
 const spieler = {
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, b: 0.3, h: 1.8, amBoden: false, stoss: false, gier: 0, nick: 0, leben: 20, hunger: 20, fliegt: false,
-  heil: 0, darben: 0, schritt: 0, nass: false, kopfNass: false, luft: 1, atem: 0, schwimmt: false, lage: 0, zug: 0, sprint: false, rot: 0, boot: null, tritt: 0.6, hub: 0,   // tritt: so hohe Stufen nimmt man im Gehen; hub: was die Augen dabei noch nachholen
+  heil: 0, darben: 0, schritt: 0, nass: false, kopfNass: false, luft: 1, atem: 0, schwimmt: false, lage: 0, zug: 0, sprint: false, rot: 0, boot: null, tritt: 0.6, hub: 0, klettert: 0,   // tritt: so hohe Stufen nimmt man im Gehen; hub: was die Augen dabei noch nachholen
   verletze(n, dx, dz) {
     if (kreativ || n <= 0 || this.leben <= 0) return;
     this.leben = Math.max(0, this.leben - n); this.vx += dx * 7; this.vz += dz * 7; if (dx || dz) this.vy = Math.max(this.vy, 4.5);
@@ -380,8 +380,14 @@ function bewegeSpieler(dt) {
       if (Math.random() < dt * (rennt ? 26 : 12)) { const h = 0.9 + Math.random() * 0.5, x = p.x + s * h + (Math.random() - 0.5) * 0.5, zz = p.z + c * h + (Math.random() - 0.5) * 0.5; if (!p.kopfNass) splitter.schaum(x, y, zz, li); else if (rennt) splitter.blase(x, p.y + 0.9, zz, li); }
     }
   } else {
-    const v = rennt ? 6.3 : 4.4, z = Math.min(1, dt * (p.amBoden ? 14 : 3.2));
+    const leiter = anLeiter(ix, Math.floor(p.y + 0.02), iz), v = leiter ? 2.6 : rennt ? 6.3 : 4.4, z = Math.min(1, dt * (p.amBoden || leiter ? 14 : 3.2));
     p.vx += (wx * v - p.vx) * z; p.vz += (wz * v - p.vz) * z;
+    if (leiter) {                                   // klettern: gegen die Leiter gehen oder springen steigt, Sinken hält fest, sonst rutscht man langsam
+      const y = p.y, steigt = hoch || (p.stoss && Math.hypot(vor, quer) > 0.1); p.vy = steigt ? 3.1 : runter ? 0 : Math.max(p.vy - SCHWERKRAFT * dt, -3); if (p.amBoden && !steigt) p.vy = -1;
+      bewege(welt, p, dt); if (steigt && p.vy > 0 && !anLeiter(ix, Math.floor(p.y + 0.02), iz) && !hoch) p.vy = 2.2;
+      p.klettert += Math.abs(p.y - y); if (p.klettert > 0.75) { p.klettert = 0; klang.stoff('schritt', 'holz', p.x, p.y, p.z, 0.4); }
+      if (!kreativ) p.hunger = Math.max(0, p.hunger - dt * grad.hunger * 0.022); return;
+    }
     if (hoch && p.amBoden) p.vy = 8.5;
     p.vy -= SCHWERKRAFT * dt / 2; const fall = p.vy; bewege(welt, p, dt); if (p.amBoden && fall < -15.5) aufprall(p, fall); p.vy = Math.max(-50, p.vy - SCHWERKRAFT * dt / 2);
   }
@@ -394,6 +400,7 @@ function bewegeSpieler(dt) {
     p.hunger = Math.max(0, p.hunger - dt * grad.hunger * (0.018 + (v > 0.6 ? 0.008 : 0) + (rennt && v > 4.5 ? 0.04 : 0)));
   }
 }
+const anLeiter = (x, y, z) => { if (welt.roh(x, y, z) !== D.BAU_OFFEN) return false; const s = welt.zusatz(x, y, z); return s >= 0 && D.artVon(s) === D.LEITER; };
 // Ein tiefer Sturz tut weh: ab gut vier Blöcken, auf Laub, Moos und Schnee nur halb so sehr, auf Friedlich nie
 function aufprall(p, fall) {
   const b = welt.block(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z)), weich = D.LAUB[b] || b === D.MOOSBLOCK || b === D.SCHNEE || D.istBett(b) || b === D.TORFMOOS || b === D.LAUBBODEN, h = fall * fall / (2 * SCHWERKRAFT);
@@ -668,6 +675,7 @@ function benutzen(neu) {
 }
 // Tür oder Falltür auf und zu; bei einer Doppeltür gehen beide Flügel mit
 function klappe(x, y, z, zus) {
+  if (D.artVon(zus) === D.TUER && D.lageVon(zus) & D.AUF && [y, D.lageVon(zus) & D.OBENHAELFTE ? y - 1 : y + 1].some(u => kreaturen.imWeg(x, u, z))) { melde('Die Tür ist versperrt'); return; }
   const neu = zus ^ D.AUF << 9, art = D.artVon(zus), l = D.lageVon(zus), stell = (a, u, c, s) => welt.setze(a, u, c, D.BAU_OFFEN | s << 8); stell(x, y, z, neu);
   if (art === D.TUER) {
     const u = l & D.OBENHAELFTE ? y - 1 : y + 1, w = welt.zusatz(x, u, z); if (w >= 0 && (w & 511) === (zus & 511)) stell(x, u, z, w ^ D.AUF << 9);
@@ -676,10 +684,10 @@ function klappe(x, y, z, zus) {
   }
   const auf = (l & D.AUF) === 0; geaendert = true; klang.bei('tor', x + 0.5, y + 0.5, z + 0.5, 0.7, 'bloecke', (auf ? 1.05 : 0.85) * (art === D.TUER ? 0.9 : 1.1)); figur.schlag(0.24); setzPause = 0.24;
 }
-// Treppe, Stufe, Tür, Falltür oder Ziegel setzen
+// Ein Bauteil setzen: Treppe, Stufe, Tür, Falltür, Mauer, Scheibe, Leiter, Ziegel, buntes Glas
 function setzeBauteil(t, id, { stoff, art }) {
   if (!t.da || (t.nx === 0 && t.ny === 0 && t.nz === 0)) return;
-  const p = spieler, blick = Math.round(p.gier / (Math.PI / 2)) & 3, byte = D.bauByte(art), fertig = (x, y, z) => { geaendert = true; stuetze(x, y, z); zaehle('gesetzt', id, 1); if (!kreativ) inv.setze(wahl, id, inv.n[wahl] - 1); klang.stoff('setz', D.BLOECKE[id].klang, x + 0.5, y + 0.5, z + 0.5, 0.7); setzPause = 0.24; figur.schlag(0.24); };
+  const p = spieler, blick = Math.round(p.gier / (Math.PI / 2)) & 3, byte = D.bauByte(art, stoff), fertig = (x, y, z) => { geaendert = true; stuetze(x, y, z); zaehle('gesetzt', id, 1); if (!kreativ) inv.setze(wahl, id, inv.n[wahl] - 1); klang.stoff('setz', D.BLOECKE[id].klang, x + 0.5, y + 0.5, z + 0.5, 0.7); setzPause = 0.24; figur.schlag(0.24); };
   const imWeg = (x, y, z, q) => kreaturen.imWeg(x, y, z) || q.some(k => p.x + p.b > x + k[0] / 16 && p.x - p.b < x + k[3] / 16 && p.z + p.b > z + k[2] / 16 && p.z - p.b < z + k[5] / 16 && p.y + p.h > y + k[1] / 16 && p.y < y + k[4] / 16);
   // zwei gleiche Stufen in einem Feld werden zum ganzen Block
   const fuelle = (x, y, z, unten) => {
@@ -688,18 +696,25 @@ function setzeBauteil(t, id, { stoff, art }) {
     const b = D.STOFFE[stoff][1]; welt.setze(x, y, z, b === null ? D.BAU_VOLL | D.zusatz(stoff, D.GANZ) << 8 : b); fertig(x, y, z); return true;
   };
   if (t.ny !== 0 && fuelle(t.x, t.y, t.z, t.ny > 0)) return;
-  const weicht = D.WEICHT[t.roh] === 1, x = weicht ? t.x : t.x + t.nx, y = weicht ? t.y : t.y + t.ny, z = weicht ? t.z : t.z + t.nz; if (fuelle(x, y, z, null)) return;
+  let weicht = D.WEICHT[t.roh] === 1, x = weicht ? t.x : t.x + t.nx, y = weicht ? t.y : t.y + t.ny, z = weicht ? t.z : t.z + t.nz, sprosse = -1;
+  if (art === D.LEITER && anLeiter(t.x, t.y, t.z)) {   // Leiter auf Leiter verlängert sie: nach oben, sonst nach unten
+    const r = D.lageVon(welt.zusatz(t.x, t.y, t.z)) & 3, leer = u => welt.roh(t.x, u, t.z) === D.LUFT && traegtBei(welt, t.x, u, t.z, r); let o = t.y, u = t.y; while (anLeiter(t.x, o, t.z)) o++; while (anLeiter(t.x, u, t.z)) u--;
+    const ziel = leer(o) ? o : leer(u) ? u : -1; if (ziel < 0) return; x = t.x; y = ziel; z = t.z; weicht = false; sprosse = r;
+  } if (fuelle(x, y, z, null)) return;
   const da = welt.roh(x, y, z), frei = q => q === D.LUFT || D.WEICHT[q] === 1; if (y < 1 || y >= D.CH - 1 || !welt.bereit(x, z) || (!frei(da) && da !== D.WASSER)) return;
   const oben = weicht || t.ny > 0 ? 0 : t.ny < 0 ? D.OBENHAELFTE : t.hy > 0.5 ? D.OBENHAELFTE : 0; let lage = 0;
   if (art === D.TREPPE) lage = blick | oben; else if (art === D.STUFE_) lage = oben;
   else if (art === D.KLAPPE) { let r = blick; if (!weicht && (t.nx || t.nz)) for (let i = 0; i < 4; i++) if (BAUX[i] === -t.nx && BAUZ[i] === -t.nz) r = i; lage = r | oben; }
   else if (art === D.TUER) {
-    const u = welt.roh(x, y - 1, z), o = welt.roh(x, y + 1, z); if (!frei(o) && o !== D.WASSER) { melde('Hier ist zu wenig Platz für eine Tür'); return; } if (!D.FEST[u] || u === D.BAU_OFFEN) { melde('Eine Tür braucht festen Boden'); return; }
+    const u = welt.roh(x, y - 1, z), o = welt.roh(x, y + 1, z); if (!frei(o) && o !== D.WASSER) { melde('Hier ist zu wenig Platz für eine Tür'); return; } if (!D.FEST[u] || (u === D.BAU_OFFEN && D.artVon(welt.zusatz(x, y - 1, z)) !== D.GANZ)) { melde('Eine Tür braucht festen Boden'); return; }
     // Anschlag: neben einer Tür als zweiter Flügel, sonst an der Wand, sonst dort, wohin man gezeigt hat
     const l = blick + 1 & 3, r = blick + 3 & 3, tuer = d => { const n = welt.zusatz(x + BAUX[d], y, z + BAUZ[d]); return n >= 0 && D.artVon(n) === D.TUER && (D.lageVon(n) & 3) === blick; }, wand = d => D.HALT[welt.roh(x + BAUX[d], y, z + BAUZ[d])] + D.HALT[welt.roh(x + BAUX[d], y + 1, z + BAUZ[d])];
     const rechts = tuer(l) ? true : tuer(r) ? false : wand(l) !== wand(r) ? wand(r) > wand(l) : ((t.hx - 0.5) * BAUX[r] + (t.hz - 0.5) * BAUZ[r]) > 0.05; lage = blick | (rechts ? D.ANSCHLAG : 0);
   }
-  const zus = D.zusatz(stoff, art, lage); if (imWeg(x, y, z, quaderVon(zus, KEINBAU))) return;
+  else if (art === D.LEITER) {                      // an die angeklickte Wand, sonst an die nächste, die trägt
+    if (sprosse < 0) { const an = [0, 1, 2, 3].filter(r => traegtBei(welt, x, y, z, r)); if (!an.length) { melde('Eine Leiter braucht eine Wand'); return; } sprosse = an.find(r => BAUX[r] === -t.nx && BAUZ[r] === -t.nz && !weicht) ?? (an.includes(blick) ? blick : an[0]); } lage = sprosse;
+  }
+  const zus = D.zusatz(stoff, art, lage); if (imWeg(x, y, z, quaderVon(zus, nachbarn(welt, x, y, z)))) return;
   haelfteWeg(x, y, z, da); welt.setze(x, y, z, byte | zus << 8);
   if (art === D.TUER) { haelfteWeg(x, y + 1, z, welt.roh(x, y + 1, z)); welt.setze(x, y + 1, z, byte | (zus | D.OBENHAELFTE << 9) << 8); }
   fertig(x, y, z);
@@ -944,6 +959,6 @@ async function anfang() {
   kreaturen.herz = (x, y, z) => splitter.herz(x, y, z, 240); kreaturen.beiEi = w => wirf(D.HUEHNEREI, 1, w.x, w.y + 0.2, w.z); kreaturen.beiNachwuchs = (art, da) => { if (da) { akte.statistik.nachwuchs++; geaendert = true; } else melde('Für ein Jungtier ist kein Platz'); }; kreaturen.platsch = (x, y, z, wucht) => { splitter.platsch(x, y, z, 220, wucht); if (wucht > 0.25) klang.bei('platsch', x, y, z, 0.25, 'tiere', 1.5); }; kreaturen.blase = (x, y, z) => splitter.blase(x, y, z, 200); kreaturen.staub = (x, y, z) => { const b = welt.roh(Math.floor(x), Math.floor(y - 0.3), Math.floor(z)); if (D.FEST[b]) splitter.neu(x, y + 0.05, z, (Math.random() - 0.5) * 2, 1.2 + Math.random(), (Math.random() - 0.5) * 2, 0.5, 0.06, splitter.kachel(D.ART[b]), welt.lichtBei(Math.floor(x), Math.floor(y), Math.floor(z))); }; fenster = new Fenster(lage, klang); fenster.beiHerstellung = (id, n) => zaehle('hergestellt', id, n); fenster.beiRest = (id, n) => wirf(id, n, spieler.x, spieler.y + 1, spieler.z);
   for (let i = 0; i < 9; i++) { const f = new Fach(lage); $('leiste').append(f.e); leiste.push(f); }
   eingaben(); await menue();
-  if (__TEST__) window.T = { spieler, get fern() { return fernsicht; }, get welt() { return welt; }, get zustand() { return zustand; }, get inv() { return inv; }, kreaturen, grafik, fenster, D, treffer, behaelter: () => behaelter, zeit(v) { if (v !== undefined) zeit = v; return zeit; }, frei, sichern, klang, chat, ARTEN, TUN, get kreativ() { return kreativ; }, get nacht() { return nacht; }, get gen() { return gen; }, taste, E, beute, figur, hautfenster, abbau, splitter, wetter, get mausL() { return mausL; }, benutzen, brich, melde, setzbar, haelt, get ansicht() { return ansicht; }, akte: () => akte, wahl(v) { wahl = v; }, get natur() { return natur; }, musik, komponiere, Musik, get angel() { return angel; }, get boote() { return boote; }, einsteigen, aussteigen, mahl, maus(l, r) { mausL = l; mausNeu = r && !mausR; mausR = r; }, schritt };
+  if (__TEST__) window.T = { spieler, quader, get fern() { return fernsicht; }, get welt() { return welt; }, get zustand() { return zustand; }, get inv() { return inv; }, kreaturen, grafik, fenster, D, treffer, behaelter: () => behaelter, zeit(v) { if (v !== undefined) zeit = v; return zeit; }, frei, sichern, klang, chat, ARTEN, TUN, get kreativ() { return kreativ; }, get nacht() { return nacht; }, get gen() { return gen; }, taste, E, beute, figur, hautfenster, abbau, splitter, wetter, get mausL() { return mausL; }, benutzen, brich, melde, setzbar, haelt, get ansicht() { return ansicht; }, akte: () => akte, wahl(v) { wahl = v; }, get natur() { return natur; }, musik, komponiere, Musik, get angel() { return angel; }, get boote() { return boote; }, einsteigen, aussteigen, mahl, maus(l, r) { mausL = l; mausNeu = r && !mausR; mausR = r; }, schritt };
 }
 anfang().catch(fehler);

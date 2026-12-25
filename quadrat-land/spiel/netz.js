@@ -1,6 +1,6 @@
 // Licht und Greedy Meshing. Läuft im Worker, zustandslos: Eingabe sind 3x3 Chunks, Ausgabe das Netz des mittleren.
 import * as D from './daten.js';
-import { quaderVon, griff } from './bauteile.js';
+import { bildquader, griff } from './bauteile.js';
 
 const B = 48, SY = B * B, HY = D.CH + 2;           // Region mit je einer Randschicht unten und oben
 const reg = new Uint8Array(SY * HY), himmel = new Uint8Array(SY * HY), glut = new Uint8Array(SY * HY);
@@ -74,7 +74,8 @@ const EU = [-1, 1, 1, -1], EV = [-1, -1, 1, 1];
 const maske = new Uint32Array(6 * 16 * 256), belegt = new Uint16Array(6 * 16);
 // Bauteile dieses Auftrags: Stelle in der Region -> Zusatz
 const bau = new Map(); let bauHier = 0;
-const nachbarBau = (dx, dz) => { const n = bau.get(bauHier + dx + dz * B); return n === undefined ? -1 : n; };
+const nachbarBau = (dx, dz, dy = 0) => { const j = bauHier + dx + dz * B + dy * SY, n = bau.get(j); return n !== undefined ? n : D.FORM[reg[j]] >= D.F_ZAUN ? -3 : D.HALT[reg[j]] ? -2 : -1; };
+const bauBei = j => { const n = bau.get(j); return n === undefined ? -1 : n; };
 // Dichte Bauteile sind für das Licht zu, ihre offene Hälfte braucht aber welches: das hellste der Nachbarfelder, an die sie offen grenzt
 function bauLicht() {
   for (const [i, z] of bau) {
@@ -232,17 +233,21 @@ const FU = new Float32Array(4);                     // Gewichte der vier Ecken f
 function bauteil(x, y, z, i) {
   const zus = bau.get(i); if (zus === undefined) return; bauHier = i;
   const art = D.artVon(zus), lage = D.lageVon(zus), stoff = D.stoffVon(zus), k = art === D.TUER ? null : D.BLOECKE[D.bauDing(zus)].k, tuer = art === D.TUER ? D.KACHEL[`tuer_${D.HOELZER[stoff]}_${lage & 4 ? 'oben' : 'unten'}`] : 0;
-  for (const q of quaderVon(zus, nachbarBau)) bauquader(x, y, z, i, q, k, tuer, zus);
+  for (const q of bildquader(zus, nachbarBau)) bauquader(x, y, z, i, q, k, tuer, zus);
   if (art === D.TUER) { const g = griff(lage); if (g) kiste(x, y, z, himmel[i], glut[i], ...g, D.KACHEL.eisenblock); }
 }
-function bauquader(x, y, z, i, [x0, y0, z0, x1, y1, z1], k, tuer, zus) {
+function bauquader(x, y, z, i, [x0, y0, z0, x1, y1, z1, innen = 0], k, tuer, zus) {
+  const art = D.artVon(zus), glas = D.istGlas(D.stoffVon(zus)), duenn = art === D.SCHEIBE;
   for (let dir = 0; dir < 6; dir++) {
+    if (innen >> dir & 1) continue;
+    if (duenn && (dir === 1 && x1 - x0 === 2 || dir === 5 && z1 - z0 === 2)) continue;   // von einer Scheibe genügt eine Seite, man sieht sie von beiden
     const rand = dir === 0 ? x1 === 16 : dir === 1 ? x0 === 0 : dir === 2 ? y1 === 16 : dir === 3 ? y0 === 0 : dir === 4 ? z1 === 16 : z0 === 0, j = i + NACHBAR[dir], zu = D.DECKEND[reg[j]];
     if (rand) {
       if (zu) continue; const n = bau.get(j);
       if (n !== undefined && D.artVon(n) === D.STUFE_ && D.artVon(zus) === D.STUFE_ && dir !== 2 && dir !== 3 && (D.lageVon(n) & 4) === (D.lageVon(zus) & 4)) continue;   // Stufe an Stufe: Fuge verdeckt
+      if (glas && (duenn ? n !== undefined ? D.istGlas(D.stoffVon(n)) || (dir !== 2 && dir !== 3 && D.artVon(n) === D.MAUER) : reg[j] === D.GLAS : n !== undefined && (n & 511) === (zus & 511))) continue;   // Glas an Glas
     }
-    eckenBei(zu || reg[j] === D.BAU_DICHT ? i : j, dir); let o = platz(false); const kachel = wort(k ? dir === 2 ? k[0] : dir === 3 ? k[1] : k[2] : tuer);
+    eckenBei(zu || reg[j] === D.BAU_DICHT ? i : j, dir); let o = platz(glas); const feld = glas ? klar : opak, kachel = wort(k ? dir === 2 ? k[0] : dir === 3 ? k[1] : duenn && (dir < 2 ? x1 - x0 > 2 || z1 - z0 === 2 : z1 - z0 > 2 || x1 - x0 === 2) ? k[0] : k[2] : tuer);
     for (let e = 0; e < 4; e++) {
       const pu = e === 1 || e === 2, pv = e >= 2; let px, py, pz;
       switch (dir) {
@@ -257,8 +262,8 @@ function bauquader(x, y, z, i, [x0, y0, z0, x1, y1, z1], k, tuer, zus) {
       const u = (dir === 0 ? 16 - pz : dir === 1 ? pz : dir === 5 ? 16 - px : px) / 16, v = (dir === 2 ? 16 - pz : dir === 3 ? pz : py) / 16;
       FU[0] = (1 - u) * (1 - v); FU[1] = u * (1 - v); FU[2] = u * v; FU[3] = (1 - u) * v;
       const mitte = w => w[0] * FU[0] + w[1] * FU[1] + w[2] * FU[2] + w[3] * FU[3] + 0.5 | 0;
-      opak[o++] = x + (px >> 4) | z + (pz >> 4) << 5 | y + (py >> 4) << 10 | dir << 18 | mitte(eA) << 21 | mitte(eH) << 23 | mitte(eG) << 27;
-      opak[o++] = kachel | (px & 15) << 8 | (py & 15) << 12 | (pz & 15) << 16 | e << 20;
+      feld[o++] = x + (px >> 4) | z + (pz >> 4) << 5 | y + (py >> 4) << 10 | dir << 18 | mitte(eA) << 21 | mitte(eH) << 23 | mitte(eG) << 27;
+      feld[o++] = kachel | (px & 15) << 8 | (py & 15) << 12 | (pz & 15) << 16 | e << 20;
     }
   }
 }
@@ -266,9 +271,10 @@ function bauquader(x, y, z, i, [x0, y0, z0, x1, y1, z1], k, tuer, zus) {
 // Zaun: Pfosten, dazu Latten zu jedem Nachbarn, der Halt gibt. Tor: zwei Pfosten und zwei Flügel, offen nach hinten geschwenkt
 function zaun(x, y, z, i) {
   const h = himmel[i], g = glut[i], k = D.KACHEL.zaunholz; kiste(x, y, z, h, g, 6, 0, 6, 10, 16, 10, k);
+  const an = r => { const j = i + STUETZE[r]; return D.zaunAn(reg[j], bauBei(j), r); }, xp = an(3), xm = an(1), zp = an(2), zm = an(0);
   for (const u of [5, 11]) {
-    if (D.ZAUNHALT[reg[i + 1]]) kiste(x, y, z, h, g, 10, u, 7, 16, u + 3, 9, k); if (D.ZAUNHALT[reg[i - 1]]) kiste(x, y, z, h, g, 0, u, 7, 6, u + 3, 9, k);
-    if (D.ZAUNHALT[reg[i + B]]) kiste(x, y, z, h, g, 7, u, 10, 9, u + 3, 16, k); if (D.ZAUNHALT[reg[i - B]]) kiste(x, y, z, h, g, 7, u, 0, 9, u + 3, 6, k);
+    if (xp) kiste(x, y, z, h, g, 10, u, 7, 16, u + 3, 9, k); if (xm) kiste(x, y, z, h, g, 0, u, 7, 6, u + 3, 9, k);
+    if (zp) kiste(x, y, z, h, g, 7, u, 10, 9, u + 3, 16, k); if (zm) kiste(x, y, z, h, g, 7, u, 0, 9, u + 3, 6, k);
   }
 }
 const TOR_ZU = [[0, 3, 7, 2, 16, 9], [14, 3, 7, 16, 16, 9], [2, 5, 7, 14, 8, 9], [2, 11, 7, 14, 14, 9], [6, 8, 7, 10, 11, 9]], TOR_AUF = [[0, 3, 7, 2, 16, 9], [14, 3, 7, 16, 16, 9], ...[0, 14].flatMap(a => [[a, 5, 9, a + 2, 8, 15], [a, 11, 9, a + 2, 14, 15], [a, 5, 13, a + 2, 14, 15]])];
@@ -278,16 +284,11 @@ function tor(x, y, z, i, b) {
 }
 
 // Fackel: schmaler Quader, steht auf dem Boden oder lehnt an der ersten festen Wand
-export function fackelLage(unten, xp, xm, zp, zm) {
-  if (D.HALT[unten] || unten === D.ZAUN) return 0;
-  if (D.HALT[xm]) return 1;
-  if (D.HALT[xp]) return 2;
-  if (D.HALT[zm]) return 3;
-  if (D.HALT[zp]) return 4;
-  return -1;
-}
+// traegt(r): Halt in Richtung r wie beim Bett, -1 = Boden. Lage 0 steht, 1-4 hängt an -x, +x, -z, +z
+export function fackelLage(traegt) { return traegt(-1) ? 0 : traegt(1) ? 1 : traegt(3) ? 2 : traegt(0) ? 3 : traegt(2) ? 4 : -1; }
+const STUETZE = [-B, -1, B, 1]; let fackelHier = 0; const fackelHalt = r => { const j = r < 0 ? fackelHier - SY : fackelHier + STUETZE[r]; return D.traegt(reg[j], bauBei(j), r); };
 function fackel(x, y, z, i) {
-  const lage = fackelLage(reg[i - SY], reg[i + 1], reg[i - 1], reg[i + B], reg[i - B]);
+  fackelHier = i; const lage = fackelLage(fackelHalt);
   const h = himmel[i], g = 15, wand = lage > 0;
   const y0 = wand ? 3 : 0, y1 = y0 + 10;
   // Mittelpunkt unten und oben in 1/16

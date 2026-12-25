@@ -1,7 +1,7 @@
 // Verhalten der Tiere und Gegner. Jedes Tier hat Hunger, Durst und Müdigkeit und wählt danach, was es als Nächstes tut:
 // weiden, trinken, ruhen, schlafen, Ausschau halten, spielen, jagen, klettern. Herden halten zusammen, Junge folgen einem Elterntier, scheue Arten fliehen.
 import * as D from './daten.js';
-import { bewege, strahlKasten, frei } from './physik.js';
+import { bewege, strahlKasten, frei, durchgang } from './physik.js';
 import { modelle, ARTEN, TAG, NACHT, GRAST, WUEHLT, HASE, FUCHS, ENTE, WOLF, BAER, SPECHT, FORELLE, HECHT, MURMELTIER, STEINBOCK, HOERNCHEN, REIHER, BIENE, OTTER, HIRSCH, HUHN, WILDSCHWEIN, ADLER, STORCH, FROSCH, FALTER, SCHAF } from './modelle.js';
 import { FELL } from './texturen.js';
 import { hash, zufall as fest, WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE, MOOR, WEITE, HUEGEL, ALPEN, GLETSCHER, FICHTENWALD, SEICHT, BUCHENWALD, MISCHWALD, AUWALD, BERGWALD, ALM, FOEHRENWALD, STEPPE, STREUOBST } from './welt-gen.js';
@@ -35,7 +35,7 @@ class Wesen {
     this.phase = 0; this.schwung = 0; this.kopf = 0; this.kopfZiel = 0; this.schau = 0; this.schauZiel = 0; this.liegt = 0; this.auf = 0; this.aufZiel = 0; this.nick = 0; this.sink = 0; this.weg = false;
     this.getroffen = 0; this.tot = 0; this.angriff = 0; this.wut = 0; this.ruf = 0; this.hell = 240; this.blass = 0;
     this.fliegt = false; this.haengt = false; this.richt = 1; this.stamm = -1; this.sx = this.sz = 0; this.klopft = 0; this.steigt = 0; this.taucht = false; this.stock = null; this.bluete = 0; this.geht = 0; this.revier = null; this.laut = 0; this.warNass = false;
-    this.zahm = false; this.satt = this.warte = this.geschoren = this.milch = this.schreck = this.nah = 0; this.legt = 300; this.zaunHoch = 1; this.zaun = false; this.tritt = 0; this.hub = 0;   // Zucht: satt = will sich paaren, warte = Pause danach
+    this.zahm = false; this.satt = this.warte = this.geschoren = this.milch = this.schreck = this.nah = 0; this.legt = 300; this.zaunHoch = 1; this.zaun = false; this.torBis = this.torSuche = this.torX = this.torY = this.torZ = 0; this.torSeite = 1; this.tritt = 0; this.hub = 0;   // Zucht: satt = will sich paaren, warte = Pause danach
   }
 }
 
@@ -75,7 +75,7 @@ export class Kreaturen {
     w.gier = w.ziel = Math.random() * PI2; w.tun = w.danach = STEHT; w.uhr = Math.random() * 3; w.denk = Math.random() * 0.3; w.hunger = Math.random(); w.durst = Math.random() * 0.9; w.ruhig = 0; w.fest = 0; w.pause = 0; w.eile = 1; w.seite = Math.random() < 0.5 ? 1 : -1;
     w.leit = w.eltern = w.beute = null; w.phase = Math.random() * 6; w.schwung = w.kopf = w.kopfZiel = w.schau = w.schauZiel = w.liegt = w.auf = w.aufZiel = w.nick = w.sink = 0; w.weg = false;
     w.getroffen = w.tot = w.wut = w.blass = 0; w.angriff = 0.5; w.ruf = 4 + Math.random() * 40; w.fliegt = w.haengt = w.taucht = false; w.stamm = -1; w.klopft = w.steigt = 0; w.stock = null; w.bluete = 0; w.revier = null; w.laut = 0;
-    w.zahm = false; w.satt = w.warte = w.geschoren = w.milch = w.schreck = w.nah = 0; w.legt = zufall(200, 600); w.zaunHoch = d.vogel || d.fisch || d.biene ? 1 : 2.6; w.tritt = d.fisch || d.biene ? 0 : 0.6;   // Landtiere kommen über keinen Zaun
+    w.torBis = w.torSuche = 0; w.zahm = false; w.satt = w.warte = w.geschoren = w.milch = w.schreck = w.nah = 0; w.legt = zufall(200, 600); w.zaunHoch = d.vogel || d.fisch || d.biene ? 1 : 2.6; w.tritt = d.fisch || d.biene ? 0 : 0.6;   // Landtiere kommen über keinen Zaun
   }
   // Passt eine Kreatur dieser Art an die Stelle? x, z = Mitte, y = Füße
   passt(welt, k, x, y, z, m = 1) { const d = ARTEN[k], b = d.b * m, h = d.h * m; return (!d.fisch || D.NASS[welt.roh(Math.floor(x), Math.floor(y + h / 2), Math.floor(z))] === 1) && frei(welt, x - b, y + 0.01, z - b, x + b, y + h, z + b); }
@@ -130,23 +130,41 @@ export class Kreaturen {
   }
   // Kann das Tier in Richtung a weitergehen? Stufen, Kanten, Wasser und Kopfhöhe
   begehbar(w, d, welt, a, nass) {
-    const weit = Math.max(0.75, w.b + 0.6), x = Math.floor(w.x - Math.sin(a) * weit), z = Math.floor(w.z - Math.cos(a) * weit), fy = Math.floor(w.y + 0.01); if (!welt.bereit(x, z)) return false;
+    const weit = Math.max(0.75, w.b + 0.6), x = Math.floor(w.x - Math.sin(a) * weit), z = Math.floor(w.z - Math.cos(a) * weit), fy = Math.floor(w.y + 0.01); if (!welt.bereit(x, z)) return false; const passt = w.b < 0.5;
     for (let k = d.hoch; k >= (d.klettert ? -5 : -3); k--) {
-      const u = welt.roh(x, fy + k - 1, z); if (D.FEST[u] && (D.FORM[u] >= D.F_ZAUN || u === D.BAU_OFFEN)) return false;   // über Zäune und durch Türen gehen sie nicht
+      const u = welt.roh(x, fy + k - 1, z); if (passt && durchgang(welt, x, fy + k - 1, z)) continue; if (D.FEST[u] && (D.FORM[u] >= D.F_ZAUN || (u === D.BAU_OFFEN && D.artVon(welt.zusatz(x, fy + k - 1, z)) !== D.GANZ))) return false;   // nicht über Zäune, durch Türen und Tore nur, wenn sie offen sind
       if (D.NASS[u]) return !!(nass || d.schwimmt || (d.watet && !D.NASS[welt.roh(x, fy + k - 2, z)]));
       if (!D.FEST[u]) continue;
-      for (let j = 0, n = Math.ceil(w.h); j < n; j++) if (D.FEST[welt.roh(x, fy + k + j, z)]) return false;
+      for (let j = 0, n = Math.ceil(w.h); j < n; j++) if (D.FEST[welt.roh(x, fy + k + j, z)] && !(passt && durchgang(welt, x, fy + k + j, z))) return false;
       return true;
     }
     return false;
   }
   // gewünschte Richtung nehmen oder die nächstbeste, in der es weitergeht
   lenke(w, d, welt, wunsch, nass) {
+    if (w.torBis > this.t) { const a = this.hindurch(w, welt); if (a !== null) wunsch = a; }
+    else if (w.tun === GEHT && w.zaunHoch > 1 && w.torSuche < this.t && !nass && !this.begehbar(w, d, welt, wunsch, nass)) { w.torSuche = this.t + 1.2; if (this.sucheTor(w, welt)) { const a = this.hindurch(w, welt); if (a !== null) wunsch = a; } }
     for (const l of LENKUNG) for (let i = 0; i < 2; i++) {
       const a = wunsch + l * (i ? -w.seite : w.seite); if (!this.begehbar(w, d, welt, a, nass)) continue;
       if (i && l > 0) w.seite = -w.seite; w.ziel = a; return true;
     }
     return false;
+  }
+  // Versperrt etwas den Weg zum Ziel: offene Tür oder offenes Tor in der Nähe, über das es weitergeht
+  sucheTor(w, welt) {
+    if (w.b >= 0.5) return false; const fx = Math.floor(w.x), fy = Math.floor(w.y + 0.01), fz = Math.floor(w.z); let best = Math.hypot(w.zx - w.x, w.zz - w.z) + 13, da = false;
+    for (let y = fy; y > fy - 2 && !da; y--) for (let z = fz - 7; z <= fz + 7; z++) for (let x = fx - 7; x <= fx + 7; x++) {
+      const q = durchgang(welt, x, y, z); if (!q || durchgang(welt, x, y - 1, z)) continue;   // die obere Türhälfte zählt nicht
+      const hier = q === 1 ? w.z - z - 0.5 : w.x - x - 0.5, dort = q === 1 ? w.zz - z - 0.5 : w.zx - x - 0.5, l = Math.hypot(x + 0.5 - w.x, z + 0.5 - w.z) + Math.hypot(x + 0.5 - w.zx, z + 0.5 - w.zz) + (hier * dort > 0 ? 5 : 0); if (l >= best) continue;
+      best = l; da = true; w.torX = x; w.torY = y; w.torZ = z; w.torSeite = hier < 0 ? -1 : 1;
+    }
+    if (da) w.torBis = this.t + 9; return da;
+  }
+  // Richtung zur Mitte vor dem Durchgang, dann gerade hindurch; null = geschafft oder inzwischen zu
+  hindurch(w, welt) {
+    const q = durchgang(welt, w.torX, w.torY, w.torZ), s = w.torSeite, mx = w.torX + 0.5, mz = w.torZ + 0.5, vor = (q === 1 ? w.z - mz : w.x - mx) * s, quer = q === 1 ? w.x - mx : w.z - mz;
+    if (!q || vor < -0.7 - w.b) { w.torBis = 0; w.torSuche = this.t + (q ? 2 : 1); return null; }
+    const ziel = (vor > 0.45 && Math.abs(quer) > 0.3 ? 0.9 + w.b : -1.4 - w.b) * s, dx = (q === 1 ? mx : mx + ziel) - w.x, dz = (q === 1 ? mz + ziel : mz) - w.z; return Math.atan2(-dx, -dz);
   }
   // Ort nach Wunsch suchen und als Ziel merken: 'weide', 'wasser', 'see', 'ufer', 'dach', 'hoch', 'land'
   finde(w, d, welt, was, r0, r1, n) {
@@ -613,16 +631,25 @@ export class Kreaturen {
     const vx = -Math.sin(w.gier), vz = -Math.cos(w.gier);
     if (tempo > 0 && w.stoss && (w.amBoden || nass)) {
       const vorX = Math.floor(w.x + vx * (w.b + 0.55)), vorZ = Math.floor(w.z + vz * (w.b + 0.55)), fy = Math.floor(w.y + 0.01);
-      const zaun = y => { const q = welt.roh(vorX, y, vorZ); return D.FEST[q] === 1 && D.FORM[q] >= D.F_ZAUN; };
+      const zaun = y => { const q = welt.roh(vorX, y, vorZ); return D.FEST[q] === 1 && (D.FORM[q] >= D.F_ZAUN || q === D.BAU_OFFEN); };   // auch an Türen springen sie nicht hoch
       if (w.zaun || zaun(fy) || zaun(fy - 1) || zaun(fy + 1)) w.vy = Math.min(w.vy, 0); else if (!D.FEST[welt.roh(vorX, fy + 1, vorZ)]) w.vy = nass ? 5.5 : 8.2; else if (d.hoch > 1 && !D.FEST[welt.roh(vorX, fy + 2, vorZ)]) w.vy = 10.9;
     }
     if (d.huepft && tempo > 0 && w.amBoden) w.vy = 3.6;
+    // Im Durchgang und davor zur Mitte rücken, sonst bleibt ein breites Tier am Pfosten hängen
+    let mitteX = 0, mitteZ = 0, vorrang = false;
+    if (tempo > 0 && w.zaunHoch > 1 && w.b < 0.5) {
+      const y = Math.floor(w.y + 0.01), hx = Math.floor(w.x), hz = Math.floor(w.z), hier = durchgang(welt, hx, y, hz), ax = Math.floor(w.x + vx * (w.b + 0.4)), az = Math.floor(w.z + vz * (w.b + 0.4)), q = hier || durchgang(welt, ax, y, az);
+      if (q) { const e = q === 1 ? (hier ? hx : ax) + 0.5 - w.x : (hier ? hz : az) + 0.5 - w.z, v = klemme(e * 6, -1.2, 1.2); if (q === 1) mitteX = v; else mitteZ = v; if (!hier && Math.abs(e) > (0.5 - w.b) * 0.7) tempo *= 0.2;
+        const px = (hier ? hx : ax) + 0.5, pz = (hier ? hz : az) + 0.5, ich = (px - w.x) ** 2 + (pz - w.z) ** 2; vorrang = true;   // drängen sich mehrere davor, geht das nächste zuerst, die anderen weichen zurück
+        for (let i = 0; i < MAX; i++) { const a = this.liste[i]; if (a === w || !a.da || a.weg || a.fliegt || !a.kurs || Math.abs(a.y - w.y) > 1 || Math.abs(a.x - w.x) > w.b + a.b + 0.05 || Math.abs(a.z - w.z) > w.b + a.b + 0.05) continue; const er = (px - a.x) ** 2 + (pz - a.z) ** 2; if (er < ich - 0.02 || (er < ich + 0.02 && a.nr < w.nr)) { vorrang = false; tempo *= -0.4; mitteX = mitteZ = 0; break; } }
+      }
+    }
     const zug = Math.min(1, dt * (w.amBoden || nass ? 9 : 2.5)); if (nass) tempo *= d.otter ? 1.25 : d.schwimmt ? 0.9 : 0.55;
-    w.vx += (vx * tempo - w.vx) * zug; w.vz += (vz * tempo - w.vz) * zug;
+    w.vx += ((mitteX || vx * tempo) - w.vx) * zug; w.vz += ((mitteZ || vz * tempo) - w.vz) * zug;
     if (nass && tief !== null) w.vy += (klemme((tief - w.y) * 2.5, -2.4, 2.4) - w.vy) * Math.min(1, dt * 6);
     else if (nass) { const auf = d.schwimmt ? 0.9 : 2.2; w.vy += ((D.NASS[welt.roh(Math.floor(w.x), Math.floor(w.y + (d.schwimmt ? 0.35 : w.h * 0.62)), Math.floor(w.z))] ? auf : -0.6) - w.vy) * Math.min(1, dt * 6); }
     else { w.vy -= 26 * dt; if (d.fluegel && w.vy < -2.5) w.vy = -2.5; if (w.vy < -40) w.vy = -40; }
-    bewege(welt, w, dt); this.schiebe(w, dt);
+    bewege(welt, w, dt); if (!vorrang) this.schiebe(w, dt);
     const v = Math.hypot(w.vx, w.vz), ruht = (w.tun === RUHT || w.tun === SCHLAEFT || w.tun === SUHLT || w.tun === KUGELT) && !nass && w.amBoden;
     w.phase += v * dt * (d.b < 0.3 ? 7.5 : 4.6) / Math.sqrt(w.mass); w.schwung += (Math.min(1, v / 2.2) - w.schwung) * Math.min(1, dt * 8);
     w.liegt += ((ruht ? 1 : 0) - w.liegt) * Math.min(1, dt * 3.5);
