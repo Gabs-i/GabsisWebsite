@@ -2,7 +2,8 @@
 // weiden, trinken, ruhen, schlafen, Ausschau halten, spielen, jagen, klettern. Herden halten zusammen, Junge folgen einem Elterntier, scheue Arten fliehen.
 import * as D from './daten.js';
 import { bewege, strahlKasten, frei } from './physik.js';
-import { modelle, ARTEN, TAG, NACHT, GRAST, WUEHLT, HASE, FUCHS, ENTE, WOLF, BAER, SPECHT, FORELLE, HECHT, MURMELTIER, STEINBOCK, HOERNCHEN, REIHER, BIENE, OTTER, HIRSCH, HUHN, WILDSCHWEIN, ADLER, STORCH, FROSCH, FALTER } from './modelle.js';
+import { modelle, ARTEN, TAG, NACHT, GRAST, WUEHLT, HASE, FUCHS, ENTE, WOLF, BAER, SPECHT, FORELLE, HECHT, MURMELTIER, STEINBOCK, HOERNCHEN, REIHER, BIENE, OTTER, HIRSCH, HUHN, WILDSCHWEIN, ADLER, STORCH, FROSCH, FALTER, SCHAF } from './modelle.js';
+import { FELL } from './texturen.js';
 import { hash, zufall as fest, WIESE, WALD, BERGE, WUESTE, SCHNEEGEBIET, SEE, MOOR, WEITE, HUEGEL, ALPEN, GLETSCHER, FICHTENWALD, SEICHT, BUCHENWALD, MISCHWALD, AUWALD, BERGWALD, ALM, FOEHRENWALD, STEPPE, STREUOBST } from './welt-gen.js';
 export { ARTEN };
 
@@ -34,13 +35,20 @@ class Wesen {
     this.phase = 0; this.schwung = 0; this.kopf = 0; this.kopfZiel = 0; this.schau = 0; this.schauZiel = 0; this.liegt = 0; this.auf = 0; this.aufZiel = 0; this.nick = 0; this.sink = 0; this.weg = false;
     this.getroffen = 0; this.tot = 0; this.angriff = 0; this.wut = 0; this.ruf = 0; this.hell = 240; this.blass = 0;
     this.fliegt = false; this.haengt = false; this.richt = 1; this.stamm = -1; this.sx = this.sz = 0; this.klopft = 0; this.steigt = 0; this.taucht = false; this.stock = null; this.bluete = 0; this.geht = 0; this.revier = null; this.laut = 0; this.warNass = false;
+    this.zahm = false; this.satt = this.warte = this.geschoren = this.milch = this.schreck = this.nah = 0; this.legt = 300; this.zaunHoch = 1; this.zaun = false;   // Zucht: satt = will sich paaren, warte = Pause danach
   }
+}
+
+// Modell ohne Wolle: Vlies weg, darunter ein schmalerer, heller Körper
+function schere(m) {
+  const w = FELL.wolle; m.q = m.q.filter(q => q[1] !== w || Math.min(q[5], q[6], q[7]) > 2.4).map(q => { if (q[1] !== w || q[0] > 1) return q; const [k, , x, y, z, b, h, t] = q, e = k ? 0.3 : 1.1; return [k, FELL.reh_hell, x + e, y + e * 0.9, z + e * 0.6, b - 2 * e, h - 1.8 * e, t - 1.2 * e]; });
 }
 
 export class Kreaturen {
   constructor(grafik, klang) {
     this.grafik = grafik; this.klang = klang;
     this.modelle = modelle().map(m => { const g = grafik.modell(m.ecken(), m.q.length * 6); g.achsen = m.achsen; return g; });
+    { const m = modelle()[SCHAF]; schere(m); const g = grafik.modell(m.ecken(), m.q.length * 6); g.achsen = m.achsen; this.geschoren = g; }
     this.liste = []; for (let i = 0; i < MAX; i++) this.liste.push(new Wesen());
     this.knochen = new Float32Array(160);
     this.uhr = 0; this.erstes = 0; this.gegner = 6; this.staerke = 1; this.naechste = 1;
@@ -49,12 +57,13 @@ export class Kreaturen {
     this.um = { nacht: false, zeit: 0.2, regen: false }; this.belag = 0; this.dach = false; this.gx = this.gz = 0;
     this.reviere = new Map(); this.t = 0; this.gen = null;
     this.staub = null;                              // (x, y, z) => Bröckchen beim Wühlen
+    this.futter = 0; this.herz = null; this.beiNachwuchs = null; this.beiEi = null;   // was der Spieler in der Hand hält; Herzchen; Meldungen an das Spiel
   }
 
   // --- Bestand ---
   leeren() { for (const w of this.liste) { if (w.da && w.bleibt) this.lege(w); w.da = false; } this.uhr = 0; this.erstes = 170; this.reviere.clear(); }
   lade(tiere) { for (const w of this.liste) w.da = false; this.schlaf = (tiere || []).filter(t => ARTEN[t.art]); this.leeren(); }
-  daten(w) { const t = { art: w.art, x: w.x, y: w.y, z: w.z, leben: w.leben }; if (w.klein > 0) t.klein = Math.ceil(w.klein); return t; }
+  daten(w) { const t = { art: w.art, x: w.x, y: w.y, z: w.z, leben: w.leben }; if (w.klein > 0) t.klein = Math.ceil(w.klein); if (w.zahm) t.zahm = 1; for (const k of ['warte', 'geschoren', 'milch']) if (w[k] > 0) t[k] = Math.ceil(w[k]); return t; }
   lege(w) { if (w.tot <= 0) this.schlaf.push(this.daten(w)); }
   bewahrte() { const a = this.schlaf.slice(); for (const w of this.liste) if (w.da && w.bleibt && w.tot <= 0) a.push(this.daten(w)); return a; }
   zaehle(gruppe) { let n = 0; for (let i = 0; i < MAX; i++) { const w = this.liste[i]; if (w.da && !w.bleibt && ARTEN[w.art].gruppe === gruppe) n++; } return n; }
@@ -66,6 +75,7 @@ export class Kreaturen {
     w.gier = w.ziel = Math.random() * PI2; w.tun = w.danach = STEHT; w.uhr = Math.random() * 3; w.denk = Math.random() * 0.3; w.hunger = Math.random(); w.durst = Math.random() * 0.9; w.ruhig = 0; w.fest = 0; w.pause = 0; w.eile = 1; w.seite = Math.random() < 0.5 ? 1 : -1;
     w.leit = w.eltern = w.beute = null; w.phase = Math.random() * 6; w.schwung = w.kopf = w.kopfZiel = w.schau = w.schauZiel = w.liegt = w.auf = w.aufZiel = w.nick = w.sink = 0; w.weg = false;
     w.getroffen = w.tot = w.wut = w.blass = 0; w.angriff = 0.5; w.ruf = 4 + Math.random() * 40; w.fliegt = w.haengt = w.taucht = false; w.stamm = -1; w.klopft = w.steigt = 0; w.stock = null; w.bluete = 0; w.revier = null; w.laut = 0;
+    w.zahm = false; w.satt = w.warte = w.geschoren = w.milch = w.schreck = w.nah = 0; w.legt = zufall(200, 600); w.zaunHoch = d.vogel || d.fisch || d.biene ? 1 : 2.6;   // Landtiere kommen über keinen Zaun
   }
   // Passt eine Kreatur dieser Art an die Stelle? x, z = Mitte, y = Füße
   passt(welt, k, x, y, z, m = 1) { const d = ARTEN[k], b = d.b * m, h = d.h * m; return (!d.fisch || D.NASS[welt.roh(Math.floor(x), Math.floor(y + h / 2), Math.floor(z))] === 1) && frei(welt, x - b, y + 0.01, z - b, x + b, y + h, z + b); }
@@ -77,7 +87,7 @@ export class Kreaturen {
     for (let i = this.schlaf.length - 1; i >= 0; i--) {
       const t = this.schlaf[i]; if (Math.hypot(t.x - sp.x, t.z - sp.z) > FERN - 12 || !welt.bereit(Math.floor(t.x), Math.floor(t.z)) || (ARTEN[t.art].boese && this.gegner === 0)) continue;
       const w = this.platz(); if (w === null) return;
-      this.setze(w, t.art, t.x, t.y, t.z, true, t.klein || 0); w.leben = t.leben; this.schlaf.splice(i, 1);
+      this.setze(w, t.art, t.x, t.y, t.z, true, t.klein || 0); w.leben = t.leben; w.zahm = !!t.zahm; w.warte = t.warte || 0; w.geschoren = t.geschoren || 0; w.milch = t.milch || 0; this.schlaf.splice(i, 1);
     }
   }
   lebt(w, nr) { return w !== null && w.da && w.nr === nr && w.tot <= 0; }
@@ -122,7 +132,7 @@ export class Kreaturen {
   begehbar(w, d, welt, a, nass) {
     const weit = Math.max(0.75, w.b + 0.6), x = Math.floor(w.x - Math.sin(a) * weit), z = Math.floor(w.z - Math.cos(a) * weit), fy = Math.floor(w.y + 0.01); if (!welt.bereit(x, z)) return false;
     for (let k = d.hoch; k >= (d.klettert ? -5 : -3); k--) {
-      const u = welt.roh(x, fy + k - 1, z);
+      const u = welt.roh(x, fy + k - 1, z); if (D.FEST[u] && D.FORM[u] >= D.F_ZAUN) return false;
       if (D.NASS[u]) return !!(nass || d.schwimmt || (d.watet && !D.NASS[welt.roh(x, fy + k - 2, z)]));
       if (!D.FEST[u]) continue;
       for (let j = 0, n = Math.ceil(w.h); j < n; j++) if (D.FEST[welt.roh(x, fy + k + j, z)]) return false;
@@ -417,14 +427,54 @@ export class Kreaturen {
       if (a.art === WOLF || a.art === BAER) r = a.klein > 0 ? 0 : 13; else if (a.art === ADLER) r = a.fliegt && d.fleisch === 1 && w.b < 0.3 ? (a.tun === JAGT ? 13 : 0) : 0; else if (a.art === FUCHS && a.tun === JAGT && a.beute === w) r = a.eile > 1 ? 8 : 3.4;
       if (r > 0 && Math.abs(a.y - w.y) < (a.art === ADLER ? 20 : 8) && Math.hypot(a.x - w.x, a.z - w.z) < r) { this.gx = a.x; this.gz = a.z; return 2; }
     }
-    if (d.scheu > 0 && !sp.tot && Math.abs(sp.y - w.y) < 14) {
+    if (d.scheu > 0 && !sp.tot && !(w.zahm && w.schreck <= 0) && Math.abs(sp.y - w.y) < 14) {
       const v = Math.hypot(sp.vx, sp.vz), laut = v < 0.4 ? 0.72 : v > 5 ? 1.35 : 1;   // wer stillsteht, kommt näher heran
       if (weit < d.scheu * laut) stufe = 1; if (weit < d.flucht * laut) stufe = 2; this.gx = sp.x; this.gz = sp.z;
     }
     return stufe;
   }
+  // --- Zucht ---
+  // Lockt das Futter in der Hand des Spielers? Wer rennt oder gerade zugeschlagen hat, verscheucht die Tiere
+  lockt(w, d, sp, weit) {
+    const f = D.FUTTER[w.art]; if (f === undefined || this.futter === 0 || !f.includes(this.futter)) return false;
+    return !sp.tot && w.schreck <= 0 && weit < klemme(d.scheu, 9, 17) && Math.abs(sp.y - w.y) < 5 && Math.hypot(sp.vx, sp.vz) < 5;
+  }
+  zucht(w, d, welt, sp, weit) {                     // true = das Tier ist beschäftigt
+    if (w.haengt || w.weg || w.tun === JAGT || d.boese) return false;
+    if (w.satt > 0) {
+      const p = this.naechstes(w, w.art, 16, a => a.satt > 0 && a.klein <= 0);
+      if (p) {
+        const q = Math.hypot(p.x - w.x, p.z - w.z); if (q > w.b + p.b + 0.75) { this.geh(w, p.x, p.z, 1.25, STEHT); return true; }
+        this.tu(w, WACHT, 1.5); w.fx = p.x; w.fz = p.z; w.nah += 0.3; if (w.nah > 1.6) this.nachwuchs(w, p, welt); return true;
+      }
+    }
+    if (!this.lockt(w, d, sp, weit)) return false;
+    if (weit > w.b + 1.5) this.geh(w, sp.x, sp.z, d.scheu > 9 && !w.zahm ? 1 : 1.35, STEHT); else this.tu(w, WACHT, 1.4); w.fx = sp.x; w.fz = sp.z; w.ruhig = 3; return true;
+  }
+  vorspulen(sek) { for (const w of this.liste) if (w.da) { if (w.klein > 0) w.klein = Math.max(0.01, w.klein - sek); w.warte -= sek; w.milch -= sek; w.geschoren -= sek; } for (const t of this.schlaf) for (const k of ['klein', 'warte', 'geschoren', 'milch']) if (t[k]) t[k] = Math.max(0, t[k] - sek); }
+  zaehme(w) {                                       // gehört ab jetzt zum Hof: bleibt da, wird gespeichert und hat keine Angst mehr
+    w.zahm = true; if (w.bleibt) return; w.bleibt = true; const r = w.revier; w.revier = null; w.leit = null;
+    if (r) { r.tot++; if (r.n <= 1) { r.tot = 0; r.frei = this.t + 1200; } }
+  }
+  // Füttern: 0 = kein Futter für dieses Tier, 1 = gefressen, 2 = gerade satt
+  fuettere(w, id) {
+    const f = D.FUTTER[w.art]; if (f === undefined || !f.includes(id) || w.tot > 0 || w.weg) return 0; const d = ARTEN[w.art], krank = w.leben < (w.klein > 0 ? Math.ceil(d.leben / 2) : d.leben);
+    if (w.klein <= 0 && (w.warte > 0 || w.satt > 0) && !krank) return 2;
+    this.zaehme(w); w.leben = Math.min(d.leben, w.leben + 4); w.hunger = 0; w.schreck = 0; w.kopf = 0.8; this.klang.ruf(w.art, w.x, w.y, w.z, 0, w.klein > 0);
+    if (w.klein > 0) w.klein = Math.max(1, w.klein - KINDZEIT * 0.12); else if (w.warte <= 0) { w.satt = 40; w.nah = 0; }
+    this.herzen(w, w.satt > 0 ? 5 : 2); return 1;
+  }
+  herzen(w, n) { if (this.herz) for (let i = 0; i < n; i++) this.herz(w.x + zufall(-w.b, w.b) * 1.2, w.y + w.h * zufall(0.7, 1.1), w.z + zufall(-w.b, w.b) * 1.2); }
+  nachwuchs(a, b, welt) {
+    a.satt = b.satt = a.nah = b.nah = 0; a.warte = b.warte = 300; const n = this.platz(), m = groesse(KINDZEIT), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, ort = [[x, a.y, z], [a.x, a.y, a.z], [b.x, b.y, b.z]].find(o => this.passt(welt, a.art, o[0], o[1] + 0.02, o[2], m));
+    if (n === null || !ort) { if (this.beiNachwuchs) this.beiNachwuchs(a.art, false); return; }
+    this.setze(n, a.art, ort[0], ort[1] + 0.02, ort[2], true, KINDZEIT); n.zahm = true; n.eltern = a; n.elternNr = a.nr; this.herzen(a, 5); this.herzen(b, 5); this.klang.ruf(a.art, n.x, n.y, n.z, 0, true); if (this.beiNachwuchs) this.beiNachwuchs(a.art, true);
+  }
+  // Schaf scheren: Zahl der Wollknäuel oder 0
+  schere(w) { if (w.art !== SCHAF || w.klein > 0 || w.geschoren > 0 || w.tot > 0) return 0; w.geschoren = 260; w.schreck = 0; return 1 + (Math.random() * 3 | 0); }
   denke(w, d, dt, welt, sp, weit, nass) {
     const m = groesse(w.klein); if (Math.abs(m - w.mass) > 0.03 || (m === 1 && w.mass !== 1)) if (frei(welt, w.x - d.b * m, w.y + 0.01, w.z - d.b * m, w.x + d.b * m, w.y + d.h * m, w.z + d.b * m)) { w.mass = m; w.b = d.b * m; w.h = d.h * m; }
+    if (this.zucht(w, d, welt, sp, weit)) return;
     if (!w.haengt && w.tun !== JAGT) {
       const g = this.gefahr(w, d, sp, weit);
       if (g === 2 && !(w.tun === GEHT && w.ruhig > 0 && (w.danach === KLETTERT || w.danach === VERSTECKT || w.eile > 2))) this.flieh(w, d, welt, this.gx, this.gz, true);
@@ -449,7 +499,10 @@ export class Kreaturen {
     if (w.tot > 0) { w.tot += dt; if (w.tot > 0.9) w.da = false; w.vx *= 0.9; w.vz *= 0.9; w.vy -= 24 * dt; bewege(welt, w, dt); return; }
     if (d.boese && !nacht && !w.bleibt) { w.blass += dt; if (w.blass > 1.2) { w.da = false; return; } } else w.blass = 0;   // Gegner gibt es nur nachts, außer aus Spawn-Eiern
     if (w.klein > 0) w.klein = Math.max(0, w.klein - dt);
-    w.hunger += dt / 50; w.durst += dt / 210; w.ruhig -= dt; w.uhr -= dt;
+    w.hunger += dt / 50; w.durst += dt / 210; w.ruhig -= dt; w.uhr -= dt; w.warte -= dt; w.milch -= dt; w.schreck -= dt;
+    if (w.geschoren > 0) w.geschoren -= dt * (w.tun === WEIDET ? 1.6 : 0.8);   // wer weidet, dem wächst die Wolle schneller nach
+    if (w.satt > 0) { w.satt -= dt; if (weit < 30 && Math.random() < dt * 1.6) this.herzen(w, 1); }
+    if (w.art === HUHN && w.klein <= 0 && (w.legt -= dt) <= 0) { w.legt = zufall(280, 620); if (this.beiEi && weit < 60) this.beiEi(w); }
 
     const ix = Math.floor(w.x), iz = Math.floor(w.z); w.hell = welt.lichtBei(ix, Math.floor(w.y + w.h * 0.7), iz);
     w.schau += (w.schauZiel - w.schau) * Math.min(1, dt * 5); w.auf += (w.aufZiel - w.auf) * Math.min(1, dt * 7);
@@ -560,7 +613,8 @@ export class Kreaturen {
     const vx = -Math.sin(w.gier), vz = -Math.cos(w.gier);
     if (tempo > 0 && w.stoss && (w.amBoden || nass)) {
       const vorX = Math.floor(w.x + vx * (w.b + 0.55)), vorZ = Math.floor(w.z + vz * (w.b + 0.55)), fy = Math.floor(w.y + 0.01);
-      if (!D.FEST[welt.roh(vorX, fy + 1, vorZ)]) w.vy = nass ? 5.5 : 8.2; else if (d.hoch > 1 && !D.FEST[welt.roh(vorX, fy + 2, vorZ)]) w.vy = 10.9;
+      const zaun = y => { const q = welt.roh(vorX, y, vorZ); return D.FEST[q] === 1 && D.FORM[q] >= D.F_ZAUN; };
+      if (w.zaun || zaun(fy) || zaun(fy - 1) || zaun(fy + 1)) w.vy = Math.min(w.vy, 0); else if (!D.FEST[welt.roh(vorX, fy + 1, vorZ)]) w.vy = nass ? 5.5 : 8.2; else if (d.hoch > 1 && !D.FEST[welt.roh(vorX, fy + 2, vorZ)]) w.vy = 10.9;
     }
     if (d.huepft && tempo > 0 && w.amBoden) w.vy = 3.6;
     const zug = Math.min(1, dt * (w.amBoden || nass ? 9 : 2.5)); if (nass) tempo *= d.otter ? 1.25 : d.schwimmt ? 0.9 : 0.55;
@@ -817,7 +871,7 @@ export class Kreaturen {
   }
   schlage(w, schaden, dx, dz, welt) {               // true = erlegt
     if (w.tot > 0 || w.getroffen > 0.12 || w.weg) return false; const d = ARTEN[w.art];
-    w.leben -= schaden; w.getroffen = 0.28; w.haengt = false; w.vx += dx * 6; w.vz += dz * 6; w.vy = Math.max(w.vy, 4); this.klang.ruf(w.art, w.x, w.y, w.z, 1, w.klein > 0);
+    w.leben -= schaden; w.getroffen = 0.28; w.schreck = 14; w.satt = 0; w.haengt = false; w.vx += dx * 6; w.vz += dz * 6; w.vy = Math.max(w.vy, 4); this.klang.ruf(w.art, w.x, w.y, w.z, 1, w.klein > 0);
     if (w.leben <= 0) { w.tot = 0.001; if (w.revier) { w.revier.tot++; if (w.revier.n <= 1) { w.revier.tot = 0; w.revier.frei = this.t + 1200; } } return true; }
     const fx = w.x - dx * 3, fz = w.z - dz * 3;
     if (d.vogel) { w.tun = FLIEHT; w.uhr = 0; w.denk = 0; } else if (d.fisch) { w.angriff = 1.4; w.ziel = Math.atan2(-dx, -dz); }
@@ -834,7 +888,7 @@ export class Kreaturen {
       const x = w.x - g.kx, y = w.y - g.ky, z = w.z - g.kz, r = 1.4;
       if (g.imSchatten ? x * x + z * z > 4900 : !g.imBild(x - r, y - 0.2, z - r, x + r, y + 2.9, z + r)) continue;
       if (!an) { an = true; g.wesenBeginn(); }
-      const m = this.modelle[w.art], a = m.achsen, d = ARTEN[w.art], s = Math.max(0.01, 1 - Math.max(0, w.blass - 0.2)) / 16 * w.mass, kipp = w.tot > 0 ? Math.min(1, w.tot * 3) * 1.5 : 0, kind = 1 + (1 - w.mass) * (d.fisch || d.biene ? 0 : 0.8);
+      const m = w.geschoren > 0 && w.klein <= 0 ? this.geschoren : this.modelle[w.art], a = m.achsen, d = ARTEN[w.art], s = Math.max(0.01, 1 - Math.max(0, w.blass - 0.2)) / 16 * w.mass, kipp = w.tot > 0 ? Math.min(1, w.tot * 3) * 1.5 : 0, kind = 1 + (1 - w.mass) * (d.fisch || d.biene ? 0 : 0.8);
       const hang = !w.haengt ? 0 : d.baumtier ? 1.5 : 1.25, unten = w.haengt && d.baumtier && w.richt < 0 ? -1 : 1, cp = Math.cos(hang), sp = Math.sin(hang), cg = Math.cos(w.gier), sg = Math.sin(w.gier), ck = Math.cos(kipp), sk = Math.sin(kipp);
       const beinH = a[7], tief = w.liegt * beinH * 0.8 + w.sink * (d.h * 16 + 2), auf = w.auf * (d.faecher ? 0.22 : 1.15), ca = Math.cos(auf), sa = Math.sin(auf), ay = a[13], az = a[14], cn = Math.cos(w.nick), sn = Math.sin(w.nick), my = d.h * 7;
       for (let b = 0; b < 10; b++) {

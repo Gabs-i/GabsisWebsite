@@ -16,7 +16,7 @@ export class Beute {
   daten() { const a = []; for (const s of this.liste) if (s.da) a.push({ id: s.id, n: s.n, x: s.x, y: s.y, z: s.z, alter: s.alter }); return a; }
   neu(id, n, x, y, z) {
     let s = null; for (const q of this.liste) { if (!q.da) { s = q; break; } if (s === null || q.alter > s.alter) s = q; }
-    s.da = true; s.id = id; s.n = n; s.x = x; s.y = y; s.z = z; s.vx = (Math.random() - 0.5) * 2; s.vz = (Math.random() - 0.5) * 2; s.vy = 2.6; s.alter = 0; s.warte = 0.45; s.dreh = Math.random() * 6; s.amBoden = false; return s;
+    s.da = true; s.id = id; s.n = n; s.x = x; s.y = y; s.z = z; s.vx = (Math.random() - 0.5) * 2; s.vz = (Math.random() - 0.5) * 2; s.vy = 2.6; s.alter = 0; s.warte = 0.45; s.flug = 0; s.dreh = Math.random() * 6; s.amBoden = false; return s;
   }
   // gleiche Stücke dicht beieinander werden zu einem Stapel
   sammeln() {
@@ -31,6 +31,7 @@ export class Beute {
       const ix = Math.floor(s.x), iz = Math.floor(s.z); if (!welt.bereit(ix, iz)) continue;
       s.alter += dt; s.dreh += dt * 1.6; if (s.warte > 0) s.warte -= dt;
       if (s.alter > DAUER || s.y < -5) { s.da = false; continue; }
+      if (s.flug > 0) { s.flug -= dt; s.vy -= 20 * dt; bewege(welt, s, dt); continue; }   // vom Angelhaken in hohem Bogen zum Spieler
       const dx = sp.x - s.x, dy = sp.y + 0.7 - s.y, dz = sp.z - s.z, w = Math.hypot(dx, dy, dz);
       if (lebt && s.warte <= 0 && w < SOG && passt(s.id)) {   // fliegt dem Spieler zu
         if (w < NAH) { s.n = nimm(s.id, s.n); if (s.n <= 0) { s.da = false; continue; } s.warte = 1; }

@@ -260,4 +260,4 @@ export const ARTEN = [
   art('Auerhahn', 6, 1.2, 0.24, 0.85, 1, [[BERGWALD, 2.4], [FICHTENWALD, 1.2], [SCHNEEGEBIET, 0.8], [MOOR, 0.6]], { frisst: PICKT, fluegel: true, rudel: 2, scheu: 11, flucht: 5, jung: 4, neig: 1.5, balz: true, faecher: true, kindTon: [0.86, 0.7, 0.46, 0.7] }),
   art('Schmetterling', 1, 1.6, 0.08, 0.12, 0, [], { biene: true, falter: true, jung: 0 }),
 ];
-export const HIRSCH = 0, HASE = 1, WILDSCHWEIN = 2, HUHN = 5, FUCHS = 6, DACHS = 7, ENTE = 8, WOLF = 9, BAER = 10, SPECHT = 11, SPATZ = 12, MEISE = 13, FORELLE = 14, HECHT = 16, GAEMSE = 18, MURMELTIER = 19, STEINBOCK = 20, HOERNCHEN = 21, REIHER = 22, BIENE = 23, OTTER = 24, REH = 25, ADLER = 26, STORCH = 27, FROSCH = 28, IGEL = 29, UHU = 30, AUERHAHN = 31, FALTER = 32;
+export const HIRSCH = 0, HASE = 1, WILDSCHWEIN = 2, SCHAF = 3, KUH = 4, HUHN = 5, FUCHS = 6, DACHS = 7, ENTE = 8, WOLF = 9, BAER = 10, SPECHT = 11, SPATZ = 12, MEISE = 13, FORELLE = 14, HECHT = 16, GAEMSE = 18, MURMELTIER = 19, STEINBOCK = 20, HOERNCHEN = 21, REIHER = 22, BIENE = 23, OTTER = 24, REH = 25, ADLER = 26, STORCH = 27, FROSCH = 28, IGEL = 29, UHU = 30, AUERHAHN = 31, FALTER = 32;

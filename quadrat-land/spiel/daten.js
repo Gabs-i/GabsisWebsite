@@ -32,11 +32,19 @@ export const BUCHESTAMM = 154, LAERCHESTAMM = 155, ZIRBESTAMM = 156, FOEHRESTAMM
   235, SUMPFDOTTERBLUME = 236, TROLLBLUME = 237, WIESENSALBEI = 238, KUHSCHELLE = 239, ARNIKA = 240, JUNGFICHTE = 241, JUNGBUCHE = 242, TEICHROSE = 243, WASSERLINSEN = 244, ZWEIGE = 247,
   STEINCHEN = 248;
 
+// Felder, Zäune
+export const ACKER = 250, WEIZENPFLANZE = 251, KAROTTENPFLANZE = 252, ERDAPFELPFLANZE = 253, ZAUN = 254, ZAUNTOR = 255;
+
 export const STOCK = 64, KOHLE = 65, KUPFERBARREN = 66, EISENBARREN = 67, GOLDBARREN = 68,
   FLEISCH_ROH = 69, FLEISCH_GEBRATEN = 70, WOLLE = 71, HEIDELBEEREN = 72, PREISELBEEREN = 73, HIMBEEREN = 74, BROMBEEREN = 75, APFEL = 76, WERKZEUG_AB = 80, EI_AB = 96;
 
+// Gegenstände ab 256 haben mit Blockbytes nichts zu tun
+export const WEIZENSAMEN = 256, WEIZEN = 257, BROT = 258, KAROTTE = 259, ERDAPFEL = 260, OFENERDAPFEL = 261, APFELSTRUDEL = 262, KAISERSCHMARRN = 263, HUEHNEREI = 264,
+  FISCH_ROH = 265, FISCH_GEBRATEN = 269,            // je vier: Forelle, Lachs, Hecht, Karpfen
+  ANGEL = 273, BOOT = 274, SCHERE = 275, EIMER = 276, WASSEREIMER = 277, MILCHEIMER = 278, HONIG = 279, FELDHACKE_AB = 280, SETZLING_AB = 284;
+
 // Werkzeugarten
-export const HACKE = 0, AXT = 1, SCHAUFEL = 2, SCHWERT = 3;
+export const HACKE = 0, AXT = 1, SCHAUFEL = 2, SCHWERT = 3, FELDHACKE = 4;
 
 // Texturschichten; Reihenfolge = Schicht im Texture-Array
 export const KACHELN = ['gras_oben', 'gras_seite', 'erde', 'stein', 'sand', 'kies', 'lehm', 'schnee', 'eis',
@@ -59,7 +67,9 @@ export const KACHELN = ['gras_oben', 'gras_seite', 'erde', 'stein', 'sand', 'kie
   'almrasen_seite', 'wurzelwerk', 'ameisenhaufen', 'farn', 'adlerfarn_oben', 'adlerfarn_unten', 'schilf_oben', 'schilf_unten', 'rohrkolben_oben', 'rohrkolben_unten', 'heidelbeere',
   'preiselbeere', 'himbeere_oben', 'himbeere_unten', 'brombeere', 'almrausch', 'heidekraut', 'baerlauch', 'brennnessel', 'fliegenpilz', 'steinpilz', 'parasol', 'eierschwammerl', 'baumpilz',
   'efeu', 'bartflechte', 'federgras', 'wollgras', 'segge', 'pestwurz', 'sauerklee', 'buschwindroeschen', 'alpenveilchen', 'knabenkraut', 'schluesselblume', 'herbstzeitlose', 'loewenzahn',
-  'silberdistel', 'sumpfdotterblume', 'trollblume', 'wiesensalbei', 'kuhschelle', 'arnika', 'jungfichte', 'jungbuche', 'teichrose', 'wasserlinsen', 'pilz_stiel_hell'];
+  'silberdistel', 'sumpfdotterblume', 'trollblume', 'wiesensalbei', 'kuhschelle', 'arnika', 'jungfichte', 'jungbuche', 'teichrose', 'wasserlinsen', 'pilz_stiel_hell',
+  'acker', 'acker_nass', 'acker_seite', 'weizen0', 'weizen1', 'weizen2', 'weizen3', 'karotte0', 'karotte1', 'karotte2', 'karotte3', 'erdapfel0', 'erdapfel1', 'erdapfel2', 'erdapfel3', 'zaunholz', 'herz',
+  'jungeiche', 'jungbirke', 'junglaerche', 'jungzirbe', 'jungfoehre', 'jungahorn', 'jungtanne', 'funke', 'bootsholz', 'bootsrand', 'weiss', 'rot'];
 // zu jeder Laubkachel ein ausgefranstes Büschel gleicher Farbe
 export const BUESCHEL = KACHELN.filter(n => n.endsWith('_laub') || n.endsWith('_nadeln') || n === 'wacholder' || n === 'latsche');
 KACHELN.push(...BUESCHEL.map(n => n + '_b'));
@@ -230,6 +240,12 @@ block(TEICHROSE, 'Teichrose', a('teichrose'), 0, -1, 0, 'pflanze');
 block(WASSERLINSEN, 'Wasserlinsen', a('wasserlinsen'), 0, -1, 0, 'pflanze');
 block(ZWEIGE, 'Zweige', a('totholz_rinde'), 0, -1, 0, 'holz', STOCK);
 block(STEINCHEN, 'Lose Steine', a('geroell'), 0, -1, 0, 'kies');
+block(ACKER, 'Acker', ['acker', 'erde', 'acker_seite'], 0.6, SCHAUFEL, 0, 'erde', ERDE);
+block(WEIZENPFLANZE, 'Weizen', a('weizen3'), 0, -1, 0, 'pflanze', WEIZENSAMEN);
+block(KAROTTENPFLANZE, 'Karotten', a('karotte3'), 0, -1, 0, 'pflanze', KAROTTE);
+block(ERDAPFELPFLANZE, 'Erdäpfel', a('erdapfel3'), 0, -1, 0, 'pflanze', ERDAPFEL);
+block(ZAUN, 'Zaun', a('zaunholz'), 1.5, AXT, 0, 'holz');
+block(ZAUNTOR, 'Zauntor', a('zaunholz'), 1.5, AXT, 0, 'holz');
 export const BLOECKE = def;
 
 // Bits 6/7 eines Blockbytes tragen einen Zusatz: die Richtung (Ofen, Truhe, Bett, Liane), den Zustand "Stiel" (Pilzblöcke)
@@ -254,14 +270,26 @@ for (const [id, o] of [[GRAS_HOCH, GRAS_HOCH | OBEN], [SEEGRAS_HOCH, SEEGRAS_HOC
 export const WANDBYTE = { [LIANE]: [0, 1, 2, 3].map(r => LIANE | r << 6) }, WANDSEITE = new Uint8Array(256);
 for (const [id, a, b, c] of [[BAUMPILZ, 91, 92, 93], [EFEU, 94, 95, 96]]) { WANDBYTE[id] = [id, a, b, c]; ART[a] = ART[b] = ART[c] = id; }
 for (const id in WANDBYTE) WANDBYTE[id].forEach((b, r) => { WANDSEITE[b] = r; });
+// Acker: trocken oder feucht. Feldfrüchte: vier Stufen, die letzte ist reif. Zauntor: zu oder offen, entlang x oder z
+export const ACKER_NASS = 97, TOR_X = ZAUNTOR, TOR_X_OFFEN = 109, TOR_Z = 110, TOR_Z_OFFEN = 111; ART[ACKER_NASS] = ACKER; ART[TOR_X_OFFEN] = ART[TOR_Z] = ART[TOR_Z_OFFEN] = ZAUNTOR;
+export const TORWECHSEL = { [TOR_X]: TOR_X_OFFEN, [TOR_X_OFFEN]: TOR_X, [TOR_Z]: TOR_Z_OFFEN, [TOR_Z_OFFEN]: TOR_Z };
+// Setzlinge: eigene Bytes, die sich wie die junge Fichte oder die junge Buche verhalten. [Name, Byte, Art, Kachel, Stamm, Laub]
+export const SETZLINGE = [['Eichensetzling', 112, JUNGBUCHE, 'jungeiche', EICHENSTAMM, EICHENLAUB], ['Birkensetzling', 113, JUNGBUCHE, 'jungbirke', BIRKENSTAMM, BIRKENLAUB], ['Lärchensetzling', 114, JUNGFICHTE, 'junglaerche', LAERCHESTAMM, LAERCHENNADELN],
+  ['Zirbensetzling', 119, JUNGFICHTE, 'jungzirbe', ZIRBESTAMM, ZIRBENNADELN], ['Föhrensetzling', 120, JUNGFICHTE, 'jungfoehre', FOEHRESTAMM, FOEHRENNADELN], ['Ahornsetzling', 122, JUNGBUCHE, 'jungahorn', AHORNSTAMM, AHORNLAUB], ['Tannensetzling', 124, JUNGFICHTE, 'jungtanne', TANNENSTAMM, TANNENNADELN]];
+export const BYTEKACHEL = new Uint16Array(256), BYTEDING = new Uint16Array(256), LAUBSETZLING = { [FICHTENNADELN]: JUNGFICHTE, [BUCHENLAUB]: JUNGBUCHE };   // abweichende Kachel und Beute einzelner Bytes; Laub -> Setzling
+export const BAUM = { [JUNGFICHTE]: [FICHTENSTAMM, FICHTENNADELN, true], [JUNGBUCHE]: [BUCHESTAMM, BUCHENLAUB, false] };   // Setzlingsbyte -> Stamm, Laub, Nadelbaum
+SETZLINGE.forEach(([, b, art, k, stamm, laub], i) => { ART[b] = art; BYTEKACHEL[b] = K[k]; BYTEDING[b] = SETZLING_AB + i; LAUBSETZLING[laub] = SETZLING_AB + i; BAUM[b] = [stamm, laub, art === JUNGFICHTE]; });
+// Wuchsstufe 0..3 einer Feldfrucht, -1 = keine; je Frucht die vier Bytes
+export const STUFE = new Int8Array(256).fill(-1), FRUECHTE = { [WEIZENPFLANZE]: [WEIZENPFLANZE, 100, 101, 102], [KAROTTENPFLANZE]: [KAROTTENPFLANZE, 103, 104, 105], [ERDAPFELPFLANZE]: [ERDAPFELPFLANZE, 106, 107, 108] };
+for (const [id, n] of [[WEIZENPFLANZE, 'weizen'], [KAROTTENPFLANZE, 'karotte'], [ERDAPFELPFLANZE, 'erdapfel']]) FRUECHTE[id].forEach((b, i) => { ART[b] = id; STUFE[b] = i; BYTEKACHEL[b] = K[n + i]; });
 const tab = f => { const t = new Uint8Array(256); for (let i = 0; i < 256; i++) t[i] = f(ART[i]) ? 1 : 0; return t; };
 // Form: 0 ganzer Würfel, sonst eigene Gestalt
-export const F_FACKEL = 1, F_BETT = 2, F_KREUZ = 3, F_LIANE = 4, F_SEEROSE = 5, F_TEPPICH = 6, F_QUADER = 7, F_HAENGT = 8;
+export const F_FACKEL = 1, F_BETT = 2, F_KREUZ = 3, F_LIANE = 4, F_SEEROSE = 5, F_TEPPICH = 6, F_QUADER = 7, F_HAENGT = 8, F_FELD = 9, F_ZAUN = 10, F_TOR = 11;
 export const istBlume = b => (b >= MARGERITE && b <= ENZIAN) || BLUMEN.has(b);
 const BLUMEN = new Set([BAERLAUCH, SAUERKLEE, BUSCHWINDROESCHEN, ALPENVEILCHEN, KNABENKRAUT, SCHLUESSELBLUME, HERBSTZEITLOSE, LOEWENZAHN, SILBERDISTEL, SUMPFDOTTERBLUME, TROLLBLUME, WIESENSALBEI, KUHSCHELLE, ARNIKA, ALMRAUSCH, HEIDEKRAUT]);
 const KRAUT = new Set([GRAS_NIEDRIG, GRAS_HOCH, SEEGRAS_NIEDRIG, SEEGRAS_HOCH, FARN, ADLERFARN, SCHILF, ROHRKOLBEN, HEIDELBEERE, PREISELBEERE, HIMBEERE, BROMBEERE, BRENNNESSEL, EIERSCHWAMMERL, FEDERGRAS, WOLLGRAS, SEGGE, PESTWURZ, JUNGFICHTE, JUNGBUCHE]);
 const formVon = b => b === FACKEL ? F_FACKEL : b === BETT || b === BETT_KOPF ? F_BETT : KRAUT.has(b) || istBlume(b) ? F_KREUZ : b === LIANE || b === EFEU ? F_LIANE : b === SEEROSE || b === TEICHROSE || b === WASSERLINSEN ? F_SEEROSE
-  : b === MOOSTEPPICH || b === SCHNEEDECKE || b === LAUBDECKE ? F_TEPPICH : b === FLIEGENPILZ || b === STEINPILZ || b === PARASOL || b === ZWEIGE || b === STEINCHEN || b === BAUMPILZ ? F_QUADER : b === BARTFLECHTE ? F_HAENGT : 0;
+  : b === MOOSTEPPICH || b === SCHNEEDECKE || b === LAUBDECKE ? F_TEPPICH : b === FLIEGENPILZ || b === STEINPILZ || b === PARASOL || b === ZWEIGE || b === STEINCHEN || b === BAUMPILZ ? F_QUADER : b === BARTFLECHTE ? F_HAENGT : b === ZAUN ? F_ZAUN : b === ZAUNTOR ? F_TOR : b >= WEIZENPFLANZE && b <= ERDAPFELPFLANZE ? F_FELD : 0;
 export const FORM = new Uint8Array(256); for (let i = 0; i < 256; i++) FORM[i] = formVon(ART[i]);
 export const DICKE = new Uint8Array(256).fill(1); DICKE[SCHNEEDECKE] = 2;   // Stärke der Teppiche in 1/16
 export const istBett = b => FORM[b] === F_BETT;
@@ -272,7 +300,7 @@ export const HOCH = tab(b => OBERTEIL[b] > 0);
 export const UFER = tab(b => b === SCHILF || b === ROHRKOLBEN || b === SEGGE);
 // Landgräser weichen, wenn man an ihre Stelle baut
 export const WEICHT = tab(b => b === GRAS_NIEDRIG || b === GRAS_HOCH || b === SCHNEEDECKE || b === LAUBDECKE || b === FEDERGRAS || b === ZWEIGE);
-export const FEST = tab(b => def[b] && b !== WASSER && (formVon(b) === 0 || formVon(b) === F_BETT));
+export const FEST = tab(b => def[b] && b !== WASSER && (formVon(b) === 0 || formVon(b) === F_BETT || formVon(b) === F_ZAUN || formVon(b) === F_TOR)); FEST[TOR_X_OFFEN] = FEST[TOR_Z_OFFEN] = 0;
 export const BETTHOEHE = 9 / 16;
 export const HOEHE = new Float32Array(256); for (let i = 0; i < 256; i++) HOEHE[i] = istBett(i) ? BETTHOEHE : 1;
 // gibt Fackeln, Lianen und Pflanzen Halt
@@ -288,9 +316,13 @@ for (let i = 0; i < 256; i++) { const b = ART[i]; DAEMPFUNG[i] = LAUB[b] || NASS
 // Gestein, in dem Erzadern und andere Gesteine liegen können
 export const GESTEIN = tab(b => b === STEIN || (b >= GRANIT && b <= BASALT) || b === KALKSTEIN || b === GNEIS);
 // Boden, auf dem Kreaturen erscheinen
-export const BODEN = tab(b => (b >= GRAS && b <= KIES) || b === SCHNEE || b === EIS || b === PACKEIS || (b >= GRANIT && b <= SCHLAMM) || b === MOOS_BRUCHSTEIN || b === FLUSSKIESEL || (b >= DUNKLER_SAND && b <= TORF) || (b >= LAUBBODEN && b <= AMEISENHAUFEN && def[b] !== undefined));
+export const BODEN = tab(b => (b >= GRAS && b <= KIES) || b === SCHNEE || b === EIS || b === PACKEIS || (b >= GRANIT && b <= SCHLAMM) || b === MOOS_BRUCHSTEIN || b === FLUSSKIESEL || (b >= DUNKLER_SAND && b <= TORF) || (b >= LAUBBODEN && b <= AMEISENHAUFEN && def[b] !== undefined) || b === ACKER);
+// woran ein Zaun anschließt; was ohne Halt herabfällt
+export const ZAUNHALT = tab(b => HALT[b] || b === ZAUN || b === ZAUNTOR), FAELLT = tab(b => b === SAND || b === KIES || b === DUNKLER_SAND || b === FLUSSKIESEL || b === GEROELL);
 // Boden, auf dem Landgräser stehen
-export const ERDIG = tab(b => b === GRAS || b === ERDE || b === MOOSBLOCK || b === PODSOL || b === GROBE_ERDE || b === SCHLAMM || b === TORF || b === LAUBBODEN || b === TORFMOOS || b === TROCKENRASEN || b === ALMRASEN || b === WURZELWERK);
+export const ERDIG = tab(b => b === GRAS || b === ERDE || b === MOOSBLOCK || b === PODSOL || b === GROBE_ERDE || b === SCHLAMM || b === TORF || b === LAUBBODEN || b === TORFMOOS || b === TROCKENRASEN || b === ALMRASEN || b === WURZELWERK || b === ACKER);
+// was sich mit der Feldhacke zu Acker machen lässt
+export const HACKBAR = tab(b => ERDIG[b] && b !== ACKER && b !== MOOSBLOCK && b !== WURZELWERK && b !== SCHLAMM && b !== TORFMOOS);
 // begrünter Boden, von dem Tiere fressen
 export const WEIDE = tab(b => b === GRAS || b === MOOSBLOCK || b === TROCKENRASEN || b === ALMRASEN);
 export const FACKEL_LICHT = 14;
@@ -303,10 +335,10 @@ export const STUFEN = [null,
   { name: 'Kristall', tempo: 8, schaden: 4 }];
 // Sekunden zum Abbauen: mit bloßer Hand oder falschem Werkzeug dauert Gestein mehr als dreimal so lang
 export const abbauzeit = (haerte, tempo, reicht) => haerte * (reicht ? 1.5 : 5) / tempo;
-const ARTNAMEN = ['spitzhacke', 'axt', 'schaufel', 'schwert'];
+const ARTNAMEN = ['spitzhacke', 'axt', 'schaufel', 'schwert', 'feldhacke'];
 
 export const DINGE = [];
-for (const b of def) if (b && b.id !== BETT_KOPF) DINGE[b.id] = { id: b.id, name: b.name, stapel: STAPEL };
+for (const b of def) if (b && b.id !== BETT_KOPF && formVon(b.id) !== F_FELD) DINGE[b.id] = { id: b.id, name: b.name, stapel: STAPEL };
 const ding = (id, name, mehr) => { DINGE[id] = Object.assign({ id, name, stapel: STAPEL }, mehr); };
 ding(STOCK, 'Stock');
 ding(KOHLE, 'Kohle');
@@ -321,34 +353,71 @@ ding(PREISELBEEREN, 'Preiselbeeren', { nahrung: 2 });
 ding(HIMBEEREN, 'Himbeeren', { nahrung: 2 });
 ding(BROMBEEREN, 'Brombeeren', { nahrung: 2 });
 ding(APFEL, 'Apfel', { nahrung: 4 });
-export const werkzeug = (stufe, art) => WERKZEUG_AB + (stufe - 1) * 4 + art;
-for (let s = 1; s <= 4; s++) for (let art = 0; art < 4; art++) {
+ding(WEIZENSAMEN, 'Weizensamen', { pflanzt: WEIZENPFLANZE });
+ding(WEIZEN, 'Weizen');
+ding(BROT, 'Brot', { nahrung: 7 });
+ding(KAROTTE, 'Karotte', { nahrung: 3, pflanzt: KAROTTENPFLANZE });
+ding(ERDAPFEL, 'Erdapfel', { nahrung: 1, pflanzt: ERDAPFELPFLANZE });
+ding(OFENERDAPFEL, 'Ofenerdapfel', { nahrung: 6 });
+ding(APFELSTRUDEL, 'Apfelstrudel', { nahrung: 11 });
+ding(KAISERSCHMARRN, 'Kaiserschmarrn', { nahrung: 14 });
+ding(HUEHNEREI, 'Hühnerei');
+export const FISCHNAMEN = ['Forelle', 'Lachs', 'Hecht', 'Karpfen'];
+FISCHNAMEN.forEach((n, i) => { ding(FISCH_ROH + i, (i ? 'Roher ' : 'Rohe ') + n, { nahrung: 2 }); ding(FISCH_GEBRATEN + i, (i ? 'Gebratener ' : 'Gebratene ') + n, { nahrung: [6, 8, 7, 6][i] }); });
+ding(ANGEL, 'Angel', { stapel: 1 });
+ding(BOOT, 'Ruderboot', { stapel: 1 });
+ding(SCHERE, 'Schere', { stapel: 1 });
+ding(EIMER, 'Eimer', { stapel: 16 });
+ding(WASSEREIMER, 'Wassereimer', { stapel: 1 });
+ding(MILCHEIMER, 'Milcheimer', { stapel: 1, nahrung: 6, rest: EIMER });
+ding(HONIG, 'Honig', { nahrung: 5 });
+SETZLINGE.forEach(([n, b], i) => ding(SETZLING_AB + i, n, { setzt: b }));
+export const werkzeug = (stufe, art) => art === FELDHACKE ? FELDHACKE_AB + stufe - 1 : WERKZEUG_AB + (stufe - 1) * 4 + art;
+for (let s = 1; s <= 4; s++) for (let art = 0; art < 5; art++) {
   ding(werkzeug(s, art), STUFEN[s].name + ARTNAMEN[art], { stapel: 1, werkzeug: { stufe: s, art } });
 }
 
 // Spawn-Eier; Reihenfolge wie ARTEN in kreaturen.js
 export const TIERNAMEN = ['Hirsch', 'Hase', 'Wildschwein', 'Schaf', 'Kuh', 'Huhn', 'Fuchs', 'Dachs', 'Ente', 'Wolf', 'Bär', 'Specht', 'Spatz', 'Meise', 'Forelle', 'Lachs', 'Hecht', 'Karpfen', 'Gämse', 'Murmeltier', 'Steinbock', 'Eichhörnchen', 'Reiher', 'Biene', 'Fischotter', 'Reh', 'Steinadler', 'Storch', 'Frosch', 'Igel', 'Uhu', 'Auerhahn', 'Schmetterling'];
 TIERNAMEN.forEach((n, i) => ding(EI_AB + i, 'Spawn-Ei ' + n, { ei: i }));
-// Reihenfolge der Auswahl im Kreativmodus: erst alle Blöcke, dann die Gegenstände
-export const REIHE = DINGE.filter(Boolean).sort((a, b) => (BLOECKE[a.id] ? 0 : 1) - (BLOECKE[b.id] ? 0 : 1) || a.id - b.id);
+// Reihenfolge der Auswahl und beim Aufräumen: Böden, Gestein, Erze, Bäume, Pflanzen, Baustoffe, Einrichtung, Werkzeug, Material, Essen, Tiere
+const HOLZARTEN = [FICHTENSTAMM, TANNENSTAMM, LAERCHESTAMM, ZIRBESTAMM, FOEHRESTAMM, BUCHESTAMM, EICHENSTAMM, BIRKENSTAMM, AHORNSTAMM, ERLESTAMM, WEIDESTAMM, MOOSSTAMM, TOTHOLZ];
+const FOLGE = [
+  GRAS, ALMRASEN, TROCKENRASEN, LAUBBODEN, PODSOL, ERDE, GROBE_ERDE, ACKER, WURZELWERK, MOOSBLOCK, TORFMOOS, TORF, SCHLAMM, LEHM, SAND, DUNKLER_SAND, KIES, FLUSSKIESEL, GEROELL, AMEISENHAUFEN, SCHNEE, SCHNEEDECKE, EIS, PACKEIS, WASSER,
+  STEIN, KALKSTEIN, GNEIS, GRANIT, DIORIT, ANDESIT, TIEFENSCHIEFER, TUFFSTEIN, KALZIT, BASALT, FLECHTENFELS, ALGENSTEIN, KERNFELS, KOHLEERZ, KUPFERERZ, EISENERZ, GOLDERZ, KRISTALLERZ,
+  ...HOLZARTEN, FICHTENNADELN, TANNENNADELN, LAERCHENNADELN, ZIRBENNADELN, FOEHRENNADELN, BUCHENLAUB, EICHENLAUB, BIRKENLAUB, AHORNLAUB, ERLENLAUB, WEIDENLAUB, APFELLAUB, VOGELBEERLAUB, HASELLAUB, HOLUNDERLAUB, WACHOLDER, LATSCHE,
+  JUNGFICHTE, SETZLING_AB + 6, SETZLING_AB + 2, SETZLING_AB + 3, SETZLING_AB + 4, JUNGBUCHE, SETZLING_AB, SETZLING_AB + 1, SETZLING_AB + 5,
+  GRAS_NIEDRIG, GRAS_HOCH, FEDERGRAS, WOLLGRAS, SEGGE, FARN, ADLERFARN, PESTWURZ, BRENNNESSEL, HEIDELBEERE, PREISELBEERE, HIMBEERE, BROMBEERE, ALMRAUSCH, HEIDEKRAUT, SCHILF, ROHRKOLBEN, SEEGRAS_NIEDRIG, SEEGRAS_HOCH, SEEROSE, TEICHROSE, WASSERLINSEN,
+  MARGERITE, KORNBLUME, KLATSCHMOHN, LOEWENZAHN, WIESENSALBEI, SCHLUESSELBLUME, KNABENKRAUT, TROLLBLUME, SUMPFDOTTERBLUME, HERBSTZEITLOSE, SCHNEEGLOECKCHEN, MAERZENBECHER, LEBERBLUEMCHEN, BUSCHWINDROESCHEN, ALPENVEILCHEN, BAERLAUCH, SAUERKLEE, GLOCKENBLUME_PFIRSICH, GLOCKENBLUME_RUND, KUHSCHELLE, EDELWEISS, ENZIAN, ARNIKA, SILBERDISTEL,
+  STEINPILZ, EIERSCHWAMMERL, PARASOL, FLIEGENPILZ, BAUMPILZ, PILZ_BRAUN, PILZ_ROT, EFEU, LIANE, BARTFLECHTE, MOOSTEPPICH, LAUBDECKE, ZWEIGE, STEINCHEN, KUERBIS, MELONE,
+  FICHTENBRETTER, TANNENBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, BUCHEBRETTER, EICHENBRETTER, BIRKENBRETTER, AHORNBRETTER, ERLEBRETTER, WEIDEBRETTER, BRUCHSTEIN, MOOS_BRUCHSTEIN, STEINZIEGEL, LEHMZIEGEL, SANDSTEIN, GLAS, KUPFERBLOCK, EISENBLOCK, GOLDBLOCK,
+  WERKBANK, OFEN, TRUHE, BETT, FACKEL, ZAUN, ZAUNTOR, BIENENSTOCK, BOOT,
+  ...[HACKE, AXT, SCHAUFEL, FELDHACKE, SCHWERT].flatMap(art => [1, 2, 3, 4].map(st => werkzeug(st, art))), ANGEL, SCHERE, EIMER, WASSEREIMER, MILCHEIMER,
+  STOCK, KOHLE, KUPFERBARREN, EISENBARREN, GOLDBARREN, WOLLE, WEIZENSAMEN, WEIZEN, HUEHNEREI,
+  APFEL, HEIDELBEEREN, PREISELBEEREN, HIMBEEREN, BROMBEEREN, KAROTTE, ERDAPFEL, OFENERDAPFEL, BROT, HONIG, APFELSTRUDEL, KAISERSCHMARRN, FLEISCH_ROH, FLEISCH_GEBRATEN, FISCH_ROH, FISCH_GEBRATEN, FISCH_ROH + 1, FISCH_GEBRATEN + 1, FISCH_ROH + 2, FISCH_GEBRATEN + 2, FISCH_ROH + 3, FISCH_GEBRATEN + 3];
+export const PLATZ = []; FOLGE.forEach((id, i) => { PLATZ[id] = i; });
+const platzVon = id => PLATZ[id] ?? 10000 + id;
+export const REIHE = DINGE.filter(Boolean).sort((a, b) => platzVon(a.id) - platzVon(b.id));
+export const vergleiche = (a, b) => platzVon(a) - platzVon(b);
 // Reiter der Auswahl; reiterVon gibt die Nummer in REITER
-export const REITER = ['Alle', 'Boden', 'Gestein', 'Holz', 'Pflanzen', 'Geräte', 'Tiere'];
-export const reiterVon = id => {
-  if (id >= EI_AB && !BLOECKE[id]) return 6; const b = BLOECKE[id]; if (!b) return DINGE[id].nahrung ? 4 : 5;
-  if (id === KERNFELS) return 2; if ([WERKBANK, OFEN, TRUHE, FACKEL, BETT, BIENENSTOCK].includes(id)) return 5; if (LAUB[id] || (FORM[id] > F_BETT && b.art !== HACKE)) return 4;
-  return b.art === SCHAUFEL || id === WASSER || id === EIS || id === PACKEIS ? 1 : b.art === AXT ? 3 : b.art === HACKE ? 2 : 5;
-};
+export const REITER = ['Alle', 'Boden', 'Gestein', 'Holz', 'Pflanzen', 'Bauen', 'Geräte', 'Werkzeug', 'Vorräte', 'Tiere'];
+const bis = (a, b) => id => PLATZ[id] >= PLATZ[a] && PLATZ[id] <= PLATZ[b];
+const IM_REITER = [bis(GRAS, WASSER), bis(STEIN, KRISTALLERZ), id => bis(FICHTENSTAMM, TOTHOLZ)(id) || bis(FICHTENBRETTER, WEIDEBRETTER)(id), bis(FICHTENNADELN, MELONE), bis(BRUCHSTEIN, GOLDBLOCK), bis(WERKBANK, BOOT), bis(werkzeug(1, HACKE), MILCHEIMER), bis(STOCK, FISCH_GEBRATEN + 3)];
+export const reiterVon = id => { const i = IM_REITER.findIndex(f => f(id)); return i < 0 ? REITER.length - 1 : i + 1; };
 
 // Rezepte mit Legemuster: höchstens 2x2 geht im Inventar, Größeres nur an der Werkbank.
 // zeichen: Buchstabe im Muster -> Ding oder Liste gleichwertiger Dinge. formlos: Anordnung egal
 const BRETTER = [EICHENBRETTER, BIRKENBRETTER, TANNENBRETTER, FICHTENBRETTER, BUCHEBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, WEIDEBRETTER, ERLEBRETTER, AHORNBRETTER];
+// Gestein, aus dem sich Werkzeug und Öfen bauen lassen
+const FELS = [BRUCHSTEIN, KALKSTEIN, GNEIS, GRANIT, DIORIT, ANDESIT, TIEFENSCHIEFER, TUFFSTEIN, BASALT, FLECHTENFELS];
+const SAMMELNAME = new Map([[EICHENBRETTER, 'Bretter'], [TOTHOLZ, 'Totholz'], [BRUCHSTEIN, 'Gestein aller Art']]);
 export const REZEPTE = [];
-export const GRUPPEN = ['Bauen', 'Einrichtung', 'Werkzeuge'];
+export const GRUPPEN = ['Bauen', 'Einrichtung', 'Werkzeuge', 'Essen'];
 let gruppe = 0;
 function rezept(id, anzahl, muster, zeichen, formlos = false) {
   const b = Math.max(...muster.map(z => z.length)), h = muster.length, felder = [], zutaten = [];
   for (const z of muster) for (let x = 0; x < b; x++) felder.push(z[x] && z[x] !== '.' ? [].concat(zeichen[z[x]]) : null);
-  for (const k in zeichen) { const was = [].concat(zeichen[k]); zutaten.push({ was, n: muster.join('').split(k).length - 1, name: was.length > 1 ? (was[0] === EICHENBRETTER ? 'Bretter' : 'Totholz') : DINGE[was[0]].name }); }
+  for (const k in zeichen) { const was = [].concat(zeichen[k]); zutaten.push({ was, n: muster.join('').split(k).length - 1, name: was.length > 1 ? SAMMELNAME.get(was[0]) : DINGE[was[0]].name }); }
   REZEPTE.push({ id, anzahl, b, h, felder, formlos, bank: b > 2 || h > 2, zutaten, gruppe });
 }
 rezept(EICHENBRETTER, 4, ['A'], { A: EICHENSTAMM });
@@ -373,23 +442,35 @@ rezept(GOLDBLOCK, 1, ['AAA', 'AAA', 'AAA'], { A: GOLDBARREN });
 gruppe = 1;
 rezept(WERKBANK, 1, ['AA', 'AA'], { A: BRETTER });
 rezept(FACKEL, 4, ['K', 'S'], { K: KOHLE, S: STOCK });
-rezept(OFEN, 1, ['AAA', 'A.A', 'AAA'], { A: BRUCHSTEIN });
+rezept(OFEN, 1, ['AAA', 'A.A', 'AAA'], { A: FELS });
 rezept(TRUHE, 1, ['AAA', 'A.A', 'AAA'], { A: BRETTER });
 rezept(BETT, 1, ['WWW', 'AAA'], { W: WOLLE, A: BRETTER });
+rezept(ZAUN, 4, ['ASA', 'ASA'], { A: BRETTER, S: STOCK });
+rezept(ZAUNTOR, 1, ['SAS', 'SAS'], { A: BRETTER, S: STOCK });
+rezept(BOOT, 1, ['A.A', 'AAA'], { A: BRETTER });
 gruppe = 2;
-[BRETTER, BRUCHSTEIN, EISENBARREN, KRISTALLERZ].forEach((stoff, i) => {
+rezept(ANGEL, 1, ['..S', '.SW', 'S.W'], { S: STOCK, W: WOLLE });
+rezept(EIMER, 1, ['A.A', '.A.'], { A: EISENBARREN });
+rezept(SCHERE, 1, ['.A', 'A.'], { A: EISENBARREN });
+[BRETTER, FELS, EISENBARREN, KRISTALLERZ].forEach((stoff, i) => {
   const z = { A: stoff, S: STOCK };
   rezept(werkzeug(i + 1, HACKE), 1, ['AAA', '.S.', '.S.'], z);
   rezept(werkzeug(i + 1, AXT), 1, ['AA', 'AS', '.S'], z);
   rezept(werkzeug(i + 1, SCHAUFEL), 1, ['A', 'S', 'S'], z);
   rezept(werkzeug(i + 1, SCHWERT), 1, ['A', 'A', 'S'], z);
+  rezept(werkzeug(i + 1, FELDHACKE), 1, ['AA', '.S', '.S'], z);
 });
+gruppe = 3;
+rezept(BROT, 1, ['AAA'], { A: WEIZEN });
+rezept(APFELSTRUDEL, 1, ['AAA', 'WWW'], { A: APFEL, W: WEIZEN });
+rezept(KAISERSCHMARRN, 1, ['EME', 'WPW'], { E: HUEHNEREI, M: MILCHEIMER, W: WEIZEN, P: PREISELBEEREN });
 
 // Ofen
 export const SCHMELZEN = new Map([[KUPFERERZ, KUPFERBARREN], [EISENERZ, EISENBARREN], [GOLDERZ, GOLDBARREN],
-  [FLEISCH_ROH, FLEISCH_GEBRATEN], [SAND, GLAS], [LEHM, LEHMZIEGEL], [BRUCHSTEIN, STEIN]]);
+  [FLEISCH_ROH, FLEISCH_GEBRATEN], [SAND, GLAS], [LEHM, LEHMZIEGEL], [BRUCHSTEIN, STEIN], [ERDAPFEL, OFENERDAPFEL],
+  ...FISCHNAMEN.map((_, i) => [FISCH_ROH + i, FISCH_GEBRATEN + i]), ...HOLZARTEN.map(h => [h, KOHLE])]);   // aus Stämmen wird Holzkohle
 export const SCHMELZZEIT = 8;                                 // Sekunden je Stück
-export const BRENNSTOFF = new Map([[KOHLE, 64], [KRISTALLERZ, 320]]); // Brenndauer in Sekunden
+export const BRENNSTOFF = new Map([[KRISTALLERZ, 320], [KOHLE, 64], [TORF, 24], ...HOLZARTEN.map(h => [h, 16]), ...BRETTER.map(b => [b, 12]), [ZAUN, 8], [ZWEIGE, 4], [STOCK, 4]]); // Brenndauer in Sekunden
 
 export const TAGESLAENGE = 1200;  // 20 Minuten
 // Namen der Biome, Reihenfolge wie die Nummern in welt-gen.js
@@ -397,8 +478,13 @@ export const BIOME = ['Wiese', 'Wald', 'Berge', 'Wüste', 'Schneegebiet', 'Seenl
 
 // Schwierigkeitsgrade: Schaden durch Gegner, Gegner zugleich, Hungertempo, Leben, unter das Hungern nicht drückt
 export const GRADE = [
-  { name: 'Friedlich', schaden: 0, gegner: 0, hunger: 0, rest: 20 },
-  { name: 'Leicht', schaden: 0.5, gegner: 3, hunger: 1, rest: 10 },
-  { name: 'Normal', schaden: 1, gegner: 6, hunger: 1, rest: 0 },
-  { name: 'Schwer', schaden: 1.5, gegner: 10, hunger: 1.5, rest: 0 }];
+  { name: 'Friedlich', schaden: 0, gegner: 0, hunger: 0, rest: 20, sturz: 0 },
+  { name: 'Leicht', schaden: 0.5, gegner: 3, hunger: 1, rest: 10, sturz: 0.6 },
+  { name: 'Normal', schaden: 1, gegner: 6, hunger: 1, rest: 0, sturz: 1 },
+  { name: 'Schwer', schaden: 1.5, gegner: 10, hunger: 1.5, rest: 0, sturz: 1.2 }];
 export const NORMAL = 2;
+
+// Womit man Tiere anlockt und füttert: Nummer der Art wie in TIERNAMEN -> Futter. Was hier fehlt, lässt sich nicht züchten.
+const WURZELN = [KAROTTE, ERDAPFEL], FISCHE = [0, 1, 2, 3].map(i => FISCH_ROH + i), BEEREN = [HEIDELBEEREN, PREISELBEEREN, HIMBEEREN, BROMBEEREN];
+export const FUTTER = { 0: [APFEL, KAROTTE], 1: [KAROTTE, LOEWENZAHN], 2: [...WURZELN, APFEL], 3: [WEIZEN], 4: [WEIZEN], 5: [WEIZENSAMEN], 6: [FLEISCH_ROH, ...BEEREN], 7: [APFEL, ...BEEREN], 8: [WEIZENSAMEN, BROT], 18: [WEIZEN, APFEL], 19: [KAROTTE, LOEWENZAHN], 20: [WEIZEN, APFEL],
+  21: [WEIZENSAMEN, APFEL], 24: FISCHE, 25: [APFEL, KAROTTE], 29: [APFEL, ...BEEREN], 31: [HEIDELBEEREN, PREISELBEEREN] };

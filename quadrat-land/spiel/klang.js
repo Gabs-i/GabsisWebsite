@@ -115,6 +115,16 @@ export class Klang {
     lege('platsch', material({ dauer: 0.6, tief: 1700, hoch: 260, koerner: 14, abkling: 14 }));
     const klopf = material({ ...STOFFE.holz, dauer: 0.055, koerner: 1, abkling: 120, tonAbkling: 90 }), wirbel = new Float32Array(Math.floor(0.66 * RATE)); for (let i = 0; i < 11; i++) for (let j = 0, o = Math.floor(i * 0.055 * RATE); j < klopf.length && o + j < wirbel.length; j++) wirbel[o + j] += klopf[j] * (0.55 + 0.45 * Math.sin((i + 1) / 12 * Math.PI));
     lege('klopfen', wirbel);
+    // Geräte: Angel, Ruder, Zauntor, Schere, Melken
+    const reihe = (dauer, ...t) => { const a = new Float32Array(Math.floor(dauer * RATE)); for (const [wann, laut, b] of t) for (let i = 0, o = Math.floor(wann * RATE); i < b.length && o + i < a.length; i++) a[o + i] += b[i] * laut; return fertig(a); };
+    const knack = (tief, hoch, ab, ton = 0) => material({ dauer: 0.09, tief, hoch, koerner: 1, abkling: ab, ton, tonAnteil: ton ? 0.2 : 0, tonAbkling: 70 });
+    { const a = new Float32Array(Math.floor(0.42 * RATE)); let l = 0, h = 0; for (let i = 0; i < a.length; i++) { const t = i / a.length, k = 0.05 + 0.35 * Math.sin(t * Math.PI); l += (rnd() - l) * k; h += (l - h) * 0.06; a[i] = (l - h) * Math.sin(t * Math.PI) ** 2; } lege('wurf', fertig(a)); }
+    lege('kurbel', reihe(0.5, ...Array.from({ length: 11 }, (_, i) => [i * 0.042, 0.4 + 0.6 * (i % 2), knack(5200, 1500, 150, 1700 + i * 30)])));
+    lege('biss', reihe(0.55, [0, 1, material({ dauer: 0.5, tief: 1500, hoch: 220, koerner: 9, abkling: 17 })], [0.02, 0.5, knack(900, 120, 40, 240)]));
+    lege('ruder', reihe(0.7, [0, 0.35, knack(900, 150, 55, 150)], [0.1, 1, material({ dauer: 0.55, tief: 1000, hoch: 180, koerner: 11, abkling: 12 })]));
+    lege('tor', reihe(0.42, [0, 0.6, stimme({ teile: [[0.2, 0, [210, 330, 280], 1]], formanten: [[900, 4, 1], [1900, 5, 0.6]], rau: 0.7, hauch: 0.3 })], [0.19, 1, material({ ...STOFFE.holz, dauer: 0.2, abkling: 45 })]));
+    lege('schere', reihe(0.42, [0, 0.8, knack(8500, 2600, 90, 2900)], [0.07, 1, knack(9000, 3000, 110, 3500)], [0.22, 0.8, knack(8500, 2600, 90, 2700)], [0.29, 1, knack(9000, 3000, 110, 3300)]));
+    lege('milch', reihe(1, ...[0, 0.27, 0.52, 0.76].map((t, i) => [t, 0.7 + i * 0.1, material({ dauer: 0.22, tief: 6000 - i * 900, hoch: 1500 - i * 250, koerner: 5, abkling: 18, ton: 620 - i * 60, tonAnteil: 0.05, tonAbkling: 25 })])));
     lege('klick', material({ dauer: 0.05, tief: 2400, hoch: 500, koerner: 1, abkling: 130, ton: 620, tonAnteil: 0.2, tonAbkling: 90 }));
     lege('truhe', material({ dauer: 0.35, tief: 1100, hoch: 150, koerner: 4, abkling: 38, ton: 150, tonAnteil: 0.12, tonAbkling: 24 }));
   }

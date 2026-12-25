@@ -13,6 +13,7 @@ export function haelt(welt, x, y, z, b) {
     case D.F_QUADER: return art === D.BAUMPILZ ? D.HALT[welt.roh(x + LX[D.WANDSEITE[b]], y, z + LZ[D.WANDSEITE[b]])] === 1 : D.HALT[unten] === 1;
     case D.F_SEEROSE: return D.NASS[unten] === 1;
     case D.F_TEPPICH: return D.HALT[unten] === 1;
+    case D.F_FELD: return D.ART[unten] === D.ACKER;
     case D.F_KREUZ:
       if (D.HOCH[b]) { if (D.IST_OBEN[b]) return unten === art; if (welt.roh(x, y + 1, z) !== D.OBERTEIL[art]) return false; }
       return D.NASS[b] ? D.HALT[unten] === 1 : D.ERDIG[unten] === 1 || (D.UFER[b] === 1 && D.HALT[unten] === 1);
@@ -23,7 +24,7 @@ export function haelt(welt, x, y, z, b) {
 export function setzbar(welt, id, x, y, z, nx, nz) {
   const da = welt.roh(x, y, z), frei = q => q === D.LUFT || D.WEICHT[q] === 1;
   if (id === D.SEEGRAS_NIEDRIG || id === D.SEEGRAS_HOCH) return da === D.WASSER && D.HALT[welt.roh(x, y - 1, z)] && (id === D.SEEGRAS_NIEDRIG || welt.roh(x, y + 1, z) === D.WASSER) ? id : -1;
-  if (!frei(da)) return -1;
+  if (!frei(da) || (da === D.WASSER && D.FORM[id] === D.F_FELD)) return -1;
   if (D.WANDBYTE[id]) {
     if (nx || nz) for (let r = 0; r < 4; r++) if (LX[r] === -nx && LZ[r] === -nz && D.HALT[welt.roh(x - nx, y, z - nz)]) return D.WANDBYTE[id][r];
     const oben = welt.roh(x, y + 1, z); return D.ART[oben] === id && id !== D.BAUMPILZ ? oben : -1;

@@ -18,7 +18,7 @@ export class Fenster {
     this.lage = lage; this.klang = klang; this.e = document.getElementById('fenster'); this.offen = false;
     this.handId = 0; this.handN = 0; this.hand = new Fach(lage); this.hand.e.id = 'hand'; document.body.append(this.hand.e);
     this.tipp = neu(''); this.tipp.id = 'tipp'; document.body.append(this.tipp);
-    this.faecher = []; this.rezepte = []; this.mx = this.my = 0; this.unter = null; this.zug = null; this.zuletzt = null; this.nurMachbar = false; this.reiter = 0;
+    this.faecher = []; this.rezepte = []; this.mx = this.my = 0; this.unter = null; this.zug = null; this.zuletzt = null; this.nurMachbar = false; this.reiter = 0; this.sucht = '';
     this.feld = new Faecher(9); this.breite = 0; this.ergebnis = new Faecher(1); this.rezept = null; this.geist = null;   // Legefeld, erkanntes Rezept, blasse Vorschau
     this.beiHerstellung = () => {};                 // (Ding, Anzahl), für die Statistik
     this.beiRest = () => {};                        // (Ding, Anzahl), was beim Schließen nirgends mehr hineinpasst
@@ -30,11 +30,12 @@ export class Fenster {
     addEventListener('mouseup', () => { this.zug = null; });
     this.e.addEventListener('mousedown', e => {
       if (e.target.classList.contains('suche')) return; e.preventDefault(); if (document.activeElement) document.activeElement.blur(); if (e.button === 1) return;
-      const f = e.target.closest('[data-f]'), r = e.target.closest('[data-r]'), p = e.target.closest('[data-p]'), w = e.target.closest('[data-w]');
+      const f = e.target.closest('[data-f]'), r = e.target.closest('[data-r]'), p = e.target.closest('[data-p]'), w = e.target.closest('[data-w]'), o = e.target.closest('[data-o]');
       if (f) this.klick(this.faecher[f.dataset.f], e.button, e.shiftKey, e.detail);
       else if (r) this.waehle(D.REZEPTE[r.dataset.r], e.shiftKey);
       else if (p) this.palette(+p.dataset.p, e.button, e.shiftKey);
       else if (w) { this.nurMachbar = w.dataset.w === '1'; this.klang.spiele('klick', 0.35, 1); }
+      else if (o) { if (o.dataset.o === 'inv') this.inv.ordne(9, 36); else for (const t of this.b.teile || [this.b.f]) t.ordne(); this.klang.spiele('klick', 0.5, 1.1); }
       else return;
       this.auffrischen(true); this.tippZeigen(e.target);
     });
@@ -53,7 +54,8 @@ export class Fenster {
     this.breite = legen ? art === 'werkbank' ? 3 : 2 : 0;
     if (legen) e.append(this.rezeptliste());
     e.append(rechts);
-    rechts.append(neu('titel', palette ? 'Blöcke und Gegenstände' : { inventar: 'Herstellen', werkbank: 'Werkbank', truhe: behaelter && behaelter.teile ? 'Doppeltruhe' : 'Truhe', ofen: 'Ofen' }[art]));
+    const ordnen = (kopf, was) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ruhig ordnen'; b.textContent = 'Ordnen'; b.dataset.o = was; kopf.append(b); return kopf; };
+    const kopf = neu('titel', palette ? 'Blöcke und Gegenstände' : { inventar: 'Herstellen', werkbank: 'Werkbank', truhe: behaelter && behaelter.teile ? 'Doppeltruhe' : 'Truhe', ofen: 'Ofen' }[art]); rechts.append(art === 'truhe' ? ordnen(kopf, 'truhe') : kopf);
     if (legen) {
       const w = neu('legen'), g = neu('gitter feld'), o = neu('spalte'); g.style.gridTemplateColumns = `repeat(${this.breite},48px)`;
       for (let i = 0; i < this.breite * this.breite; i++) g.append(this.neuesFach(this.feld, i));
@@ -66,15 +68,18 @@ export class Fenster {
       links.append(mit('Zutat', this.neuesFach(behaelter.f, 0)), fl, mit('Brennstoff', this.neuesFach(behaelter.f, 1)));
       o.append(links, pf, mit('Ergebnis', this.neuesFach(behaelter.f, 2))); rechts.append(o);
     } else if (palette) {
-      const g = neu('gitter palette'), t = neu('wahl eng reiter'), s = document.createElement('input'), alle = [];
-      s.type = 'text'; s.className = 'suche'; s.placeholder = 'Suchen …'; s.maxLength = 30; s.autocomplete = 'off'; s.spellcheck = false; s.setAttribute('aria-label', 'Suchen');
+      const g = neu('gitter palette'), t = neu('wahl eng reiter'), s = this.suchfeld('Suchen …'), alle = [];
       for (const d of D.REIHE) { const f = new Fach(this.lage); f.e.dataset.p = d.id; f.zeige(d.id, 1); g.append(f.e); alle.push([f.e, D.reiterVon(d.id), d.name.toLowerCase()]); }
       const filter = () => { const w = s.value.trim().toLowerCase(), r = w ? 0 : this.reiter; for (const [k, n, name] of alle) k.style.display = (!r || n === r) && (!w || name.includes(w)) ? '' : 'none'; [...t.children].forEach((b, i) => b.setAttribute('aria-pressed', i === r)); g.scrollTop = 0; };
       D.REITER.forEach((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = () => { this.reiter = i; s.value = ''; filter(); this.klang.spiele('klick', 0.35, 1); }; t.append(b); });
-      s.oninput = filter; s.onkeydown = e => { if (e.code !== 'Escape') e.stopPropagation(); }; rechts.append(t, s, g); filter();
+      s.oninput = filter; rechts.append(t, s, g); filter();
     }
-    rechts.append(neu('titel zwei', 'Inventar'), gitter(inv, 9, 36), gitter(inv, 0, 9, 'leiste'));
+    rechts.append(ordnen(neu('titel zwei', 'Inventar'), 'inv'), gitter(inv, 9, 36), gitter(inv, 0, 9, 'leiste'));
     e.style.display = 'flex'; this.rechne(); this.auffrischen(true);
+  }
+  suchfeld(text) {
+    const s = document.createElement('input'); s.type = 'text'; s.className = 'suche'; s.placeholder = text; s.maxLength = 30; s.autocomplete = 'off'; s.spellcheck = false; s.setAttribute('aria-label', 'Suchen');
+    s.onkeydown = e => { if (e.code !== 'Escape') e.stopPropagation(); }; return s;
   }
   rezeptliste() {
     const l = neu('liste'), wahl = neu('wahl eng'), r = neu('rezepte');
@@ -87,12 +92,13 @@ export class Fenster {
         const k = neu('rezept'), f = new Fach(this.lage), t = neu('rtext'), z = neu('zutaten'); k.dataset.r = i; f.zeige(q.id, q.anzahl);
         t.append(neu('rname', D.DINGE[q.id].name), z);
         const zahlen = q.zutaten.map(w => { const zz = neu('zutat'), s = neu('symbol mini'), n = neu('anteil'); s.style.backgroundPosition = this.lage[w.was[0]]; zz.title = w.name; zz.append(s, n); z.append(zz); return n; });
-        k.append(f.e, t); r.append(k); const e = { r: q, k, zahlen, kopf }; this.rezepte.push(e); zeilen.push(e);
+        k.append(f.e, t); r.append(k); const e = { r: q, k, zahlen, kopf }; this.rezepte.push(e); zeilen.push(e); e.name = [q.id, ...q.zutaten.flatMap(w => w.was)].map(d => D.DINGE[d].name).join('|').toLowerCase();
       });
       if (!zeilen.length) kopf.remove();
     });
     this.leerText = neu('klein leer', 'Zutaten für kein Rezept vorhanden.'); r.append(this.leerText);
-    l.append(neu('titel', 'Rezepte'), wahl, r); return l;
+    const s = this.suchfeld('Rezept oder Zutat suchen …'); this.sucht = ''; s.oninput = () => { this.sucht = s.value.trim().toLowerCase(); r.scrollTop = 0; this.auffrischen(true); };
+    l.append(neu('titel', 'Rezepte'), wahl, s, r); return l;
   }
   neuesFach(fach, i) { const f = new Fach(this.lage); f.e.dataset.f = this.faecher.length; this.faecher.push({ f, fach, i }); return f.e; }
   rechne() { this.rezept = this.breite ? findeRezept(this.feld, this.breite) : null; this.ergebnis.setze(0, this.rezept ? this.rezept.id : 0, this.rezept ? this.rezept.anzahl : 0); }
@@ -102,7 +108,8 @@ export class Fenster {
       this.stand = st; if (this.breite) this.rechne(); if (this.geist && !this.feld.leer()) this.geist = null;
       for (const q of this.faecher) {
         const g = this.geist, v = g && (q.fach === this.feld ? g.felder[q.i] : q.fach === this.ergebnis ? g.r.id : 0);
-        if (v) q.f.zeige(v, 1, true); else q.f.zeige(q.fach.id[q.i], q.fach.n[q.i], false);
+        if (v) q.f.zeige(v, 1, true); else { const id = q.fach.id[q.i]; q.f.zeige(id, q.fach.n[q.i], false); }
+        const fremd = !!this.sucht && q.fach === this.inv && !(q.fach.id[q.i] && D.DINGE[q.fach.id[q.i]].name.toLowerCase().includes(this.sucht)); if (fremd !== !!q.fremd) { q.fremd = fremd; q.f.e.classList.toggle('fremd', fremd); }
       }
       if (this.breite) this.listeZeigen();
       this.hand.zeige(this.handId, this.handN); this.hand.e.style.display = this.handId ? 'block' : 'none';
@@ -112,12 +119,12 @@ export class Fenster {
   listeZeigen() {
     const koepfe = new Set(); let sichtbar = 0;
     for (const q of this.rezepte) {
-      const geht = machbar(this.inv, this.feld, q.r), da = geht || !this.nurMachbar; q.k.classList.toggle('geht', geht); q.k.style.display = da ? '' : 'none'; if (da) { koepfe.add(q.kopf); sichtbar++; }
+      const geht = machbar(this.inv, this.feld, q.r), da = (geht || !this.nurMachbar) && (!this.sucht || q.name.includes(this.sucht)); q.k.classList.toggle('geht', geht); q.k.style.display = da ? '' : 'none'; if (da) { koepfe.add(q.kopf); sichtbar++; }
       q.r.zutaten.forEach((z, i) => { const n = this.inv.zaehle(z.was) + this.feld.zaehle(z.was), e = q.zahlen[i]; e.textContent = `${Math.min(n, 999)}/${z.n}`; e.classList.toggle('fehlt', n < z.n); });
       q.k.classList.toggle('liegt', q.r === this.rezept);
     }
     for (const q of this.rezepte) q.kopf.style.display = koepfe.has(q.kopf) ? '' : 'none';
-    this.leerText.style.display = sichtbar ? 'none' : ''; this.schalter.forEach((b, i) => b.setAttribute('aria-pressed', (i === 1) === this.nurMachbar));
+    this.leerText.style.display = sichtbar ? 'none' : ''; this.leerText.textContent = this.sucht ? 'Kein Rezept gefunden.' : 'Zutaten für kein Rezept vorhanden.'; this.schalter.forEach((b, i) => b.setAttribute('aria-pressed', (i === 1) === this.nurMachbar));
     const id = this.rezept ? this.rezept.id : this.geist ? this.geist.r.id : 0; this.ergName.textContent = id ? D.DINGE[id].name : ''; this.ergName.classList.toggle('fehlt', !this.rezept && !!id);
   }
   passt(q, id) {                                    // Ofenfächer nehmen nur Passendes, das Ergebnisfach nichts
@@ -174,7 +181,11 @@ export class Fenster {
     else { if (id && !this.passt(q, id)) return; const a = q.fach.id[q.i], m = q.fach.n[q.i]; if (!id && !a) return; q.fach.setze(q.i, id, n); inv.setze(k, a, m); if (this.art === 'ofen' && q.fach === this.b.f && q.i === 2 && a) this.beiHerstellung(a, m); }
     this.klang.spiele('klick', 0.35, 1); this.auffrischen(true);
   }
-  verbrauche(mal) { const r = this.rezept; for (let i = 0; i < this.breite * this.breite; i++) if (this.feld.id[i]) this.feld.setze(i, this.feld.id[i], this.feld.n[i] - mal); this.beiHerstellung(r.id, mal * r.anzahl); this.rechne(); }
+  verbrauche(mal) { const r = this.rezept; for (let i = 0; i < this.breite * this.breite; i++) if (this.feld.id[i]) {
+      const rest = D.DINGE[this.feld.id[i]].rest; this.feld.setze(i, this.feld.id[i], this.feld.n[i] - mal);
+      if (rest) { const n = this.inv.lege(rest, mal); if (n) this.beiRest(rest, n); }   // der leere Eimer bleibt übrig
+    }
+    this.beiHerstellung(r.id, mal * r.anzahl); this.rechne(); }
   hole(alles) {                                     // Ergebnis nehmen: in die Hand, mit Umschalt so viele wie möglich ins Inventar
     const r = this.rezept; if (!r) return; const max = D.DINGE[r.id].stapel;
     if (alles) { let n = 0; while (this.rezept === r && this.inv.platzFuer(r.id, r.anzahl) && n++ < 99) { this.inv.lege(r.id, r.anzahl); this.verbrauche(1); } if (!n) return; }
@@ -204,7 +215,7 @@ export class Fenster {
   }
   schliesse() {
     this.handZurueck(); raeumeFeld(this.inv, this.feld); for (const [id, n] of this.loses()) this.beiRest(id, n); for (let i = 0; i < 9; i++) this.feld.setze(i, 0, 0);
-    this.handId = 0; this.handN = 0; this.hand.e.style.display = 'none'; this.tipp.style.display = 'none'; this.unter = this.geist = this.rezept = null; this.breite = 0;
+    this.handId = 0; this.handN = 0; this.hand.e.style.display = 'none'; this.tipp.style.display = 'none'; this.unter = this.geist = this.rezept = null; this.breite = 0; this.sucht = '';
     this.offen = false; this.e.style.display = 'none'; this.e.textContent = ''; this.faecher = []; this.rezepte = []; this.b = null;
   }
 }

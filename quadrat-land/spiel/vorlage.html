@@ -65,7 +65,7 @@ input[type=text]{background:#151a13;border:0;box-shadow:0 0 0 3px var(--rand),in
 .zahl{position:absolute;right:4px;bottom:0;font-weight:700;font-size:15px;text-shadow:0 2px 0 #000,0 0 3px #000}
 #fenster{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;flex-direction:column;gap:9px;background:var(--dunkel);box-shadow:inset 0 0 0 3px var(--licht),0 0 0 4px var(--rand);padding:16px 18px;z-index:4;max-height:calc(100vh - 16px);overflow:auto}
 #fenster .fach:hover{background:#4a5645}
-.titel{font-weight:700;font-size:18px}.titel.zwei{font-size:15px;color:var(--leise)}
+.titel{font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:space-between}button.ordnen{padding:3px 10px;font-size:13px}.fach.fremd .symbol,.fach.fremd .zahl{opacity:.22}.titel.zwei{font-size:15px;color:var(--leise)}
 .gitter{display:grid;grid-template-columns:repeat(9,48px);gap:4px;flex:none}.gitter.leiste{margin-top:4px}
 .palette{grid-template-columns:repeat(9,48px);overflow:auto;flex:0 1 auto;height:270px;align-content:start;padding-right:4px}.reiter{gap:6px}.wahl.reiter button{padding:5px 2px;font-size:12.5px}input[type=text].suche{padding:5px 9px;font-size:14px;width:calc(100% - 6px);margin:2px 3px}
 .haupt{display:flex;flex-direction:column;gap:9px;min-height:0}

@@ -143,11 +143,13 @@ function pflanzflaeche(x, y, z, i, kachel, dreh) {
 function pflanze(x, y, z, i, b) {
   const form = D.FORM[b], art = D.ART[b], k = D.BLOECKE[art].k, wuerfeln = Math.imul(x * 7 + z * 13 + 5, 0x9e3779b1) >>> 24;
   if (form === D.F_KREUZ) {
-    const vx = (wuerfeln & 3) - 1, vz = (wuerfeln >> 2 & 3) - 1, kachel = D.IST_OBEN[b] ? k[0] : k[2];
+    const vx = (wuerfeln & 3) - 1, vz = (wuerfeln >> 2 & 3) - 1, kachel = D.BYTEKACHEL[b] || (D.IST_OBEN[b] ? k[0] : k[2]);
     for (let q = 0; q < 2; q++) {
       for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2; EX[e] = (s ? 14 : 2) + vx; EZ[e] = (s === (q === 0) ? 14 : 2) + vz; EY[e] = e >= 2 ? 16 : 0; }
       pflanzflaeche(x, y, z, i, kachel, 0);
     }
+  } else if (form === D.F_FELD) {                   // Feldfrucht: zwei Reihen längs, zwei quer
+    for (let q = 0; q < 4; q++) { const c = q & 1 ? 12 : 4; for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2 ? 16 : 0; EX[e] = q < 2 ? c : s; EZ[e] = q < 2 ? s : c; EY[e] = e >= 2 ? 16 : 0; } pflanzflaeche(x, y, z, i, D.BYTEKACHEL[b], 0); }
   } else if (form === D.F_HAENGT) {
     for (let q = 0; q < 2; q++) { for (let e = 0; e < 4; e++) { const s = e === 1 || e === 2; EX[e] = s ? 14 : 2; EZ[e] = s === (q === 0) ? 14 : 2; EY[e] = e >= 2 ? 16 : 0; } pflanzflaeche(x, y, z, i, k[2], 0); }
   } else if (form === D.F_LIANE) {                  // Richtung: Wand bei -z, -x, +z, +x
@@ -188,29 +190,46 @@ function quader(x, y, z, i, b) {
   for (const q of l[(w >> 2) % l.length]) {
     let x0 = q[0], z0 = q[2], x1 = q[3], z1 = q[5]; const y0 = q[1], y1 = q[4];
     for (let d = 0; d < dreh; d++) { const a = x0, c = x1; x0 = z0; x1 = z1; z0 = 16 - c; z1 = 16 - a; }     // -z -> -x -> +z -> +x
-    for (let dir = 0; dir < 6; dir++) {
-      if (dir === 3 && y0 === 0) continue;
-      let o = platz(false);
-      for (let k = 0; k < 4; k++) {
-        const pu = k === 1 || k === 2, pv = k >= 2; let px, py, pz;
-        switch (dir) {
-          case 0: px = x1; pz = pu ? z0 : z1; py = pv ? y1 : y0; break;
-          case 1: px = x0; pz = pu ? z1 : z0; py = pv ? y1 : y0; break;
-          case 2: py = y1; px = pu ? x1 : x0; pz = pv ? z0 : z1; break;
-          case 3: py = y0; px = pu ? x1 : x0; pz = pv ? z1 : z0; break;
-          case 4: pz = z1; px = pu ? x1 : x0; py = pv ? y1 : y0; break;
-          default: pz = z0; px = pu ? x0 : x1; py = pv ? y1 : y0;
-        }
-        opak[o++] = x + (px >> 4) | z + (pz >> 4) << 5 | y + (py >> 4) << 10 | dir << 18 | 3 << 21 | h << 23 | g << 27;
-        opak[o++] = wort(q[6]) | (px & 15) << 8 | (py & 15) << 12 | (pz & 15) << 16 | k << 20;
+    kiste(x, y, z, h, g, x0, y0, z0, x1, y1, z1, q[6]);
+  }
+}
+function kiste(x, y, z, h, g, x0, y0, z0, x1, y1, z1, kachel) {
+  for (let dir = 0; dir < 6; dir++) {
+    if (dir === 3 && y0 === 0) continue;
+    let o = platz(false);
+    for (let k = 0; k < 4; k++) {
+      const pu = k === 1 || k === 2, pv = k >= 2; let px, py, pz;
+      switch (dir) {
+        case 0: px = x1; pz = pu ? z0 : z1; py = pv ? y1 : y0; break;
+        case 1: px = x0; pz = pu ? z1 : z0; py = pv ? y1 : y0; break;
+        case 2: py = y1; px = pu ? x1 : x0; pz = pv ? z0 : z1; break;
+        case 3: py = y0; px = pu ? x1 : x0; pz = pv ? z1 : z0; break;
+        case 4: pz = z1; px = pu ? x1 : x0; py = pv ? y1 : y0; break;
+        default: pz = z0; px = pu ? x0 : x1; py = pv ? y1 : y0;
       }
+      opak[o++] = x + (px >> 4) | z + (pz >> 4) << 5 | y + (py >> 4) << 10 | dir << 18 | 3 << 21 | h << 23 | g << 27;
+      opak[o++] = wort(kachel) | (px & 15) << 8 | (py & 15) << 12 | (pz & 15) << 16 | k << 20;
     }
   }
 }
 
+// Zaun: Pfosten, dazu Latten zu jedem Nachbarn, der Halt gibt. Tor: zwei Pfosten und zwei Flügel, offen nach hinten geschwenkt
+function zaun(x, y, z, i) {
+  const h = himmel[i], g = glut[i], k = D.KACHEL.zaunholz; kiste(x, y, z, h, g, 6, 0, 6, 10, 16, 10, k);
+  for (const u of [5, 11]) {
+    if (D.ZAUNHALT[reg[i + 1]]) kiste(x, y, z, h, g, 10, u, 7, 16, u + 3, 9, k); if (D.ZAUNHALT[reg[i - 1]]) kiste(x, y, z, h, g, 0, u, 7, 6, u + 3, 9, k);
+    if (D.ZAUNHALT[reg[i + B]]) kiste(x, y, z, h, g, 7, u, 10, 9, u + 3, 16, k); if (D.ZAUNHALT[reg[i - B]]) kiste(x, y, z, h, g, 7, u, 0, 9, u + 3, 6, k);
+  }
+}
+const TOR_ZU = [[0, 3, 7, 2, 16, 9], [14, 3, 7, 16, 16, 9], [2, 5, 7, 14, 8, 9], [2, 11, 7, 14, 14, 9], [6, 8, 7, 10, 11, 9]], TOR_AUF = [[0, 3, 7, 2, 16, 9], [14, 3, 7, 16, 16, 9], ...[0, 14].flatMap(a => [[a, 5, 9, a + 2, 8, 15], [a, 11, 9, a + 2, 14, 15], [a, 5, 13, a + 2, 14, 15]])];
+function tor(x, y, z, i, b) {
+  const h = himmel[i], g = glut[i], k = D.KACHEL.zaunholz, quer = b === D.TOR_Z || b === D.TOR_Z_OFFEN;
+  for (const [a, c, d, e, f, q] of D.FEST[b] ? TOR_ZU : TOR_AUF) if (quer) kiste(x, y, z, h, g, d, c, a, q, f, e, k); else kiste(x, y, z, h, g, a, c, d, e, f, q, k);
+}
+
 // Fackel: schmaler Quader, steht auf dem Boden oder lehnt an der ersten festen Wand
 export function fackelLage(unten, xp, xm, zp, zm) {
-  if (D.HALT[unten]) return 0;
+  if (D.HALT[unten] || unten === D.ZAUN) return 0;
   if (D.HALT[xm]) return 1;
   if (D.HALT[xp]) return 2;
   if (D.HALT[zm]) return 3;
@@ -263,6 +282,7 @@ function kachelFuer(b, dir) {
     const r = b >> 6, fuss = D.ART[b] === D.BETT;
     return dir === 2 ? D.KACHEL[(fuss ? 'bett_fuss' : 'bett_kopf') + r] : dir >> 1 === KOPFENDE[r] >> 1 ? D.KACHEL.bett_ende : D.KACHEL[fuss ? 'bett_seite_fuss' : 'bett_seite_kopf'];
   }
+  if (b === D.ACKER_NASS && dir === 2) return D.KACHEL.acker_nass;
   const art = D.ART[b], def = D.BLOECKE[art].k, teil = D.truhenteil(b);
   if (teil) {                                       // Doppeltruhe: die Naht liegt bei der linken Hälfte rechts und umgekehrt
     const r = b & 3, vorn = [4, 1, 5, 0][r], naht = [0, 4, 1, 5][teil === 1 ? r : r + 2 & 3];
@@ -339,6 +359,8 @@ function abschnitt(s) {
         if (form === D.F_BETT) { bett(x, s * 16 + y, z, i, b); continue; }
         if (form === D.F_QUADER) { quader(x, s * 16 + y, z, i, b); continue; }
         if (form === D.F_TEPPICH) { teppich(x, s * 16 + y, z, i, b); continue; }
+        if (form === D.F_ZAUN) { zaun(x, s * 16 + y, z, i); continue; }
+        if (form === D.F_TOR) { tor(x, s * 16 + y, z, i, b); continue; }
         pflanze(x, s * 16 + y, z, i, b);
         if (D.NASS[b] === 0) continue;
         b = D.WASSER;                               // Seegras steht im Wasser

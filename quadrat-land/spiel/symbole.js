@@ -1,69 +1,138 @@
-// Symbole für Inventar und Schnellleiste: Blöcke als kleine Würfel, Gegenstände als Pixelbilder.
+// Symbole für Inventar und Schnellleiste: Blöcke als kleine Würfel, Gegenstände als gezeichnete Pixelbilder.
 import * as D from './daten.js';
 import { T } from './texturen.js';
 
-const G = 64, SPALTEN = 10;
-const WERKZEUGE = [
-  ['................', '.....MMMMMM.....', '....MMMMMMMMM...', '.........MMMMM..', '..........SMMM..', '.........SS.MMM.', '........SS...MM.', '.......SS....MM.', '......SS.....MM.', '.....SS......M..', '....SS..........', '...SS...........', '..SS............', '.SS.............', '.S..............', '................'],
-  ['................', '.....MMM........', '....MMMMM..SS...', '...MMMMMMMSS....', '...MMMMMMSSM....', '...MMMMMSSMM....', '....MMMSSMMM....', '.....MSSMMM.....', '......SS.MM.....', '.....SS.........', '....SS..........', '...SS...........', '..SS............', '.SS.............', '.S..............', '................'],
-  ['................', '..........MMM...', '.........MMMMM..', '........MMMMMM..', '........MMMMMM..', '........MMMMM...', '........SMMM....', '.......SS.......', '......SS........', '.....SS.........', '....SS..........', '...SS...........', '..SS............', '.SSS............', '.SS.............', '................'],
-  ['.............MM.', '............MMM.', '...........MMM..', '..........MMM...', '.........MMM....', '........MMM.....', '.......MMM......', '..D...MMM.......', '..DD.MMM........', '...DDMM.........', '...SDDD.........', '..SS.DDD........', '.SS....D........', '.S..............', '................', '................'],
-];
-const GEGENSTAENDE = {
-  [D.STOCK]: ['................', '...........SS...', '..........SSS...', '.........SSS....', '.........SS.....', '........SS......', '.......SSS......', '.......SS.......', '......SS........', '.....SSS........', '.....SS.........', '....SS..........', '...SSS..........', '...SS...........', '................', '................'],
-  [D.KOHLE]: ['................', '................', '......KKKK......', '....KKKLKKK.....', '...KKLLKKKKK....', '..KKLLKKKKKKK...', '..KKKKKKKLKKK...', '..KKKKKKLLKKKK..', '..KLKKKKKKKKKK..', '..KLLKKKKKKKKK..', '...KKKKKKLKKK...', '...KKKKKLLKKK...', '....KKKKKKKK....', '......KKKK......', '................', '................'],
-  [D.FLEISCH_ROH]: ['................', '................', '.....RRRRRR.....', '...RRRRRRRRRR...', '..RRRWWRRRRRRR..', '..RRWBBWRRRRRR..', '..RRWBBWRRWRRR..', '..RRRWWRRRWWRR..', '..RRRRRRRRRWRR..', '...RRRRWRRRRRW..', '...WRRRRWWRRW...', '....WWRRRRWW....', '......WWWW......', '................', '................', '................'],
-};
-GEGENSTAENDE[D.WOLLE] = ['................', '................', '.....OOOO.......', '...OOOPOOOOO....', '..OOPOOOOOPOO...', '..OOOOOPOOOOOO..', '.OPOOOPPPOOOPO..', '.OOOOPPOPPOOOO..', '.OOPOPOOOPOOPO..', '.OOOOPPOPPOOOO..', '..OPOOPPPOOPO...', '..OOOOOOOOOOO...', '...OOPOOOPOO....', '.....OOOOO......', '................', '................'];
-GEGENSTAENDE[D.BETT] = ['................', '................', '................', '................', '..........WWW...', '.S......WWWWWW..', '.SUU...WWWWWWWS.', '.SUUUUUXWWWWWWS.', '.SUUVUUUUXWWWWS.', '.SUUUVUUUUUXWWS.', '.SSUUUVUUUUUUSS.', '..SSSUUUVUUSSSS.', '..S..SSSUUSSS.S.', '..S....SSSS...S.', '.......S........', '................'];
-const EI = ['................', '......EEEE......', '.....EEEEEE.....', '....EEFEEEEE....', '....EFFEEEEE....', '...EEEFEEEFEE...', '...EEEEEEFFFE...', '...EFEEEEEFEE...', '..EFFFEEEEEEEE..', '..EEFEEEFEEEEE..', '..EEEEEFFFEEFE..', '..EEEEEEFEEFFE..', '...EEFEEEEEEE...', '....EEEEEEEE....', '......EEEE......', '................'];
+const G = 64, B = 32, SPALTEN = 10;
 // Grundfarbe und Flecken je Tier, Reihenfolge wie D.TIERNAMEN
 const EIFARBEN = [[[142, 92, 54], [222, 200, 166]], [[186, 160, 126], [240, 230, 214]], [[84, 70, 58], [160, 120, 106]], [[238, 232, 220], [92, 80, 72]], [[240, 233, 222], [146, 82, 44]], [[196, 118, 60], [206, 48, 40]],
   [[210, 108, 44], [246, 240, 230]], [[120, 118, 116], [36, 34, 36]], [[34, 106, 72], [228, 164, 58]], [[120, 118, 118], [244, 196, 62]], [[92, 62, 42], [158, 118, 84]],
   [[36, 34, 38], [206, 48, 40]], [[142, 100, 66], [196, 190, 180]], [[232, 206, 72], [52, 78, 116]], [[142, 132, 92], [196, 82, 62]], [[176, 186, 196], [226, 138, 110]], [[92, 112, 62], [206, 206, 142]], [[174, 128, 62], [236, 204, 134]],
   [[156, 112, 68], [234, 218, 188]], [[158, 124, 82], [84, 70, 58]], [[142, 122, 100], [82, 66, 54]], [[184, 88, 40], [246, 236, 218]], [[142, 154, 168], [48, 54, 66]], [[236, 176, 52], [58, 40, 28]], [[112, 78, 54], [206, 184, 156]],
   [[172, 104, 56], [240, 226, 204]], [[92, 66, 44], [196, 148, 82]], [[238, 238, 234], [214, 72, 44]], [[98, 134, 58], [186, 202, 96]], [[112, 90, 66], [206, 188, 156]], [[146, 106, 66], [244, 148, 34]], [[46, 46, 52], [196, 44, 38]], [[242, 240, 232], [226, 150, 52]]];
-for (let i = 0; i < D.TIERNAMEN.length; i++) GEGENSTAENDE[D.EI_AB + i] = EI;
-GEGENSTAENDE[D.FLEISCH_GEBRATEN] = GEGENSTAENDE[D.FLEISCH_ROH].map(z => z.replace(/W/g, 'H'));
-const BILD = (id, ...zeilen) => { while (zeilen.length < 16) zeilen.push('................'); GEGENSTAENDE[id] = zeilen.map(z => z.padEnd(16, '.')); };
-const L0 = '................';
-BILD(D.FLIEGENPILZ, L0, '.....rrrrrr.....', '...rrrwrrrrrr...', '..rrrrrrrrwrrr..', '..rwrrrrrrrrrr..', '.rrrrrrwrrrrwrr.', '.rrwrrrrrrrrrrr.', '.rrrrrrrrrwrrrr.', '..nnnnccccnnnn..', '......cccc......', '......cccn......', '.....cccccc.....', '......cccn......', '......cccn......', '.....ccccnn.....', '......ccnn......');
-BILD(D.STEINPILZ, L0, L0, L0, '....iiiiiiii....', '..iiiiiiiiiiii..', '..iiiiiiiiiiii..', '.iiiiiiiiiiiiii.', '.iiiiiiiiiiiiii.', '..ccccccccccnn..', '.....cccccc.....', '....cccccccn....', '....cccccccn....', '....cccccccn....', '....ccccccnn....', '.....cccccn.....', L0);
-BILD(D.PARASOL, '.......ii.......', '.....cciicc.....', '...ccncccccnc...', '..cccccnccccccc.', '.ccnccccccccnccc', '.nnnnnnccnnnnnnn', '.......cc.......', '......nccn......', '.......cc.......', '.......cn.......', '.......cc.......', '.......cn.......', '.......cc.......', '.......cn.......', '......cccn......', '......cccn......');
-BILD(D.BAUMPILZ, L0, L0, L0, '.nnnnnnn........', '.nggggggnn......', '.ngggggggggn....', '.niiiiiiiiiin...', '.ciiiiiiiiiiic..', '.ccccccccccccc..', '..nnnnnnnnnn....', L0, '.ggggg..........', '.iiiiiii........', '.cccccccc.......', '..nnnnn.........', L0);
-BILD(D.ZWEIGE, L0, L0, '............h...', '...h.......hh...', '...hh.....hh....', '....hh...hh.....', '.....hh.hh......', '......hhhhhhhh..', '.....hhh....hhh.', '....hh.hh.......', '...hh...hh......', '..hh.....hh.....', '.hh.......hhh...', '............hh..', L0, L0);
-BILD(D.STEINCHEN, L0, L0, L0, L0, '.........ggg....', '........ggggg...', '........gggkk...', '...gg....kkk....', '..gggg..........', '..ggkkk...gg....', '...kkk...gggg...', '.........gkkk...', '.....gg...kk....', '....ggkk........', '.....kk.........', L0);
-const BEEREN = (id, a) => BILD(id, L0, '........ll......', '......llll......', '.......l..ll....', '....aa.laall....', '...aaaaaaaa.....', '...awaaawaaa....', '...aaaaaaaaa....', '..aabaaabaaaa...', '..awaabaaawaa...', '..aaaawaaaaaa...', '...abaaaabaa....', '....aaabaaa.....', '......aaa.......', L0, L0);
-for (const b of [D.HEIDELBEEREN, D.PREISELBEEREN, D.HIMBEEREN, D.BROMBEEREN]) BEEREN(b);
-BILD(D.APFEL, '........h.......', '........h.ll....', '.......h.lll....', '...rrr.hrrr.....', '..rrrrrrrrrrr...', '.rrwwrrrrrrrrr..', '.rwwrrrrrrrrrr..', '.rwrrrrrrrrryy..', '.rrrrrrrrrrryy..', '.rrrrrrrrrryyy..', '.rrrrrrrrryyyb..', '..rrrrrrrryyb...', '..rrrrrrryybb...', '...rrrrrrybb....', '....rrr.rbb.....', L0);
-const BEERENFARBE = { [D.HEIDELBEEREN]: [70, 84, 150], [D.PREISELBEEREN]: [206, 40, 48], [D.HIMBEEREN]: [214, 62, 96], [D.BROMBEEREN]: [58, 34, 66] };
-const FEIN = { r: [204, 44, 36], w: [250, 244, 232], c: [236, 224, 200], n: [196, 178, 146], i: [140, 88, 52], g: [150, 144, 134], k: [104, 100, 94], h: [118, 86, 58], l: [92, 146, 54], y: [226, 190, 70], b: [170, 60, 40] };
-const BARREN = ['................', '................', '................', '................', '.....MMMMMMMMM..', '....MMMMMMMMMMM.', '...MMMMMMMMMMDD.', '..MMMMMMMMMMDDD.', '.MMMMMMMMMMDDDD.', '.DDDDDDDDDDDDD..', '.DDDDDDDDDDDD...', '.DDDDDDDDDDD....', '................', '................', '................', '................'];
-for (const b of [D.KUPFERBARREN, D.EISENBARREN, D.GOLDBARREN]) GEGENSTAENDE[b] = BARREN;
-
-const FARBE = { S: [140, 100, 60], K: [44, 43, 47], L: [92, 90, 98], B: [238, 230, 210], O: [238, 233, 222], P: [204, 196, 180], U: [44, 112, 118], V: [226, 214, 184], X: [206, 202, 192] };
-const STOFF = [null, [168, 126, 78], [138, 139, 141], [214, 217, 221], [176, 116, 236]];
-const farbeFuer = (z, id) => {
-  if (z >= 'a') { const f = BEERENFARBE[id]; return f && z === 'a' ? f : f && z === 'b' ? f.map(v => v * 0.68) : f && z === 'w' ? f.map(v => v * 0.45 + 140) : FEIN[z]; }
-  if (z === 'E' || z === 'F') return EIFARBEN[id - D.EI_AB][z === 'E' ? 0 : 1];
-  if (z === 'W' && id === D.BETT) return [248, 245, 238];
-  if (z === 'R') return id === D.FLEISCH_GEBRATEN ? [138, 80, 42] : [206, 66, 62];
-  if (z === 'W') return [240, 190, 180];
-  if (z === 'H') return [186, 124, 70];
-  if (z === 'M' || z === 'D') {
-    const w = D.DINGE[id].werkzeug, f = w ? STOFF[w.stufe] : id === D.KUPFERBARREN ? [214, 126, 84] : id === D.EISENBARREN ? [214, 217, 221] : [246, 202, 74];
-    return z === 'D' ? f.map(v => v * 0.68) : f;
+// Zeichenbrett für Gegenstände: 32x32 Bildpunkte aus einfachen Formen. Licht kommt von links oben und fällt in Stufen ab,
+// der Umriss ist eine dunkle Tönung der Farbe daneben.
+class Brett {
+  constructor() { this.c = new Float32Array(B * B * 3); this.a = new Uint8Array(B * B); }
+  punkt(x, y, f, l = 1) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= B || y >= B) return this; const i = y * B + x; this.a[i] = 1; for (let k = 0; k < 3; k++) this.c[i * 3 + k] = f[k] * l; return this; }
+  stufe(x, y, l) { return Math.round((l + ((x * 7 + y * 13) % 5 - 2) * 0.012) * 9) / 9; }
+  // Ellipse; w dreht sie, flach dämpft die Wölbung
+  kugel(cx, cy, rx, ry, f, w = 0, flach = 1) {
+    const c = Math.cos(w), s = Math.sin(w), m = Math.ceil(Math.max(rx, ry)) + 1;
+    for (let y = Math.floor(cy - m); y <= cy + m; y++) for (let x = Math.floor(cx - m); x <= cx + m; x++) {
+      const u = ((x - cx) * c + (y - cy) * s) / rx, v = ((y - cy) * c - (x - cx) * s) / ry, d = u * u + v * v; if (d > 1) continue;
+      const nx = (u * c - v * s) * flach, ny = (u * s + v * c) * flach; this.punkt(x, y, f, this.stufe(x, y, 0.98 - nx * 0.24 - ny * 0.3 + (1 - d) * 0.06));
+    }
+    return this;
   }
-  return FARBE[z];
+  // Stab von a nach b, Halbmesser von r0 nach r1
+  stab(x0, y0, x1, y1, r0, r1, f) {
+    const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1, m = Math.max(r0, r1) + 1;
+    for (let y = Math.floor(Math.min(y0, y1) - m); y <= Math.max(y0, y1) + m; y++) for (let x = Math.floor(Math.min(x0, x1) - m); x <= Math.max(x0, x1) + m; x++) {
+      const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2)), qx = x - x0 - dx * t, qy = y - y0 - dy * t, r = r0 + (r1 - r0) * t; if (qx * qx + qy * qy > r * r) continue;
+      this.punkt(x, y, f, this.stufe(x, y, 1 - (qx * 0.7 + qy * 0.7) / r * 0.28));
+    }
+    return this;
+  }
+  bogen(punkte, r, f) { for (let i = 1; i < punkte.length; i++) this.stab(...punkte[i - 1], ...punkte[i], r, r, f); return this; }
+  // Vieleck mit heller Kante links oben und dunkler rechts unten
+  flaeche(p, f, kante = 0.22, l0 = 1) {
+    const n = p.length;
+    for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) {
+      let in_ = false, d = 99, l = 0;
+      for (let i = 0, j = n - 1; i < n; j = i++) {
+        const [ax, ay] = p[j], [bx, by] = p[i], ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))), qx = ax + ex * t - x, qy = ay + ey * t - y, q = Math.hypot(qx, qy);
+        if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) in_ = !in_; if (q < d) { d = q; l = q > 0.01 ? -(qx + qy) / q * 0.7 : 0; }
+      }
+      if (in_ || d < 0.45) this.punkt(x, y, f, this.stufe(x, y, l0 + (d < 1.4 ? (in_ ? l : 0) * kante : 0)));
+    }
+    return this;
+  }
+  // Einfärben, was schon da ist: Muster auf der vorhandenen Form
+  misch(tu) { for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) { const i = y * B + x; if (!this.a[i]) continue; const f = tu(x, y); if (f) for (let k = 0; k < 3; k++) this.c[i * 3 + k] = typeof f === 'number' ? this.c[i * 3 + k] * f : this.c[i * 3 + k] + (f[k] - this.c[i * 3 + k]) * (f[3] ?? 1); } return this; }
+  zeichne(g) {
+    const da = (x, y) => x >= 0 && y >= 0 && x < B && y < B && this.a[y * B + x];
+    for (let y = 0; y < B; y++) for (let x = 0; x < B; x++) {
+      let i = y * B + x, l = 1;
+      if (!this.a[i]) { const n = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].find(q => da(...q)); if (!n) continue; i = n[1] * B + n[0]; l = 0.36; }
+      g.fillStyle = `rgb(${[0, 1, 2].map(k => Math.max(0, Math.min(255, this.c[i * 3 + k] * l)) | 0)})`; g.fillRect(x * 2, y * 2, 2, 2);
+    }
+  }
+}
+const fleck = (x, y, s) => { let h = Math.imul(x + s * 31, 374761393) + Math.imul(y + s * 17, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+const HOLZ = [142, 100, 60], STOFF = [null, [176, 132, 82], [142, 144, 147], [212, 217, 224], [182, 122, 240]];
+const stiel = b => b.stab(5, 27, 22, 10, 1.5, 1.4, HOLZ).misch((x, y) => (x + y * 3) % 11 === 0 ? 0.84 : 0);
+const maserung = (b, stufe, vorher) => b.misch((x, y) => { if (vorher[y * B + x]) return 0; const f = STOFF[stufe]; if (stufe === 1) return (x + y) % 5 === 0 ? 0.86 : 0; if (stufe === 2) return fleck(x, y, 3) < 0.18 ? 0.84 : fleck(x, y, 5) < 0.12 ? 1.12 : 0; if (stufe === 3) return (x - y + 40) % 9 === 0 ? 1.12 : 0; return (x * 2 + y) % 9 < 2 ? 1.2 : (x + y * 2) % 11 < 2 ? 0.84 : 0; });
+const WERKZEUGE = [
+  (b, f) => b.flaeche([[6.5, 8], [12, 4], [19, 3.6], [25, 7], [28.4, 13], [28, 23], [25.4, 16], [21, 10.6], [15, 7.4]], f),
+  (b, f) => b.flaeche([[15.6, 3.6], [9, 4.6], [5, 9.6], [5.6, 15], [10.6, 19.6], [14, 14.4], [18.4, 15.4], [22.6, 11], [21, 7.6], [16.4, 9]], f),
+  (b, f) => b.flaeche([[18.5, 9.5], [20.5, 5], [25, 2.8], [29, 3.4], [29.2, 7.4], [27, 11.8], [22.4, 13.6]], f),
+  (b, f) => { b.flaeche([[28.6, 2.6], [29, 6], [14, 21], [11, 18], [25.5, 3]], f, 0.26); b.misch((x, y) => Math.abs(x + y - 32) < 0.6 && x > 14 && x < 27 ? 0.86 : 0); },
+  (b, f) => b.flaeche([[8, 6.4], [14, 3.4], [21, 4.8], [25, 8.6], [22, 12.4], [18.6, 9], [9.6, 10.4]], f),
+];
+const TOENE = { apfel: [206, 46, 38], wolle: [238, 233, 222], fleisch: [206, 70, 66], braten: [150, 88, 46], fett: [244, 206, 192], stahl: [196, 201, 208] };
+const beere = f => b => { b.bogen([[17, 3], [16, 8], [13, 12]], 0.9, [96, 118, 52]).kugel(22, 7, 5, 2.6, [92, 146, 54], -0.4).kugel(9, 9, 4, 2.2, [78, 130, 48], 0.5); for (const [x, y] of [[11, 14], [19, 13], [8, 20], [15.5, 19], [23, 18.5], [12, 25.5], [20, 25]]) { b.kugel(x, y, 4, 4, f); b.punkt(x - 1.5, y - 2, [255, 255, 255], 0.9).punkt(x - 2, y - 1, f, 1.5); } };
+const barren = f => b => { b.flaeche([[4, 20], [10, 12], [28, 12], [23, 20]], f, 0.1, 1.14).flaeche([[4, 20], [23, 20], [22, 26], [5, 26]], f, 0.1, 0.92).flaeche([[23, 20], [28, 12], [28, 18], [22, 26]], f, 0.1, 0.7); b.flaeche([[10, 17.5], [13, 14], [23, 14], [20.4, 17.5]], f, -0.2, 1.04); };
+const fleischstueck = (haut, rand) => b => { b.kugel(15.5, 15.5, 12.4, 9.4, rand, -0.35).kugel(15.8, 14.8, 11, 8, haut, -0.35); b.bogen([[8, 13], [13, 17], [20, 16], [25, 10]], 0.8, rand).kugel(10.5, 14, 3.2, 2.8, [244, 236, 216]).kugel(10.5, 14, 1.4, 1.2, [206, 176, 146]); };
+// Fische: Rücken, Bauch und ein Merkmal je Art
+const FISCHTON = [[[134, 128, 88], [226, 214, 178]], [[122, 138, 158], [228, 232, 236]], [[92, 116, 62], [214, 212, 156]], [[176, 130, 62], [236, 206, 138]]];
+const fisch = (art, gar) => b => {
+  const br = gar ? [168, 108, 52] : FISCHTON[art][0], ba = gar ? [214, 160, 92] : FISCHTON[art][1], dick = [5.4, 5.8, 4.4, 7.4][art], fl = br.map(v => v * 0.8);
+  b.flaeche([[4, 27.6], [3.4, 20], [9.6, 21.4], [11, 28.2]], fl).flaeche([[13, 13], [18, 8 - (art === 3 ? 2 : 0)], [21, 11]], fl).flaeche([[17, 23], [20, 27], [22, 21]], fl).kugel(17, 16, 12.6, dick, br, -0.72);
+  b.misch((x, y) => { const q = (x - 17) * 0.66 + (y - 16) * 0.75, l = (x - 17) * 0.75 - (y - 16) * 0.66; if (Math.abs(q) > dick || Math.abs(l) > 13) return 0; if (q > dick * 0.25) return [...ba, 0.85]; if (gar) return (l + 40 | 0) % 5 === 0 ? 0.6 : 0; if (art === 0) return fleck(x, y, 8) < 0.16 ? [196, 74, 56] : fleck(x, y, 9) < 0.14 ? 0.62 : 0; if (art === 1) return Math.abs(q) < 1 ? [226, 146, 118, 0.6] : 0; if (art === 2) return (l + 40 | 0) % 4 === 0 ? [196, 200, 128, 0.7] : 0; return (x + (y & 1) * 2) % 3 === 0 ? 0.84 : 0; });
+  b.punkt(24, 8.5, gar ? [250, 244, 230] : [24, 24, 26]).punkt(25, 8.5, [250, 250, 246]).stab(21.4, 10.4, 22.6, 13.4, 0.5, 0.5, br.map(v => v * 0.68));
 };
-
-function pixelbild(g, bild, id, x0, y0) {
-  const da = (x, y) => y >= 0 && y < 16 && x >= 0 && x < 16 && bild[y][x] !== '.';
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    if (!da(x, y)) { if (da(x - 1, y) || da(x + 1, y) || da(x, y - 1) || da(x, y + 1)) { g.fillStyle = 'rgba(22,18,16,.85)'; g.fillRect(x0 + x * 4, y0 + y * 4, 4, 4); } continue; }
-    const f = farbeFuer(bild[y][x], id), l = (!da(x - 1, y) || !da(x, y - 1) ? 1.16 : !da(x + 1, y) || !da(x, y + 1) ? 0.8 : 1) * (0.96 + (x * 7 + y * 13) % 5 * 0.02);
-    g.fillStyle = `rgb(${f.map(v => Math.min(255, v * l) | 0)})`; g.fillRect(x0 + x * 4, y0 + y * 4, 4, 4);
-  }
+const pilz = (hut, r, unten, stielfarbe, dick) => b => { b.stab(16, 17, 16, 28, dick, dick * 1.24, stielfarbe).kugel(16, 13.5, r, 3.4, unten).kugel(16, 12, r, 8.4, hut); b.misch((x, y) => y > 13 && y < 17 && Math.abs(x - 16) < r && !(Math.abs(x - 16) < dick && y > 15) ? [...unten, 0.9] : 0); };
+const eimer = inhalt => b => { b.bogen([[5, 11], [7, 5], [16, 2.6], [25, 5], [27, 11]], 0.8, [120, 124, 130]).flaeche([[4.6, 11], [27.4, 11], [23.6, 28.4], [8.4, 28.4]], TOENE.stahl, 0.2).kugel(16, 11, 11.8, 3.8, [172, 178, 186]).kugel(16, 11.6, 9.8, 2.7, inhalt || [92, 97, 104], 0, 0.2); b.misch((x, y) => y > 15 && (y === 19 || y === 24) ? 0.82 : y > 14 && x > 9 && x < 12 ? 1.1 : 0); };
+const zaunbild = tor => b => {
+  const h = [168, 130, 86], pf = tor ? [[3, 9], [27, 9]] : [[6, 5], [22, 5]];
+  for (const y of [12, 20]) b.flaeche([[1, y], [31, y], [31, y + 3.4], [1, y + 3.4]], h, 0.2, 0.94); if (tor) b.flaeche([[13.6, 10], [18, 10], [18, 26], [13.6, 26]], h, 0.2);
+  for (const [x, y] of pf) b.flaeche([[x - 1, y], [x + 4, y], [x + 4, 30], [x - 1, 30]], h, 0.24, 1.06); b.misch((x, y) => fleck(x >> 1, y, 4) < 0.14 ? 0.86 : 0);
+};
+const BILDER = {
+  [D.STOCK]: b => b.stab(6, 27, 26, 5, 1.7, 1.3, HOLZ).stab(17, 15, 22, 15, 1, 0.7, HOLZ).misch((x, y) => (x * 2 + y) % 9 === 0 ? 0.8 : 0),
+  [D.KOHLE]: b => { b.flaeche([[7, 12], [13, 6], [22, 7], [27, 14], [25, 23], [17, 27], [8, 24], [4, 18]], [56, 55, 62], 0.4); b.flaeche([[13, 7], [21, 8], [17, 14], [10, 13]], [96, 96, 108], 0.1).flaeche([[18, 15], [26, 14], [24, 22], [17, 21]], [40, 39, 44], 0.1).flaeche([[9, 15], [16, 16], [15, 24], [8, 22]], [66, 65, 73], 0.1).punkt(13, 9, [186, 188, 204]).punkt(14, 9, [160, 162, 178]); },
+  [D.KUPFERBARREN]: barren([220, 132, 90]), [D.EISENBARREN]: barren([208, 213, 220]), [D.GOLDBARREN]: barren([246, 200, 70]),
+  [D.WOLLE]: b => { for (const [x, y, r] of [[10, 12, 6], [20, 10, 6.4], [25, 17, 5], [7, 19, 5], [14, 21, 7], [21, 22, 6], [16, 15, 7]]) b.kugel(x, y, r, r * 0.9, TOENE.wolle); b.misch((x, y) => (Math.sin(x * 0.9 + Math.sin(y * 0.8) * 2) > 0.8) ? 0.9 : 0); },
+  [D.FLEISCH_ROH]: fleischstueck(TOENE.fleisch, TOENE.fett), [D.FLEISCH_GEBRATEN]: fleischstueck(TOENE.braten, [112, 62, 32]),
+  [D.BETT]: b => { const h = [146, 100, 58]; b.flaeche([[3, 20], [18, 28], [18, 30], [15.6, 30], [3, 23]], h).flaeche([[18, 28], [30, 14], [30, 21], [27.6, 23], [27.6, 19.6], [18, 30]], h, 0.2, 0.8).flaeche([[2.6, 17], [15, 6], [30, 11.6], [18, 25]], [44, 118, 126], 0.16, 1.04).flaeche([[2.6, 17], [18, 25], [18, 28], [2.6, 20]], [34, 92, 100], 0.1).flaeche([[18, 25], [30, 11.6], [30, 15], [18, 28]], [28, 78, 86], 0.1).flaeche([[14, 7.4], [18, 4.6], [29.6, 8.6], [27, 13]], [250, 248, 242], 0.14); b.misch((x, y) => { const q = x * 0.4 - y; return y > 9 && y < 24 && Math.abs(((x * 0.75 + y * 0.66) % 8) - 4) < 0.7 && this_blau(b, x, y) ? [226, 214, 184, 0.8] : 0; }); },
+  [D.APFEL]: b => { b.kugel(12, 18, 8.6, 9.4, TOENE.apfel).kugel(20, 18, 8.6, 9.4, TOENE.apfel).kugel(16, 19, 8, 9, TOENE.apfel, 0, 0.3); b.misch((x, y) => { const d = Math.hypot(x - 23, y - 23); return d < 7 ? [232, 190, 74, (7 - d) / 9] : 0; }); b.kugel(16, 10.6, 3.6, 1.2, [120, 30, 24]).bogen([[16, 11], [16.4, 7], [18.4, 3]], 0.9, [104, 74, 48]).kugel(22, 5.6, 4.6, 2.2, [104, 156, 58], -0.4).kugel(9.4, 14, 1.6, 2.6, [255, 226, 214], 0.5, 0.1); },
+  [D.HEIDELBEEREN]: beere([82, 96, 170]), [D.PREISELBEEREN]: beere([210, 42, 50]), [D.HIMBEEREN]: b => { beere([220, 72, 106])(b); b.misch((x, y) => y > 10 && (x * 2 + y) % 4 === 0 ? 0.84 : 0); }, [D.BROMBEEREN]: b => { beere([74, 48, 88])(b); b.misch((x, y) => y > 10 && (x * 2 + y) % 4 === 0 ? 0.76 : 0); },
+  [D.FLIEGENPILZ]: b => { pilz([208, 44, 34], 12.4, [240, 230, 208], [240, 232, 214], 3)(b); b.kugel(16, 20, 4.6, 1.3, [250, 246, 234]); for (const [x, y, r] of [[10, 9, 1.8], [17, 6.6, 1.7], [22.6, 10, 2], [15, 11.6, 1.5], [6.6, 13, 1.2], [26, 13.6, 1.1]]) b.kugel(x, y, r, r * 0.86, [252, 248, 240], 0, 0.4); },
+  [D.STEINPILZ]: b => { pilz([146, 92, 54], 12, [226, 206, 158], [238, 226, 198], 4.8)(b); b.misch((x, y) => y > 18 && (x + (y >> 1)) % 4 === 0 ? 0.9 : 0); },
+  [D.PARASOL]: b => { b.stab(16, 12, 16, 30, 1.4, 1.8, [226, 210, 180]).kugel(16, 11, 13.4, 2.6, [216, 198, 164]).kugel(16, 9.6, 13.6, 6, [226, 208, 172]).kugel(16, 5, 3.4, 2, [138, 96, 62]).kugel(16, 17, 3.4, 1.1, [240, 228, 202]); b.misch((x, y) => y < 12 && y > 5 && fleck(x >> 1, y >> 1, 6) < 0.24 ? [150, 108, 72, 0.8] : 0); },
+  [D.BAUMPILZ]: b => { for (const [x, y, r] of [[16, 11, 11], [12, 22, 9]]) { b.kugel(x, y + 2, r, 3.4, [240, 230, 206]).kugel(x, y, r, 5, [176, 124, 74]).kugel(x - 1, y - 1, r * 0.66, 3, [142, 92, 54]).kugel(x - 2, y - 2, r * 0.34, 1.6, [112, 74, 46]); } },
+  [D.ZWEIGE]: b => { const h = [126, 92, 62]; b.stab(4, 25, 27, 9, 1.3, 0.8, h).stab(6, 9, 26, 23, 1.2, 0.8, h).stab(12, 19, 13, 26, 0.8, 0.6, h).stab(19, 15, 17, 6, 0.8, 0.6, h).stab(20, 19, 27, 17, 0.7, 0.6, h).kugel(18, 6, 2.4, 1.4, [122, 142, 66], 0.6).kugel(27, 17, 2.2, 1.3, [148, 128, 58], 0.3); },
+  [D.STEINCHEN]: b => b.kugel(21, 12, 6.4, 4.8, [156, 151, 142], 0.2).kugel(10, 16.6, 6, 4.4, [136, 134, 130], -0.2).kugel(20, 23, 5.4, 3.8, [168, 158, 144], 0.1).kugel(8, 25.6, 3.4, 2.4, [148, 142, 134]),
+  [D.WEIZENSAMEN]: b => { for (const [x, y, w] of [[9, 10, 0.6], [18, 7, -0.4], [24, 14, 0.9], [13, 17, -0.7], [21, 22, 0.2], [8, 24, 0.4], [16, 27, -0.5]]) { b.kugel(x, y, 3.8, 2, [218, 178, 98], w); b.stab(x - Math.cos(w) * 2.6, y - Math.sin(w) * 2.6, x + Math.cos(w) * 2.6, y + Math.sin(w) * 2.6, 0.5, 0.5, [160, 118, 56]); } },
+  [D.WEIZEN]: b => { for (const [x, n] of [[9, -6], [16, 0], [23, 6]]) { b.stab(16, 29, 16 + (x - 16) * 0.8, 14, 0.9, 0.8, [196, 160, 76]); for (let j = 0; j < 5; j++) for (const s of [-1, 1]) b.kugel(x + n * 0.1 + s * 1.5 - n * j * -0.03, 5 + j * 2.4, 1.7, 1.5, [232, 192, 92], s * 0.7); b.stab(x, 4, x + n * 0.1, 1.4, 0.5, 0.5, [240, 212, 134]); } b.stab(12, 22, 20, 22, 1.3, 1.3, [160, 60, 48]); },
+  [D.BROT]: b => { b.kugel(16, 17, 13.4, 8, [178, 112, 56], -0.42).kugel(15.4, 15.6, 11.4, 5.8, [206, 142, 78], -0.42); for (let i = -1; i <= 1; i++) b.stab(13 + i * 6.2, 12 - i * 3, 17 + i * 6.2, 18.4 - i * 3, 1.1, 0.9, [242, 214, 158]); b.misch((x, y) => fleck(x, y, 7) < 0.07 ? 1.14 : 0); },
+  [D.KAROTTE]: b => { b.bogen([[20, 11], [23, 6], [22, 2.6]], 0.8, [74, 140, 50]).bogen([[21, 11], [26, 8], [29, 4]], 0.8, [92, 160, 58]).bogen([[21, 12], [27, 11], [30, 10]], 0.8, [74, 140, 50]).stab(20.6, 11.6, 5, 27.4, 4.6, 0.7, [238, 132, 42]); b.misch((x, y) => x + y > 28 && x < 22 && (x - y + 60) % 7 === 0 && x > 7 ? 0.82 : 0); },
+  [D.ERDAPFEL]: b => { b.kugel(16.4, 16.6, 12, 9, [196, 156, 96], -0.4).kugel(12, 18, 7, 6.6, [196, 156, 96], 0, 0.6); for (const [x, y] of [[11, 14], [18, 12], [22, 18], [14, 21], [24, 12]]) { b.punkt(x, y, [134, 98, 56]).punkt(x + 1, y, [150, 112, 66]).punkt(x, y + 1, [222, 186, 126]); } },
+  [D.OFENERDAPFEL]: b => { b.kugel(16.4, 17, 12.4, 9, [156, 100, 54], -0.3).flaeche([[8, 17], [15, 10.6], [24, 9.6], [23, 14], [16, 18.6], [9.4, 20]], [250, 226, 150], 0.14); b.kugel(16.4, 14.6, 2.6, 2, [255, 244, 196]); for (const [x, y] of [[12, 16], [19, 12], [21, 13], [14, 14], [18, 16]]) b.punkt(x, y, [86, 148, 60]); },
+  [D.APFELSTRUDEL]: b => { b.kugel(16, 25, 14, 3.4, [234, 234, 230]).flaeche([[4, 16], [18, 8], [28, 13], [28, 21], [14, 26], [4, 22]], [214, 152, 78], 0.2).flaeche([[14, 26], [13.4, 19], [28, 13], [28, 21]], [198, 130, 62], 0.1).kugel(20.6, 19.6, 5.4, 4, [240, 214, 142], -0.36).kugel(20.6, 19.6, 2.6, 1.8, [196, 128, 56], -0.36); b.misch((x, y) => y < 18 && x < 25 && fleck(x, y, 3) < 0.34 ? [255, 252, 246, 0.8] : 0); b.punkt(18, 21, [92, 50, 36]).punkt(23, 18, [92, 50, 36]); },
+  [D.KAISERSCHMARRN]: b => { b.kugel(16, 22, 14.4, 6, [236, 236, 232]).kugel(16, 21, 11.6, 4.4, [206, 208, 206]); for (const [x, y, w] of [[9, 18, 0.4], [16, 20, -0.3], [22, 18, 0.5], [12, 13.6, -0.5], [19, 13.4, 0.2], [15.4, 9.6, 0.6]]) { b.flaeche([[x - 4.4, y - 1 + w * 2], [x + 2, y - 3], [x + 4.4, y + w], [x - 1, y + 3]], [244, 200, 108], 0.24); b.stab(x - 3, y + 1, x + 1, y + 2.4, 0.6, 0.6, [178, 112, 50]); } b.misch((x, y) => y < 20 && fleck(x, y, 2) < 0.18 ? [255, 252, 246, 0.85] : 0); b.kugel(25, 21.6, 3, 2, [186, 32, 48]).punkt(24, 20.6, [255, 190, 190]); },
+  [D.HUEHNEREI]: b => { b.kugel(16, 18.4, 9, 9.6, [236, 206, 170]).kugel(16, 14, 7.4, 10, [236, 206, 170], 0, 0.86); b.misch((x, y) => fleck(x, y, 4) < 0.05 ? 0.88 : 0); b.kugel(12.6, 11.4, 1.7, 2.6, [255, 244, 226], 0.5, 0.1); },
+  ...Object.fromEntries([0, 1, 2, 3].flatMap(i => [[D.FISCH_ROH + i, fisch(i, false)], [D.FISCH_GEBRATEN + i, fisch(i, true)]])),
+  [D.ANGEL]: b => { b.stab(4, 28, 27, 4, 1.5, 0.7, [156, 112, 66]).stab(4, 28, 9, 22.8, 1.9, 1.7, [92, 62, 42]).kugel(12.4, 21.6, 2.4, 2.4, [178, 182, 190]).punkt(12, 21, [90, 94, 100]); b.bogen([[27, 4], [28, 12], [27.6, 19]], 0.45, [226, 228, 230]).kugel(27.4, 21, 2, 1.7, [246, 244, 238]).kugel(27.4, 19.8, 1.9, 1.2, [212, 54, 44]).bogen([[27.4, 23], [27.4, 26], [25.4, 26.6]], 0.45, [150, 154, 160]); },
+  [D.BOOT]: b => { const h = [172, 116, 68]; b.flaeche([[2, 14], [8, 11.6], [24, 11.6], [30, 14], [25, 25], [7, 25]], [122, 80, 48], 0.2).flaeche([[4.6, 14], [9, 13], [23, 13], [27.4, 14], [24, 17], [8, 17]], [84, 54, 34], 0.1).flaeche([[2, 14], [8, 17], [24, 17], [30, 14], [25, 25], [7, 25]], h, 0.2).stab(3, 28, 14, 12, 0.9, 0.9, [206, 164, 106]).stab(29, 28, 18, 12, 0.9, 0.9, [206, 164, 106]).kugel(3.6, 27, 1.8, 3.4, [206, 164, 106], 0.6).kugel(28.4, 27, 1.8, 3.4, [206, 164, 106], -0.6); b.misch((x, y) => y > 17 && y % 4 === 1 && x > 6 && x < 26 ? 0.84 : 0); },
+  [D.SCHERE]: b => { b.flaeche([[14, 17], [24, 3], [26.6, 4.6], [17.6, 19]], TOENE.stahl, 0.24).flaeche([[17.6, 17], [7.4, 3.6], [5, 5.4], [14.4, 19]], TOENE.stahl.map(v => v * 0.9), 0.24).kugel(16, 17.4, 1.6, 1.6, [98, 102, 110]); for (const s of [-1, 1]) for (let i = 0; i < 24; i++) { const w = i / 24 * 6.283; b.kugel(16 + s * 5.4 + Math.cos(w) * 3.4, 24 + Math.sin(w) * 3.6, 1.1, 1.1, [196, 52, 44]); } },
+  [D.EIMER]: eimer(null), [D.WASSEREIMER]: eimer([64, 132, 186]), [D.MILCHEIMER]: eimer([250, 248, 240]),
+  [D.HONIG]: b => { b.flaeche([[8, 11], [24, 11], [26, 15], [26, 26], [23, 29], [9, 29], [6, 26], [6, 15]], [236, 164, 40], 0.24).flaeche([[8, 6], [24, 6], [24, 11], [8, 11]], [224, 212, 186], 0.2).flaeche([[9, 17], [23, 17], [23, 25], [9, 25]], [250, 240, 214], 0.1).kugel(16, 21, 3.4, 2.4, [236, 176, 52]).stab(15, 19.6, 15, 22.4, 0.5, 0.5, [58, 40, 28]).stab(17, 19.6, 17, 22.4, 0.5, 0.5, [58, 40, 28]).stab(8.4, 15, 8.4, 25, 0.6, 0.6, [255, 220, 130]); },
+  [D.ZAUN]: zaunbild(false), [D.ZAUNTOR]: zaunbild(true),
+};
+function this_blau(b, x, y) { const i = (y * B + x) * 3; return b.c[i + 2] > b.c[i] * 1.6; }
+D.TIERNAMEN.forEach((_, i) => {
+  BILDER[D.EI_AB + i] = b => {
+    const [f, m] = EIFARBEN[i]; b.kugel(16, 18.6, 9.6, 9.8, f).kugel(16, 13.6, 7.8, 10.4, f, 0, 0.86);
+    b.misch((x, y) => { for (let j = 0; j < 7; j++) { const a = 8 + fleck(j, i, 1) * 17, c = 5 + (j / 7 + fleck(j, i, 2) * 0.12) * 23, r = 1.4 + fleck(j, i, 3) * 1.9; if (Math.hypot(x - a, (y - c) * 1.15) < r) { const l = 1.1 - (x + y - 30) * 0.018; return m.map(v => v * l); } } return 0; });
+    b.kugel(12.2, 10.6, 1.5, 2.6, f.map(v => v * 0.35 + 165), 0.5, 0.1);
+  };
+});
+function pixelbild(g, d) {
+  const b = new Brett(); g.setTransform(1, 0, 0, 1, 0, 0);
+  if (d.werkzeug) { const { stufe, art } = d.werkzeug; if (art === D.SCHWERT) b.stab(5, 27, 12, 20, 1.7, 1.5, [104, 70, 44]).kugel(4.6, 27.4, 2.2, 2.2, STOFF[stufe].map(v => v * 0.9)); else stiel(b); const vorher = b.a.slice(); WERKZEUGE[art](b, STOFF[stufe]); if (art === D.SCHWERT) b.stab(8, 16.6, 15.4, 24, 1.5, 1.5, STOFF[stufe].map(v => v * 0.8)); maserung(b, stufe, vorher); }
+  else BILDER[d.id](b);
+  b.zeichne(g);
 }
 function wuerfel(g, tafeln, k, x0, y0, hoch = 30) {
   const zeige = (kachel, a, b, c, d, e, f, dunkel) => {
@@ -84,12 +153,13 @@ export function baueSymbole(kacheln) {
   const klein = document.createElement('canvas'); klein.width = klein.height = G; const g = klein.getContext('2d'), z = c.getContext('2d');
   alle.forEach((d, i) => {
     g.clearRect(0, 0, G, G); g.imageSmoothingEnabled = false;
-    if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }
-    else if (D.FORM[d.id] >= D.F_KREUZ && D.FORM[d.id] !== D.F_TEPPICH && D.FORM[d.id] !== D.F_QUADER && D.BLOECKE[d.id]) { const k = D.BLOECKE[d.id].k; if (D.HOCH[d.id]) { g.drawImage(tafeln[k[0]], 16, 0, 32, 32); g.drawImage(tafeln[k[2]], 16, 32, 32, 32); } else g.drawImage(tafeln[k[2]], 4, 4, 56, 56); }
+    if (d.setzt) g.drawImage(tafeln[D.BYTEKACHEL[d.setzt]], 4, 4, 56, 56);
+    else if (d.id === D.FACKEL) { g.drawImage(tafeln[D.KACHEL.fackel], 14, 12, 4, 20, 26, 10, 12, 46); }
+    else if (D.FORM[d.id] >= D.F_KREUZ && D.FORM[d.id] !== D.F_TEPPICH && D.FORM[d.id] !== D.F_QUADER && D.FORM[d.id] < D.F_FELD && D.BLOECKE[d.id]) { const k = D.BLOECKE[d.id].k; if (D.HOCH[d.id]) { g.drawImage(tafeln[k[0]], 16, 0, 32, 32); g.drawImage(tafeln[k[2]], 16, 32, 32, 32); } else g.drawImage(tafeln[k[2]], 4, 4, 56, 56); }
     else if (D.BLOECKE[d.id] && D.FORM[d.id] === D.F_TEPPICH) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0, 4);
-    else if (D.BLOECKE[d.id] && !GEGENSTAENDE[d.id]) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
-    else pixelbild(g, d.werkzeug ? WERKZEUGE[d.werkzeug.art] : GEGENSTAENDE[d.id], d.id, 0, 0);
-    mg.clearRect(0, 0, T, T); mg.imageSmoothingEnabled = !!D.BLOECKE[d.id] && !GEGENSTAENDE[d.id]; mg.drawImage(klein, 0, 0, T, T); bilder.set(mg.getImageData(0, 0, T, T).data, i * T * T * 4); schicht[d.id] = i;
+    else if (D.BLOECKE[d.id] && !BILDER[d.id]) wuerfel(g, tafeln, D.BLOECKE[d.id].k, 0, 0);
+    else pixelbild(g, d);
+    mg.clearRect(0, 0, T, T); mg.imageSmoothingEnabled = !!D.BLOECKE[d.id] && !BILDER[d.id]; mg.drawImage(klein, 0, 0, T, T); bilder.set(mg.getImageData(0, 0, T, T).data, i * T * T * 4); schicht[d.id] = i;
     z.drawImage(klein, i % SPALTEN * G, Math.floor(i / SPALTEN) * G);
     lage[d.id] = `${i % SPALTEN / (SPALTEN - 1) * 100}% ${Math.floor(i / SPALTEN) / (c.height / G - 1) * 100}%`;
   });

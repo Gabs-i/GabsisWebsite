@@ -2,7 +2,7 @@
 import * as D from './daten.js';
 
 export class Faecher {
-  constructor(n) { this.id = new Uint8Array(n); this.n = new Uint8Array(n); this.stand = 1; }
+  constructor(n) { this.id = new Uint16Array(n); this.n = new Uint8Array(n); this.stand = 1; }
   get laenge() { return this.id.length; }
   setze(i, id, n) { this.id[i] = n > 0 ? id : 0; this.n[i] = n > 0 ? n : 0; this.stand++; }
   // legt hinein, gibt den nicht untergebrachten Rest zurück
@@ -19,6 +19,11 @@ export class Faecher {
   }
   zaehle(arten) { let s = 0; for (let i = 0; i < this.id.length; i++) if (this.id[i] && arten.includes(this.id[i])) s += this.n[i]; return s; }
   nimm(arten, n) { for (let i = this.id.length - 1; i >= 0 && n > 0; i--) if (this.id[i] && arten.includes(this.id[i])) { const k = Math.min(n, this.n[i]); this.setze(i, this.id[i], this.n[i] - k); n -= k; } }
+  ordne(ab = 0, bis = this.id.length) {             // Stapel zusammenlegen und nach Art sortieren
+    const zahl = new Map(); for (let i = ab; i < bis; i++) if (this.id[i]) zahl.set(this.id[i], (zahl.get(this.id[i]) || 0) + this.n[i]);
+    for (let i = ab; i < bis; i++) this.setze(i, 0, 0);
+    for (const id of [...zahl.keys()].sort(D.vergleiche)) this.lege(id, zahl.get(id), ab, bis);
+  }
   leer() { for (let i = 0; i < this.id.length; i++) if (this.id[i]) return false; return true; }
   kopie() { const a = []; for (let i = 0; i < this.id.length; i++) a.push(this.id[i], this.n[i]); return a; }
   lade(a) { for (let i = 0; i < this.id.length; i++) { const id = a[i * 2] || 0; this.setze(i, D.DINGE[id] ? id : 0, D.DINGE[id] ? a[i * 2 + 1] : 0); } }

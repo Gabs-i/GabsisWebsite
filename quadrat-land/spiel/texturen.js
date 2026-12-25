@@ -1,6 +1,7 @@
 // Alle Texturen entstehen hier per Code, 32x32 Pixel je Kachel.
 import { KACHELN, BUESCHEL } from './daten.js';
 import { naturMaler, bueschel } from './naturtexturen.js';
+import { nutzMaler } from './nutztexturen.js';
 
 export const T = 32;
 
@@ -102,30 +103,6 @@ function laub(k, farben, loch, dichte) {
     k.hell(x, y, 1.14); k.hell(x + 1, y + 1, 0.86);
   }
 }
-function erz(k, farben, glanz) {
-  k.grund(F.stein, 6, 0.3);
-  const orte = [[7, 7], [22, 5], [15, 15], [5, 22], [25, 20], [15, 27]];
-  for (const [ox, oy] of orte) {
-    const cx = ox + Math.floor(k.r() * 3) - 1, cy = oy + Math.floor(k.r() * 3) - 1, r = 2.1 + k.r() * 1.3;
-    for (let y = -4; y <= 4; y++) for (let x = -4; x <= 4; x++) {
-      const d = Math.abs(x) * 0.8 + Math.abs(y) * 0.8 + k.r() * 0.9;
-      if (d < r) k.px(cx + x, cy + y, farben[Math.max(0, Math.min(farben.length - 1, Math.floor((x + y + 4) / 8 * farben.length)))]);
-      else if (d < r + 1.1) k.hell(cx + x, cy + y, 0.72);
-    }
-    k.px(cx - 1, cy - 1, glanz);
-  }
-}
-function metall(k, farben) {
-  const n = k.rausch(3);
-  k.alle((x, y) => {
-    const rand = x === 0 || y === 0 ? 1.16 : x === 31 || y === 31 ? 0.68 : (x === 1 || y === 1) ? 1.08 : (x === 30 || y === 30) ? 0.8 : 1;
-    const v = n(x, y) * 0.5 + ((x + y) % 32) / 64;
-    k.px(x, y, farben[Math.min(farben.length - 1, Math.floor(v * farben.length))]);
-    k.hell(x, y, rand * (0.98 + k.r() * 0.04));
-    const nx = Math.min(x, 31 - x), ny = Math.min(y, 31 - y);
-    if (nx >= 4 && nx <= 5 && ny >= 4 && ny <= 5) k.hell(x, y, nx === 4 && ny === 4 ? 1.2 : 0.75);
-  });
-}
 const HOLZ = { eiche: [[143, 106, 64], [158, 119, 74], [171, 131, 84]], birke: [[199, 176, 130], [211, 189, 143], [221, 200, 156]], tanne: [[104, 72, 45], [117, 83, 53], [129, 93, 61]] };
 
 const MALER = {
@@ -174,11 +151,6 @@ const MALER = {
   eiche_bretter: k => bretter(k, HOLZ.eiche, [96, 69, 40]),
   birke_bretter: k => bretter(k, HOLZ.birke, [152, 129, 88]),
   tanne_bretter: k => bretter(k, HOLZ.tanne, [66, 44, 27]),
-  kohleerz: k => erz(k, [[52, 51, 54], [38, 37, 40], [27, 26, 29]], [88, 87, 92]),
-  kupfererz: k => erz(k, [[222, 138, 92], [198, 110, 66], [112, 152, 124]], [246, 186, 146]),
-  eisenerz: k => erz(k, [[218, 186, 160], [196, 158, 130], [168, 128, 102]], [240, 218, 200]),
-  golderz: k => erz(k, [[250, 214, 92], [234, 186, 56], [200, 148, 38]], [255, 244, 176]),
-  kristallerz: k => erz(k, [[214, 168, 250], [168, 112, 228], [122, 74, 186]], [250, 236, 255]),
   bruchstein: k => steine(k, [[128, 129, 130], [114, 115, 117], [142, 142, 141], [120, 118, 116]], [72, 72, 75], 13, 1.5),
   steinziegel: k => ziegel(k, [[130, 132, 133], [122, 124, 126], [138, 139, 139]], [88, 89, 91], 8, 16),
   lehmziegel: k => ziegel(k, [[164, 86, 66], [152, 77, 59], [174, 96, 74], [158, 88, 70]], [188, 172, 154], 8, 16),
@@ -189,9 +161,6 @@ const MALER = {
     if (q > 14.6) k.px(x, y, [196, 220, 224], 235); else if (q > 13.6) k.px(x, y, [156, 188, 196], 150);
     else { const s = x + y, st = (s >= 17 && s <= 19 && x > 4 && x < 14) || (s >= 22 && s <= 22 && x > 5 && x < 16) || (s >= 44 && s <= 45 && x > 18 && x < 27); k.px(x, y, st ? [236, 247, 250] : [190, 218, 226], st ? 150 : 26); }
   }),
-  kupferblock: k => metall(k, [[186, 104, 68], [200, 117, 78], [212, 131, 90], [224, 147, 105]]),
-  eisenblock: k => metall(k, [[198, 200, 203], [208, 210, 212], [218, 219, 221], [228, 229, 230]]),
-  goldblock: k => metall(k, [[226, 178, 52], [236, 192, 66], [244, 206, 84], [250, 220, 108]]),
   werkbank_oben: k => {
     MALER.eiche_bretter(k);
     k.alle((x, y) => { const q = Math.max(Math.abs(x - 15.5), Math.abs(y - 15.5)); if (q > 13) { k.px(x, y, [98, 68, 41]); k.hell(x, y, 0.9 + k.r() * 0.2); } else if (q > 12) k.hell(x, y, 0.7); });
@@ -282,15 +251,11 @@ const MALER = {
   kuerbis_seite: k => laengs(k, [[206, 114, 28], [224, 134, 38], [238, 152, 52]], 8, 0.62),
   melone_oben: k => { rippen(k, [[88, 132, 42], [104, 150, 52], [122, 166, 62]], 14); k.alle((x, y) => { const d = Math.hypot(x - 15.5, y - 15.5); if (d < 2.4) k.px(x, y, [150, 134, 72]); }); },
   melone_seite: k => { const n = k.rausch(8); k.alle((x, y) => { const v = Math.sin((x + n(x, y) * 4) * Math.PI / 4); k.px(x, y, v > 0.35 ? [62, 104, 34] : v > -0.3 ? [98, 144, 48] : [136, 176, 70]); k.hell(x, y, 0.92 + k.r() * 0.16); }); },
-  pilz_braun: k => { k.grund([[138, 104, 74], [148, 113, 82], [158, 123, 91]], 5, 0.35); flecken(k, [[176, 143, 110], [186, 154, 121]], 7, 1.6); },
-  pilz_rot: k => { k.grund([[172, 40, 34], [186, 48, 40], [198, 58, 48]], 5, 0.3); flecken(k, [[226, 216, 204], [238, 230, 220]], 6, 2.3); },
   pilz_unten: k => k.alle((x, y) => { const d = Math.atan2(y - 15.5, x - 15.5) * 14 / Math.PI; k.px(x, y, Math.floor(d + 28) % 2 ? [206, 186, 152] : [184, 162, 128]); k.hell(x, y, 0.94 + k.r() * 0.12); }),
-  pilz_stiel: k => { const sp = []; for (let x = 0; x < T; x++) sp.push(k.r()); k.alle((x, y) => { const v = sp[x]; k.px(x, y, [204 + v * 22, 198 + v * 22, 186 + v * 22]); k.hell(x, y, (v < 0.2 ? 0.88 : 1) * (0.95 + k.r() * 0.08)); }); },
 };
 function koerner(k, farben, anzahl) { for (let i = 0; i < anzahl; i++) { const x = k.r() * 32 | 0, y = k.r() * 32 | 0, c = farben[k.r() * farben.length | 0]; k.px(x, y, c); if (k.r() < 0.6) k.px(x + 1, y, c); if (k.r() < 0.4) k.px(x, y + 1, c); } }
 function rippen(k, farben, zahl) { k.alle((x, y) => { const v = Math.cos(Math.atan2(y - 15.5, x - 15.5) * zahl); k.px(x, y, farben[Math.min(2, (v * 0.5 + 0.5) * 3 | 0)]); k.hell(x, y, (v < -0.8 ? 0.8 : 1) * (0.94 + k.r() * 0.12)); }); }
 function laengs(k, farben, breite, furche) { k.alle((x, y) => { const q = x % breite, v = Math.sin((q + 0.5) / breite * Math.PI); k.px(x, y, farben[Math.min(2, v * 3 | 0)]); k.hell(x, y, (q === 0 ? furche : 1) * (y < 2 || y > 29 ? 0.88 : 1) * (0.94 + k.r() * 0.12)); }); }
-function flecken(k, farben, anzahl, r) { for (let i = 0; i < anzahl; i++) { const x = (i * 13 + k.r() * 6) | 0, y = (i * 11 % 32 + k.r() * 6) | 0, rr = r + k.r() * 1.2, c = farben[i % farben.length]; for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (Math.hypot(a, b) < rr) { k.px(x + a, y + b, c); k.hell(x + a, y + b, a + b > rr * 0.9 ? 0.9 : 1); } } }
 // Bett: Decke, Kissen und Holzrahmen; Oberseite in vier Richtungen, bei 0 liegt das Kopfende oben im Bild
 function decke(k, x, y, quer, laengs) { k.px(x, y, laengs % 10 < 2 ? [226, 214, 184] : [44, 112, 118]); k.hell(x, y, (quer % 6 === 0 ? 0.92 : 1) * (0.95 + k.r() * 0.08)); }
 function rahmen(k, x, y) { k.px(x, y, [134, 92, 54]); k.hell(x, y, 0.88 + k.r() * 0.18); }
@@ -411,6 +376,7 @@ function seeband(k, unten) {
 }
 
 Object.assign(MALER, naturMaler({ F, HOLZ, MALER, steine, bretter, rinde, schnitt, laub, koerner, leerbild, halm, blumen, bluete, glocke, GRASTON }));
+Object.assign(MALER, nutzMaler({ F, MALER, bretter, leerbild, halm, blumen }));
 for (const n of BUESCHEL) MALER[n + '_b'] = k => bueschel(k, MALER[n], n.endsWith('nadeln') || n === 'wacholder' || n === 'latsche');
 export function baueKacheln() {
   const aus = new Uint8Array(KACHELN.length * T * T * 4);
@@ -424,9 +390,9 @@ export function baueKacheln() {
 }
 // Aufhellung je Kachel: Hochzahl unter 1 hebt vor allem dunkle Töne
 const DUNKLES = ['tiefenschiefer', 'basalt_oben', 'basalt_seite', 'tuffstein', 'kohleerz', 'kernfels'], GEMAUERT = ['bruchstein', 'moos_bruchstein', 'algenstein', 'andesit', 'steinziegel', 'ofen_vorn', 'ofen_seite', 'ofen_oben'];
-const BODENTON = ['erde', 'grobe_erde', 'torf', 'schlamm', 'podsol_oben', 'podsol_seite', 'gras_seite', 'gras_oben', 'dunkler_sand', 'moos', 'flusskiesel', 'kies'];
+const BODENTON = ['erde', 'grobe_erde', 'torf', 'schlamm', 'podsol_oben', 'podsol_seite', 'gras_seite', 'gras_oben', 'acker', 'acker_nass', 'acker_seite', 'dunkler_sand', 'moos', 'flusskiesel', 'kies'];
 function helligkeit(n) {
-  if (n.startsWith('riss') || n === 'wasser' || n === 'fackel') return 1;
+  if (n.startsWith('riss') || ['wasser', 'fackel', 'herz', 'funke', 'weiss', 'rot'].includes(n)) return 1;
   return DUNKLES.includes(n) ? 0.66 : GEMAUERT.includes(n) ? 0.8 : BODENTON.includes(n) ? 0.76 : /laub|nadeln/.test(n) ? 0.66 : /liane|_rinde|_bretter|_schnitt|truhe|werkbank|gras|bett_/.test(n) ? 0.78 : 0.9;
 }
 

@@ -102,7 +102,7 @@ export class Welt {
       const n = this.chunkBei(cx + dx, cz + dz);
       if (n !== null && n.erzeugt) { n.schmutzig = true; if (n.hatNetz || n.laeuft) { n.eilig = true; this.eilt = true; } }
     }
-    this.offen = true;
+    this.offen = true; if (this.beiSetzen !== null) this.beiSetzen(x, y, z, alt, b);
   }
 
   // Bienenstöcke eines Chunks merken: flache Liste x, y, z

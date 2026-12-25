@@ -23,6 +23,9 @@ import { Figur, merkeHaut } from './figur.js';
 import { Hautfenster } from './hautfenster.js';
 import { Einstellungen, norm, ladeBelegung } from './einstellungen.js';
 import { haelt, setzbar } from './pflanzen.js';
+import { Natur, beuteVon, HONIGZEIT, stockSchluessel } from './natur.js';
+import { Angel, RUHT as ANGEL_RUHT } from './angeln.js';
+import { Boote, SITZTIEFE } from './boot.js';
 /* global __ARBEITER__ */
 
 const $ = id => document.getElementById(id);
@@ -31,7 +34,7 @@ const LUFTZEIT = 18, AUGE = 1.62, REICHWEITE = 5, SCHWERKRAFT = 28, PI2 = Math.P
 const begrenze = (v, a, b) => v < a ? a : v > b ? b : v;
 const glatt = (a, b, x) => { const t = begrenze((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-let anzeige, fernsicht, grafik, welt, gen, kreaturen, fenster, lage, beute, figur, hautfenster, splitter, wetter;
+let anzeige, fernsicht, grafik, welt, gen, kreaturen, fenster, lage, beute, figur, hautfenster, splitter, wetter, natur, angel, boote;
 const E = new Einstellungen();
 const klang = new Klang(), speicher = new Speicher(), chat = new Chat();
 let zustand = 'menue';                              // menue, laden, spiel, fenster, chat, schlaf, pause, tot
@@ -42,7 +45,7 @@ const taste = Object.create(null), an = aktion => taste[E.w.tasten[aktion]] === 
 
 const spieler = {
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, b: 0.3, h: 1.8, amBoden: false, stoss: false, gier: 0, nick: 0, leben: 20, hunger: 20, fliegt: false,
-  heil: 0, darben: 0, schritt: 0, nass: false, kopfNass: false, luft: 1, atem: 0, schwimmt: false, lage: 0, zug: 0, sprint: false, rot: 0,
+  heil: 0, darben: 0, schritt: 0, nass: false, kopfNass: false, luft: 1, atem: 0, schwimmt: false, lage: 0, zug: 0, sprint: false, rot: 0, boot: null,
   verletze(n, dx, dz) {
     if (kreativ || n <= 0 || this.leben <= 0) return;
     this.leben = Math.max(0, this.leben - n); this.vx += dx * 7; this.vz += dz * 7; if (dx || dz) this.vy = Math.max(this.vy, 4.5);
@@ -134,7 +137,7 @@ async function laden(id) {
   behaelter = new Map(); behaelterWeg = [];
   for (const b of d.behaelter) { const q = behaelterAus(b); q.alt = q.f.stand; behaelter.set(ort(q.x, q.y, q.z), q); }
   oefenSammeln();
-  akte.fassung = akte.fassung || 1; akte.statistik = akte.statistik || { meter: 0, abgebaut: {}, gesetzt: {}, hergestellt: {} };
+  akte.fassung = akte.fassung || 1; akte.statistik = Object.assign({ meter: 0, abgebaut: {}, gesetzt: {}, hergestellt: {}, gefischt: 0, nachwuchs: 0, geerntet: 0, rudern: 0 }, akte.statistik);
   setzeGrad(akte.grad ?? D.NORMAL); chat.leeren(); einpassen = false;
   const seed = seedZahl(akte.seed); gen = neuerGenerator(seed, akte.fassung);
   if (!akte.start) { const s = gen.start(); akte.start = [s.x, s.y, s.z]; }
@@ -143,13 +146,13 @@ async function laden(id) {
   if (s) { p.x = s.x; p.y = s.y; p.z = s.z; p.gier = s.gier; p.nick = s.nick; p.leben = s.leben; p.hunger = s.hunger; p.fliegt = s.fliegt && kreativ; }
   else { p.x = akte.start[0] + 0.5; p.y = akte.start[1]; p.z = akte.start[2] + 0.5; p.gier = 0.6; p.nick = -0.05; p.leben = p.hunger = 20; p.fliegt = false; }
   wartetAufStart = !s || s.leben <= 0; if (wartetAufStart && s) auferstehen();
-  fernsicht.leeren(); grafik.gruenLeeren(); welt.oeffne(seed, d.aenderungen, akte.fassung); kreaturen.lade(akte.tiere); beute.lade(akte.liegt); splitter.leeren(); wetter.lade(akte.wetter); ansicht = 0; p.sprint = false; figur.gier = p.gier; abbau.an = false; sicherUhr = 0; geaendert = !s;
+  fernsicht.leeren(); grafik.gruenLeeren(); welt.oeffne(seed, d.aenderungen, akte.fassung); natur.oeffne(akte.natur); kreaturen.lade(akte.tiere); beute.lade(akte.liegt); boote.lade(akte.boote); angel.weg(); p.boot = s && s.boot >= 0 && boote.liste[s.boot] || null; splitter.leeren(); wetter.lade(akte.wetter); ansicht = 0; p.sprint = false; figur.gier = p.gier; abbau.an = false; sicherUhr = 0; geaendert = !s;
   anzeige.stand = ''; anzeige.alt = p.leben; p.luft = 1; p.lage = 0; p.schwimmt = false; anzStand = -1; nameId = -1; fpsT = performance.now();
   $('bild').style.display = 'block'; setzeModus(kreativ);
   starte();
 }
 function auferstehen() {
-  const p = spieler, o = akte.bett || akte.start; p.leben = p.hunger = 20; p.luft = 1; p.lage = 0; p.schwimmt = false; p.vx = p.vy = p.vz = 0; p.fliegt = false; p.x = o[0] + 0.5; p.y = o[1]; p.z = o[2] + 0.5; wartetAufStart = true; rot = 0;
+  const p = spieler, o = akte.bett || akte.start; p.leben = p.hunger = 20; p.luft = 1; p.lage = 0; p.schwimmt = false; p.vx = p.vy = p.vz = 0; p.fliegt = false; p.boot = null; p.x = o[0] + 0.5; p.y = o[1]; p.z = o[2] + 0.5; wartetAufStart = true; rot = 0;
 }
 // freien Stand am Startpunkt suchen; false = das Bett gibt es nicht mehr, neuer Versuch am Startpunkt der Welt
 function startSuchen() {
@@ -176,7 +179,7 @@ function startSuchen() {
 async function verlassen() {
   if (zustand === 'laden') return;
   // Die Schleife muss schon vor dem Speichern stehen: sonst hält sie „laden“ für einen fertigen Ladevorgang und fängt die Maus wieder ein
-  zustand = 'laden'; laeuft = false; loslassen(); await sichern(); welt.schliesse(); kreaturen.lade([]); beute.leeren(); akte = null; klang.start(); await menue();
+  zustand = 'laden'; laeuft = false; loslassen(); await sichern(); welt.schliesse(); kreaturen.lade([]); beute.leeren(); boote.lade([]); angel.weg(); spieler.boot = null; akte = null; klang.start(); await menue();
 }
 
 // ---------- Speichern ----------
@@ -184,10 +187,10 @@ let sicherUhr = 0, geaendert = false, kette = Promise.resolve();
 const ort = (x, y, z) => `${x},${y},${z}`;
 function sichern() {
   if (!akte || (zustand === 'laden' && !geaendert && laeuft && wartetAufStart)) return kette;
-  sicherUhr = 0;
-  const p = spieler, a = akte;
+  sicherUhr = 0; natur.setzeAb();
+  const p = spieler, a = akte; a.natur = natur.daten(); a.boote = boote.daten();
   a.gespielt = Date.now(); a.zeit = zeit; a.wahl = wahl; a.inventar = inventarMitHand(); a.tiere = kreaturen.bewahrte(); a.liegt = beute.daten(); a.wetter = wetter.daten();
-  a.spieler = { x: p.x, y: p.y, z: p.z, gier: p.gier, nick: p.nick, leben: p.leben, hunger: p.hunger, fliegt: p.fliegt };
+  a.spieler = { x: p.x, y: p.y, z: p.z, gier: p.gier, nick: p.nick, leben: p.leben, hunger: p.hunger, fliegt: p.fliegt, boot: p.boot ? boote.liste.indexOf(p.boot) : -1 };
   const chunks = new Set(welt.ungespeichert), weg = behaelterWeg, b = new Map(); welt.ungespeichert.clear(); behaelterWeg = [];
   for (const [k, v] of behaelter) if (v.alt !== v.f.stand || v.brennt > 0) { v.alt = v.f.stand; b.set(k, v); }
   const aend = welt.aenderungen, w = welt.sitzung;
@@ -277,7 +280,7 @@ const BEFEHLE = {
     if (!w.length) { chat.zeile('Deine Position: ' + hier()); return; }
     if (z.length !== 3 || !z.every(Number.isFinite)) return 'So geht es: /tp x y z. Deine Position: ' + hier();
     p.x = begrenze(z[0], -1e6, 1e6) + (Number.isInteger(z[0]) ? 0.5 : 0); p.y = begrenze(z[1], 1, 250); p.z = begrenze(z[2], -1e6, 1e6) + (Number.isInteger(z[2]) ? 0.5 : 0);
-    p.vx = p.vy = p.vz = 0; einpassen = true; kreaturen.leeren(); chat.zeile('Teleportiert nach ' + hier());
+    p.vx = p.vy = p.vz = 0; p.boot = null; angel.weg(); einpassen = true; kreaturen.leeren(); chat.zeile('Teleportiert nach ' + hier());
   },
   gib(w) {
     const z = w.length > 1 && /^\d+$/.test(w[w.length - 1]) ? +w.pop() : 1, name = ohnePunkte(w.join(' '));
@@ -316,7 +319,7 @@ let schlafUhr = 0;
 function schlafen() { zustand = 'schlaf'; schlafUhr = 0; mausL = klickL = mausR = mausNeu = false; for (const k in taste) taste[k] = false; abbau.an = false; $('dunkel').style.opacity = 1; }
 function schlafSchritt(dt) {
   schlafUhr += dt; if (schlafUhr < 1.4) return;
-  zeit = 0.03; wetter.aufklaren(); geaendert = true; $('dunkel').style.opacity = 0; zustand = 'spiel'; sichern().catch(() => {});
+  { const sek = ((1.03 - zeit) % 1) * D.TAGESLAENGE; natur.vorspulen(sek); kreaturen.vorspulen(sek); } zeit = 0.03; wetter.aufklaren(); geaendert = true; $('dunkel').style.opacity = 0; zustand = 'spiel'; sichern().catch(() => {});
   if (document.pointerLockElement !== $('bild')) fange();
 }
 
@@ -333,6 +336,7 @@ function bewegeSpieler(dt) {
   if (!welt.bereit(Math.floor(p.x), Math.floor(p.z))) { p.vx = p.vy = p.vz = 0; return; }
   const spielt = zustand === 'spiel';
   let vor = spielt ? (an('vor') ? 1 : 0) - (an('zurueck') ? 1 : 0) : 0, quer = spielt ? (an('rechts') ? 1 : 0) - (an('links') ? 1 : 0) : 0;
+  if (p.boot) { rudern(p, vor, quer, spielt && an('sinken')); return; }
   if (!an('vor')) p.sprint = false;
   const l = Math.hypot(vor, quer); if (l > 1) { vor /= l; quer /= l; }
   const rennt = spielt && (an('sprinten') || p.sprint) && vor > 0 && (kreativ || p.hunger > 0), hoch = spielt && an('springen'), runter = spielt && an('sinken');
@@ -372,7 +376,7 @@ function bewegeSpieler(dt) {
     const v = rennt ? 6.3 : 4.4, z = Math.min(1, dt * (p.amBoden ? 14 : 3.2));
     p.vx += (wx * v - p.vx) * z; p.vz += (wz * v - p.vz) * z;
     if (hoch && p.amBoden) p.vy = 8.5;
-    p.vy -= SCHWERKRAFT * dt / 2; bewege(welt, p, dt); p.vy = Math.max(-50, p.vy - SCHWERKRAFT * dt / 2);
+    p.vy -= SCHWERKRAFT * dt / 2; const fall = p.vy; bewege(welt, p, dt); if (p.amBoden && fall < -15.5) aufprall(p, fall); p.vy = Math.max(-50, p.vy - SCHWERKRAFT * dt / 2);
   }
   const v = Math.hypot(p.vx, p.vz);
   if ((p.amBoden || p.nass) && v > 0.6) {
@@ -382,6 +386,26 @@ function bewegeSpieler(dt) {
   if (!kreativ) {
     p.hunger = Math.max(0, p.hunger - dt * grad.hunger * (0.018 + (v > 0.6 ? 0.008 : 0) + (rennt && v > 4.5 ? 0.04 : 0)));
   }
+}
+// Ein tiefer Sturz tut weh: ab gut vier Blöcken, auf Laub, Moos und Schnee nur halb so sehr, auf Friedlich nie
+function aufprall(p, fall) {
+  const b = D.ART[welt.roh(Math.floor(p.x), Math.floor(p.y - 0.1), Math.floor(p.z))], weich = D.LAUB[b] || b === D.MOOSBLOCK || b === D.SCHNEE || b === D.WOLLE || D.istBett(b) || b === D.TORFMOOS || b === D.LAUBBODEN, h = fall * fall / (2 * SCHWERKRAFT);
+  if (D.BLOECKE[b]) klang.stoff('bruch', D.BLOECKE[b].klang, p.x, p.y, p.z, 0.6);
+  const n = Math.floor((h - 3.6) * grad.sturz * (weich ? 0.5 : 1)); if (n > 0) p.verletze(n, 0, 0);
+}
+function rudern(p, vor, quer, raus) {
+  const b = p.boot; steuer.vor = vor; steuer.quer = quer; steuer.boot = b; p.nass = p.kopfNass = p.schwimmt = p.sprint = p.fliegt = false; p.lage = 0; p.amBoden = true;
+  p.vx = b.vx; p.vz = b.vz; p.vy = 0; p.x = b.x; p.y = b.y - SITZTIEFE; p.z = b.z; p.gier += b.gier - b.alt; b.alt = b.gier; if (raus) aussteigen();
+}
+const steuer = { boot: null, vor: 0, quer: 0 };
+function einsteigen(b) { const p = spieler; p.boot = b; b.alt = b.gier; p.vx = p.vy = p.vz = 0; p.schwimmt = false; angel.weg(); abbau.an = false; abbau.riss = -1; klang.stoff('setz', 'holz', b.x, b.y, b.z, 0.6); melde(`Aussteigen mit ${E.name('sinken')}`); }
+function aussteigen() {                             // möglichst ans Ufer, sonst ins Wasser neben das Boot
+  const p = spieler, b = p.boot; if (!b) return; p.boot = null; steuer.boot = null; let gut = null, wert = -1;
+  for (let i = 0; i < 16; i++) for (const r of [1.1, 1.6, 2.1]) for (const h of [0, 1, -1]) {
+    const x = b.x - Math.sin(p.gier + i * Math.PI / 8) * r, z = b.z - Math.cos(p.gier + i * Math.PI / 8) * r, y = Math.floor(b.y + 0.3) + h + 0.02, u = welt.roh(Math.floor(x), Math.floor(y - 0.1), Math.floor(z)); if (!frei(welt, x - p.b, y, z - p.b, x + p.b, y + p.h, z + p.b)) continue;
+    const w = (D.FEST[u] && !D.NASS[welt.roh(Math.floor(x), Math.floor(y), Math.floor(z))] ? 10 : 0) + 3 - r - i * 0.05 - Math.abs(h) * 0.2; if (w > wert) { wert = w; gut = [x, y, z]; }
+  }
+  if (gut) { [p.x, p.y, p.z] = gut; } else p.y = b.y + 0.6; p.vx = p.vz = 0; hebe();
 }
 function koerper(dt) {                              // Heilung und Hungern
   const p = spieler;
@@ -409,7 +433,7 @@ function entferne(x, y, z, b, bekommt) {
   splitter.bruch(x, y, z, b, form(x, y, z, roh), lichtUm(x, y, z)); haelfteWeg(x, y, z, roh);
   welt.setze(x, y, z, nass ? D.WASSER : D.LUFT); geaendert = true;
   klang.stoff('bruch', D.BLOECKE[b].klang, x + 0.5, y + 0.5, z + 0.5, 0.8);
-  if (bekommt) wirf(D.BLOECKE[b].beute, 1, x + 0.5, y + 0.3, z + 0.5);
+  if (bekommt) for (const [id, n] of beuteVon(roh)) wirf(id, n, x + 0.5, y + 0.3, z + 0.5);
   stuetze(x, y, z);
 }
 // hohe Gräser belegen zwei Felder, die gemeinsam verschwinden
@@ -420,7 +444,7 @@ function stuetze(x, y, z) {
     const a = x + (i === 0 ? 1 : i === 1 ? -1 : 0), u = y + (i === 2 ? 1 : i === 3 ? -1 : 0), c = z + (i === 4 ? 1 : i === 5 ? -1 : 0), b = welt.roh(a, u, c);
     if (D.FORM[b] === 0 || D.istBett(b) || haelt(welt, a, u, c, b)) continue;
     haelfteWeg(a, u, c, b); welt.setze(a, u, c, D.NASS[b] ? D.WASSER : D.LUFT);
-    if (!kreativ) wirf(D.ART[b], 1, a + 0.5, u + 0.3, c + 0.5);
+    if (!kreativ) for (const [id, n] of beuteVon(b)) wirf(id, n, a + 0.5, u + 0.3, c + 0.5);
     stuetze(a, u, c);
   }
 }
@@ -443,7 +467,8 @@ function andereHaelfte(x, y, z) {
 function brich(x, y, z, b, bekommt) {
   if (b === D.TRUHE || b === D.OFEN) behaelterRaeumen(x, y, z);
   if (b === D.TRUHE) { const o = andereHaelfte(x, y, z); if (o) welt.setze(o[0], y, o[1], D.TRUHE | D.richtung(welt.roh(x, y, z)) << 6); }   // die andere Hälfte bleibt als einzelne Truhe
-  entferne(x, y, z, b, bekommt); zaehle('abgebaut', b === D.BETT_KOPF ? D.BETT : b, 1);
+  const roh = welt.roh(x, y, z), reif = D.STUFE[roh] > 2; if (reif) akte.statistik.geerntet++;
+  entferne(x, y, z, b, bekommt); if (D.STUFE[roh] < 0) zaehle('abgebaut', b === D.BETT_KOPF ? D.BETT : D.BYTEDING[roh] || b, 1);
 }
 const SCHLAGTAKT = tempo => 0.36 / Math.sqrt(Math.sqrt(tempo));   // Dauer eines Hiebes: bloße Hand gemächlich, Kristall am schnellsten
 function abbauen(dt) {
@@ -467,13 +492,93 @@ function abbauen(dt) {
   if (abbau.weit >= 1) { abbau.an = false; abbau.riss = -1; abbauPause = 0.25; brich(t.x, t.y, t.z, t.block, reicht); }
 }
 function angreifen() {
+  if (boote.treffer) { bootSchlag(boote.treffer); return; }
   const w = kreaturen.treffer, ding = D.DINGE[inv.id[wahl]], z = ding && ding.werkzeug;
   const schaden = kreativ ? 100 : !z ? 1 : z.art === D.SCHWERT ? 3 + z.stufe * 2 : 1 + D.STUFEN[z.stufe].schaden;
   klang.spiele('hieb', 0.6, 0.95 + Math.random() * 0.1); hiebPause = 0.38; figur.schlag(0.36);
-  if (kreaturen.schlage(w, schaden, fx, fz, welt) && !kreativ && w.klein <= 0) { const a = ARTEN[w.art]; if (a.fleisch) wirf(D.FLEISCH_ROH, a.fleisch, w.x, w.y + 0.3, w.z); if (a.wolle) wirf(D.WOLLE, a.wolle, w.x, w.y + 0.4, w.z); }
+  if (kreaturen.schlage(w, schaden, fx, fz, welt) && !kreativ && w.klein <= 0) { const a = ARTEN[w.art]; if (a.fisch) wirf(D.FISCH_ROH + w.art - 14, 1, w.x, w.y + 0.3, w.z); else if (a.fleisch) wirf(D.FLEISCH_ROH, a.fleisch, w.x, w.y + 0.3, w.z); if (a.wolle && w.geschoren <= 0) wirf(D.WOLLE, a.wolle, w.x, w.y + 0.4, w.z); }
+}
+function bootSchlag(b) {
+  hiebPause = 0.38; figur.schlag(0.36); klang.stoff('setz', 'holz', b.x, b.y, b.z, 0.8); b.getroffen = 0.3; b.leben -= kreativ ? 9 : 1; b.vx += fx * 1.2; b.vz += fz * 1.2; b.ruht = 0; if (b.leben > 0) return;
+  splitter.bruch(Math.floor(b.x), Math.floor(b.y), Math.floor(b.z), D.EICHENBRETTER, GANZ, lichtUm(Math.floor(b.x), Math.floor(b.y + 1), Math.floor(b.z))); klang.stoff('bruch', 'holz', b.x, b.y, b.z, 0.9); boote.entferne(b); if (!kreativ) wirf(D.BOOT, 1, b.x, b.y + 0.4, b.z); geaendert = true;
+}
+function verbrauche() { if (!kreativ) inv.setze(wahl, inv.id[wahl], inv.n[wahl] - 1); geaendert = true; }
+function tausche(neu) {                              // ein Stück in der Hand gegen ein anderes tauschen (Eimer)
+  geaendert = true; if (kreativ) { if (inv.zaehle([neu]) === 0) inv.lege(neu, 1); return; }
+  if (inv.n[wahl] === 1) { inv.setze(wahl, 0, 0); inv.setze(wahl, neu, 1); return; } inv.setze(wahl, inv.id[wahl], inv.n[wahl] - 1); if (inv.lege(neu, 1)) wirf(neu, 1, spieler.x + fx, spieler.y + 1.2, spieler.z + fz);
+}
+// Tiere füttern, scheren, melken; true = das war gemeint
+function amTier(w, id, ding) {
+  const a = ARTEN[w.art], f = kreaturen.fuettere(w, id);
+  if (f === 1) { setzPause = 0.4; figur.schlag(0.3); klang.bei('essen', w.x, w.y + w.h, w.z, 0.5, 'tiere', 1.2); verbrauche(); return true; }
+  if (f === 2) { setzPause = 0.6; melde(`${a.name}: gerade satt`); return true; }
+  if (id === D.SCHERE) {
+    const n = kreaturen.schere(w); if (!n) { if (w.art === 3) { setzPause = 0.6; melde(w.klein > 0 ? 'Das Lamm ist noch zu klein' : 'Die Wolle muss erst nachwachsen'); return true; } return false; }
+    setzPause = 0.5; figur.schlag(0.3); klang.bei('schere', w.x, w.y + 0.8, w.z, 0.8); for (let i = 0; i < 16; i++) splitter.neu(w.x + (Math.random() - 0.5) * 0.9, w.y + 0.5 + Math.random() * 0.6, w.z + (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2, 0.8, 0.09, D.KACHEL.weiss, w.hell); wirf(D.WOLLE, n, w.x, w.y + 1, w.z); return true;
+  }
+  if (id === D.EIMER && w.art === 4) {
+    if (w.klein > 0 || w.milch > 0) { setzPause = 0.6; melde(w.klein > 0 ? 'Das Kalb gibt noch keine Milch' : 'Diese Kuh wurde gerade gemolken'); return true; }
+    w.milch = 240; w.schreck = 0; setzPause = 0.5; figur.schlag(0.4); klang.bei('milch', w.x, w.y + 0.5, w.z, 0.8); tausche(D.MILCHEIMER); return true;
+  }
+  return false;
+}
+// Arbeiten am Block: Tor, Acker, Aussaat, Setzlinge, Honig; true = erledigt
+function amBlock(t, id, ding, neu) {
+  const roh = welt.roh(t.x, t.y, t.z), oben = welt.roh(t.x, t.y + 1, t.z);
+  if (neu && D.TORWECHSEL[roh] !== undefined) {
+    const p = spieler, n = D.TORWECHSEL[roh]; if (D.FEST[n] && (kreaturen.imWeg(t.x, t.y, t.z) || (p.x + p.b > t.x && p.x - p.b < t.x + 1 && p.z + p.b > t.z && p.z - p.b < t.z + 1 && p.y + p.h > t.y && p.y < t.y + 1))) { melde('Das Tor ist versperrt'); return true; }
+    welt.setze(t.x, t.y, t.z, n); geaendert = true; klang.bei('tor', t.x + 0.5, t.y + 0.5, t.z + 0.5, 0.7, 'bloecke', D.FEST[n] ? 0.85 : 1.05); figur.schlag(0.24); setzPause = 0.24; return true;
+  }
+  if (!ding) return false;
+  if (ding.werkzeug && ding.werkzeug.art === D.FELDHACKE) {
+    if (!D.HACKBAR[t.block]) return false; if (D.FEST[oben] || D.NASS[oben] || (oben !== D.LUFT && !D.WEICHT[oben])) return true;
+    if (oben !== D.LUFT) entferne(t.x, t.y + 1, t.z, D.ART[oben], !kreativ); welt.setze(t.x, t.y, t.z, D.ACKER); geaendert = true; klang.stoff('bruch', 'erde', t.x + 0.5, t.y + 1, t.z + 0.5, 0.7); splitter.schlag(t.x, t.y, t.z, 0, 1, 0, D.ERDE, GANZ, lichtUm(t.x, t.y, t.z)); figur.schlag(0.28); setzPause = 0.3; return true;
+  }
+  if (ding.pflanzt && (D.ART[roh] === D.ACKER || D.STUFE[roh] >= 0)) {
+    if (D.ART[roh] === D.ACKER && t.ny >= 0 && oben === D.LUFT) { welt.setze(t.x, t.y + 1, t.z, ding.pflanzt); klang.stoff('setz', 'pflanze', t.x + 0.5, t.y + 1, t.z + 0.5, 0.7); figur.schlag(0.24); setzPause = 0.22; verbrauche(); } return true;
+  }
+  if (ding.setzt) {
+    const x = D.WEICHT[roh] ? t.x : t.x + t.nx, y = D.WEICHT[roh] ? t.y : t.y + t.ny, z = D.WEICHT[roh] ? t.z : t.z + t.nz, da = welt.roh(x, y, z); if ((da !== D.LUFT && !D.WEICHT[da]) || !D.ERDIG[welt.roh(x, y - 1, z)]) return true;
+    haelfteWeg(x, y, z, da); welt.setze(x, y, z, ding.setzt); stuetze(x, y, z); zaehle('gesetzt', id, 1); klang.stoff('setz', 'pflanze', x + 0.5, y, z + 0.5, 0.7); figur.schlag(0.24); setzPause = 0.24; verbrauche(); return true;
+  }
+  if (id === D.SCHERE && t.block === D.BIENENSTOCK) {
+    const k = stockSchluessel(t.x, t.y, t.z); setzPause = 0.5; if (natur.honig.has(k)) { melde('Die Waben sind noch leer'); return true; }
+    natur.honig.set(k, HONIGZEIT); geaendert = true; klang.bei('schere', t.x + 0.5, t.y + 0.5, t.z + 0.5, 0.7); figur.schlag(0.3); wirf(D.HONIG, 1 + (Math.random() * 2 | 0), t.x + 0.5 + t.nx * 0.7, t.y + 0.3 + t.ny * 0.5, t.z + 0.5 + t.nz * 0.7); return true;
+  }
+  return false;
+}
+// Eimer, Boot und Angel brauchen die Wasserfläche vor dem Blick; true = erledigt
+function amWasser(id, neu) {
+  if (id === D.ANGEL) {
+    if (!neu) return true; const p = spieler; figur.schlag(0.3); setzPause = 0.35; if (angel.ist === ANGEL_RUHT) { angel.wirf(p.x, p.y + AUGE, p.z, fx, fy, fz); return true; }
+    const x = angel.x, y = angel.y, z = angel.z, f = angel.hole(gen, welt, kreaturen); if (!f) return true;
+    const s = beute.neu(f.id, f.n, x, y + 0.4, z), w = Math.hypot(p.x - x, p.z - z), t = 0.55 + w * 0.035; s.vx = (p.x - x) / t; s.vz = (p.z - z) / t; s.vy = (p.y + 0.8 - y) / t + 10 * t; s.warte = 0.2; s.flug = t; geaendert = true;
+    if (f.fisch >= 0) akte.statistik.gefischt++; melde(f.fisch >= 0 ? `${D.FISCHNAMEN[f.fisch]} gefangen!` : f.fisch === -2 ? `Ein Fund: ${D.DINGE[f.id].name}` : `Beifang: ${D.DINGE[f.id].name}`); return true;
+  }
+  if (id !== D.EIMER && id !== D.WASSEREIMER && id !== D.BOOT) return false; const p = spieler, o = wasserVor();
+  if (id === D.EIMER) {
+    if (!o || welt.roh(o[0], o[1], o[2]) !== D.WASSER) return false; setzPause = 0.35; figur.schlag(0.3); welt.setze(o[0], o[1], o[2], D.LUFT); stuetze(o[0], o[1], o[2]); klang.bei('platsch', o[0] + 0.5, o[1] + 0.5, o[2] + 0.5, 0.5, 'sonst', 1.4); tausche(D.WASSEREIMER); return true;
+  }
+  const t = treffer;
+  if (id === D.WASSEREIMER) {
+    if (!neu) return true; if (!t.da) return false; let x = t.x, y = t.y, z = t.z; if (D.FEST[t.block]) { x += t.nx; y += t.ny; z += t.nz; } if (y < 1 || y >= D.CH - 1) return true; for (let i = 0; i < 40 && y > 1 && D.FORM[welt.roh(x, y, z)] === 0 && !D.FEST[welt.roh(x, y - 1, z)] && !D.NASS[welt.roh(x, y - 1, z)]; i++) y--;
+    const da = welt.roh(x, y, z); if (D.FEST[da] || (D.NASS[da] && da !== D.WASSER)) return true; if (da !== D.LUFT && !D.NASS[da]) entferne(x, y, z, D.ART[da], !kreativ);
+    if (da !== D.WASSER) welt.setze(x, y, z, D.WASSER); stuetze(x, y, z); setzPause = 0.35; figur.schlag(0.3); klang.bei('platsch', x + 0.5, y + 0.5, z + 0.5, 0.6); splitter.platsch(x + 0.5, y + 0.9, z + 0.5, lichtUm(x, y, z), 0.4); if (!kreativ) tausche(D.EIMER); geaendert = true; return true;
+  }
+  if (!neu) return true; let b = null; const gier = p.gier;
+  if (o) b = boote.setze(welt, o[0] + 0.5, o[1] + 0.8, o[2] + 0.5, gier); else if (t.da && t.ny > 0 && D.FEST[t.block]) b = boote.setze(welt, t.x + 0.5, t.y + 1.01, t.z + 0.5, gier); else return true;
+  if (!b) { melde('Hier ist zu wenig Platz für ein Boot'); return true; } setzPause = 0.4; figur.schlag(0.3); klang.stoff('setz', 'holz', b.x, b.y, b.z, 0.8); if (o) splitter.platsch(b.x, o[1] + 0.9, b.z, 230, 0.5); verbrauche(); return true;
+}
+// erste Wasserzelle entlang des Blicks, an der Oberfläche; null = keine
+function wasserVor() {
+  const p = spieler, bis = treffer.da ? Math.min(REICHWEITE, treffer.weit) : REICHWEITE;
+  for (let d = 0; d < bis; d += 0.05) { const x = Math.floor(p.x + fx * d), y = Math.floor(p.y + AUGE + fy * d), z = Math.floor(p.z + fz * d); if (D.NASS[welt.roh(x, y, z)]) return [x, y, z]; } return null;
 }
 function benutzen(neu) {
   const t = treffer, id = inv.id[wahl], ding = D.DINGE[id];
+  if (spieler.boot && id !== D.ANGEL && !(ding && ding.nahrung)) return;
+  if (kreaturen.treffer && ding && amTier(kreaturen.treffer, id, ding)) return;
+  if (neu && boote.treffer && id !== D.BOOT) { einsteigen(boote.treffer); return; }
   if (neu && ding && ding.ei !== undefined && kreaturen.treffer && kreaturen.treffer.art === ding.ei) {   // Spawn-Ei auf ein Tier derselben Art: Jungtier
     const w = kreaturen.treffer; setzPause = 0.24;
     if (!kreaturen.ausEi(welt, ding.ei, w.x, w.y + 0.02, w.z, KINDZEIT)) { melde('Hier ist zu wenig Platz'); return; }
@@ -492,10 +597,11 @@ function benutzen(neu) {
       const a = hole(o[0], t.y, o[1]), teile = D.truhenteil(welt.roh(t.x, t.y, t.z)) === 1 ? [b.f, a.f] : [a.f, b.f]; fensterAuf('truhe', { art: D.TRUHE, f: new Verbund(teile[0], teile[1]), teile }); return;
     }
   }
-  if (!ding) return;
+  if (t.da && !kreaturen.treffer && amBlock(t, id, ding, neu)) return;
+  if (!ding || amWasser(id, neu)) return;
   if (ding.nahrung) {
     if (kreativ || spieler.hunger >= 19.5) return;
-    spieler.hunger = Math.min(20, spieler.hunger + ding.nahrung); inv.setze(wahl, id, inv.n[wahl] - 1); klang.spiele('essen', 0.8, 0.95 + Math.random() * 0.1); setzPause = 0.8; figur.schlag(0.4); return;
+    spieler.hunger = Math.min(20, spieler.hunger + ding.nahrung); if (ding.rest) tausche(ding.rest); else inv.setze(wahl, id, inv.n[wahl] - 1); klang.spiele('essen', 0.8, 0.95 + Math.random() * 0.1); setzPause = 0.8; figur.schlag(0.4); return;
   }
   if (ding.ei !== undefined) {
     if (!t.da || (t.nx === 0 && t.ny === 0 && t.nz === 0)) return;
@@ -513,7 +619,7 @@ function benutzen(neu) {
   const da = welt.roh(x, y, z);
   if (y < 1 || y >= D.CH - 1 || !welt.bereit(x, z) || (da !== D.LUFT && !D.WEICHT[da] && (da !== D.WASSER || id === D.WASSER)) || D.ART[da] === id) return;
   let byte = D.LIEGT_X[id] && t.nx ? D.LIEGT_X[id] : D.LIEGT_X[id] && t.nz ? D.LIEGT_Z[id] : id;   // Stämme liegen, wenn man sie an eine Seite setzt
-  if (D.FORM[id] !== 0 && id !== D.BETT) { byte = setzbar(welt, id, x, y, z, nx, nz); if (byte < 0) return; }
+  if (id === D.ZAUNTOR) byte = torRichtung(x, y, z); else if (D.FORM[id] !== 0 && id !== D.BETT && id !== D.ZAUN) { byte = setzbar(welt, id, x, y, z, nx, nz); if (byte < 0) return; }
   if (D.FEST[id]) {
     const p = spieler;
     if (p.x + p.b > x && p.x - p.b < x + 1 && p.z + p.b > z && p.z - p.b < z + 1 && p.y + p.h > y && p.y < y + 1) return;
@@ -527,10 +633,15 @@ function benutzen(neu) {
   const richtung = id === D.OFEN || id === D.TRUHE ? -Math.round(spieler.gier / (Math.PI / 2)) & 3 : 0;
   if (id === D.TRUHE) byte = truheNeben(x, y, z, richtung); else byte |= richtung << 6;
   if (id !== D.BETT) { haelfteWeg(x, y, z, da); welt.setze(x, y, z, byte); if (D.HOCH[id]) welt.setze(x, y + 1, z, D.OBERTEIL[id]); }
-  stuetze(x, y, z);
+  stuetze(x, y, z); if (D.LAUB[id]) natur.vonHand(x, y, z);
   geaendert = true; zaehle('gesetzt', id, 1);
   if (!kreativ) inv.setze(wahl, id, inv.n[wahl] - 1);
   klang.stoff('setz', D.BLOECKE[id].klang, x + 0.5, y + 0.5, z + 0.5, 0.7); setzPause = 0.24; figur.schlag(0.24);
+}
+// Ein Tor schließt an vorhandene Zäune an, sonst steht es quer zum Blick
+function torRichtung(x, y, z) {
+  const h = (a, c) => D.ZAUNHALT[welt.roh(x + a, y, z + c)], inX = h(1, 0) + h(-1, 0), inZ = h(0, 1) + h(0, -1); if (inX !== inZ) return inX > inZ ? D.TOR_X : D.TOR_Z;
+  return Math.abs(Math.cos(spieler.gier)) > 0.707 ? D.TOR_X : D.TOR_Z;
 }
 // Neue Truhe neben einer einzelnen mit gleicher Blickrichtung: beide werden zur Doppeltruhe
 function truheNeben(x, y, z, r) {
@@ -621,7 +732,8 @@ function schritt(dt, jetzt) {
     zeit = (zeit + dt / D.TAGESLAENGE) % 1;
     hiebPause -= dt; setzPause -= dt;
     const n = Math.max(1, Math.ceil(dt * 60 - 0.05)), h = dt / n;
-    for (let i = 0; i < n; i++) { if (zustand !== 'tot') { const x = p.x, z = p.z; bewegeSpieler(h); akte.statistik.meter += Math.hypot(p.x - x, p.z - z); } p.tot = zustand === 'tot'; kreaturen.aktualisiere(h, welt, gen, p, nacht, !kreativ && zustand !== 'tot', zeit, wetter.hier !== 0 && wetter.staerke > 0.4); beute.schritt(h, welt, p, zustand !== 'tot', passtHinein, nimmAuf); splitter.schritt(h, welt); }
+    for (let i = 0; i < n; i++) { if (zustand !== 'tot') { const x = p.x, z = p.z; bewegeSpieler(h); const w = Math.hypot(p.x - x, p.z - z); akte.statistik.meter += w; if (p.boot) akte.statistik.rudern += w; } p.tot = zustand === 'tot'; kreaturen.aktualisiere(h, welt, gen, p, nacht, !kreativ && zustand !== 'tot', zeit, wetter.hier !== 0 && wetter.staerke > 0.4); beute.schritt(h, welt, p, zustand !== 'tot', passtHinein, nimmAuf); splitter.schritt(h, welt); if (!p.boot) steuer.boot = null; boote.schritt(h, welt, steuer); if (p.boot) { p.x = p.boot.x; p.y = p.boot.y - SITZTIEFE; p.z = p.boot.z; } angel.schritt(h, welt, p, wetter.hier === 1, kreaturen); }
+    if (angel.ist !== ANGEL_RUHT && (inv.id[wahl] !== D.ANGEL || zustand === 'tot')) angel.weg(); natur.regen = wetter.hier === 1 && wetter.staerke > 0.4; natur.schritt(dt); kreaturen.futter = inv.id[wahl];
     wetter.schritt(dt); wetter.spritzer(welt, splitter); wolkenZug = (wolkenZug + dt * 1.4) % 1000000;
     figur.schritt(dt, p);
     if (zustand !== 'tot') koerper(dt);
@@ -633,8 +745,9 @@ function schritt(dt, jetzt) {
   const ey = p.y + AUGE, cn = Math.cos(p.nick); fx = -Math.sin(p.gier) * cn; fy = Math.sin(p.nick); fz = -Math.cos(p.gier) * cn;
   strahl(welt, p.x, ey, p.z, fx, fy, fz, REICHWEITE);
   kreaturen.ziele(p.x, ey, p.z, fx, fy, fz, Math.min(4, treffer.da ? treffer.weit : 4));
+  boote.ziele(p.x, ey, p.z, fx, fy, fz, Math.min(4, treffer.da ? treffer.weit : 4, kreaturen.treffer ? kreaturen.trefferWeit : 4), p.boot);
   if (zustand === 'spiel') {
-    if (kreaturen.treffer) { abbau.an = false; abbau.riss = -1; if ((mausL || klickL) && hiebPause <= 0) angreifen(); } else abbauen(dt);
+    if (kreaturen.treffer || boote.treffer) { abbau.an = false; abbau.riss = -1; if ((mausL || klickL) && hiebPause <= 0) angreifen(); } else abbauen(dt);
     klickL = false;                                 // kurze Klicks zählen auch zwischen zwei Bildern
     if (mausNeu || (mausR && setzPause <= 0)) { const neu = mausNeu; mausNeu = false; benutzen(neu); }
     if (zustand === 'spiel') strahl(welt, p.x, ey, p.z, fx, fy, fz, REICHWEITE);
@@ -654,16 +767,25 @@ function zeichne(ey, dt) {
   g.kamera(kx, ky, kz, ansicht === 2 ? p.gier + Math.PI : p.gier, ansicht === 2 ? -p.nick : p.nick, E.w.grafik.sichtfeld * Math.PI / 180, fernsicht.reichweite > 0 ? 3400 : 1400);
   fernsicht.aktualisiere(kx, kz, dt); welt.suche(kx, ky, kz); g.gruenen((x, z, aus) => gen.ton(x, z, aus), zustand === 'laden' ? 1400 : 220);
   const l = welt.lichtBei(Math.floor(p.x), Math.floor(ey), Math.floor(p.z)), id = inv.id[wahl], lebt = zustand !== 'tot' && zustand !== 'laden';
-  g.schatten(welt, dt, () => { kreaturen.zeichne(); if (lebt) figur.zeichne(p, id, 0, 0); });
-  g.beginne(welt); kreaturen.zeichne(); beute.zeichne(welt); if (ansicht > 0 && lebt) figur.zeichne(p, id, l >> 4, l & 15);
+  g.schatten(welt, dt, () => { kreaturen.zeichne(); boote.zeichne(welt, p.boot); if (lebt) figur.zeichne(p, id, 0, 0); });
+  g.beginne(welt); kreaturen.zeichne(); beute.zeichne(welt); natur.zeichne(); boote.zeichne(welt, p.boot); if (angel.ist !== ANGEL_RUHT) { const o = rutenspitze(p); angel.zeichne(welt, o[0], o[1], o[2]); } if (ansicht > 0 && lebt) figur.zeichne(p, id, l >> 4, l & 15);
   g.fern(fernsicht.liste, fernsicht.reichweite); splitter.zeichne(); g.pflanzen(); g.himmel(); if (E.w.grafik.wolken) g.wolken(wolkenZug);
   const t = treffer;
-  const rahmen = t.da && !kreaturen.treffer && zustand === 'spiel' && !fotoWunsch && ansicht < 2;
+  const rahmen = t.da && !kreaturen.treffer && !boote.treffer && zustand === 'spiel' && !fotoWunsch && ansicht < 2;
   g.durchsichtig(); wetter.zeichne();
   if (rahmen) { if (D.FORM[t.block] !== 0) { const k = kasten(welt, t.x, t.y, t.z); g.auswahl(t.x + k[0], t.y + k[1], t.z + k[2], k[3], k[4], k[5], abbau.riss); } else g.auswahl(t.x, t.y, t.z, 1, 1, 1, abbau.riss); }
   if (ansicht === 0 && lebt) figur.zeichneHand(id, l >> 4, l & 15);
   g.fertig(); if (ansicht < 2 && lebt && !fotoWunsch && zustand !== 'fenster') g.kreuz();
 }
+
+// Wo endet die Angelrute? In der Ich-Ansicht aus der Lage der Hand gerechnet, von außen aus der Lage des Arms
+const spitze = [0, 0, 0];
+function rutenspitze(p) {
+  if (ansicht > 0) { const s = Math.sin(figur.gier), c = Math.cos(figur.gier); spitze[0] = p.x + c * 0.32 - s * 1.35; spitze[1] = p.y + 1.62; spitze[2] = p.z - s * 0.32 - c * 1.35; return spitze; }
+  const k = Math.tan(E.w.grafik.sichtfeld * Math.PI / 360) / Math.tan(0.61), s = figur.hieb < 1 ? Math.sin(figur.hieb * Math.PI) : 0, a = (RUTE[0] - s * 0.2) * k, b = (RUTE[1] - s * 0.25) * k, d = RUTE[2], sg = Math.sin(p.gier), cg = Math.cos(p.gier), sn = Math.sin(p.nick), cn = Math.cos(p.nick);
+  const vor = d * cn - b * sn, hoch = d * sn + b * cn; spitze[0] = p.x - sg * vor + cg * a; spitze[1] = p.y + AUGE + hoch; spitze[2] = p.z - cg * vor - sg * a; return spitze;
+}
+const RUTE = [0.397, -0.085, 1.02];
 
 // ---------- Eingabe ----------
 let letzteVor = 0;
@@ -744,9 +866,10 @@ async function anfang() {
   await speicher.oeffne();
   grafik = new Grafik($('bild')); const symbole = baueSymbole(grafik.kacheln); lage = symbole.lage; grafik.dingBilder(symbole.bilder, symbole.zahl);
   const dinge = new Dinge(grafik, symbole); beute = new Beute(dinge); figur = new Figur(grafik, dinge); hautfenster = new Hautfenster(); splitter = new Splitter(grafik); wetter = new Wetter(grafik);
-  anzeige = new Anzeige($('werte')); welt = new Welt(grafik, __ARBEITER__); fernsicht = new Fernsicht(grafik, welt); { const farben = blockfarben(grafik.kacheln, KACHELMASS); for (const a of welt.arbeiter) a.postMessage({ t: 'farben', farben }); } kreaturen = new Kreaturen(grafik, klang); kreaturen.platsch = (x, y, z, wucht) => { splitter.platsch(x, y, z, 220, wucht); if (wucht > 0.25) klang.bei('platsch', x, y, z, 0.25, 'tiere', 1.5); }; kreaturen.blase = (x, y, z) => splitter.blase(x, y, z, 200); kreaturen.staub = (x, y, z) => { const b = welt.roh(Math.floor(x), Math.floor(y - 0.3), Math.floor(z)); if (D.FEST[b]) splitter.neu(x, y + 0.05, z, (Math.random() - 0.5) * 2, 1.2 + Math.random(), (Math.random() - 0.5) * 2, 0.5, 0.06, splitter.kachel(D.ART[b]), welt.lichtBei(Math.floor(x), Math.floor(y), Math.floor(z))); }; fenster = new Fenster(lage, klang); fenster.beiHerstellung = (id, n) => zaehle('hergestellt', id, n); fenster.beiRest = (id, n) => wirf(id, n, spieler.x, spieler.y + 1, spieler.z);
+  anzeige = new Anzeige($('werte')); welt = new Welt(grafik, __ARBEITER__); fernsicht = new Fernsicht(grafik, welt); { const farben = blockfarben(grafik.kacheln, KACHELMASS); for (const a of welt.arbeiter) a.postMessage({ t: 'farben', farben }); } kreaturen = new Kreaturen(grafik, klang); boote = new Boote(grafik, splitter, klang); angel = new Angel(grafik, splitter, klang); natur = new Natur(welt, dinge, { stuetze, wirf, klang: (s, x, y, z) => klang.stoff('bruch', s, x, y, z, 0.5), belegt: (x, y, z) => { const p = spieler; return kreaturen.imWeg(x, y, z) || (Math.abs(p.x - x - 0.5) < 0.85 && Math.abs(p.z - z - 0.5) < 0.85 && p.y < y + 12 && p.y + p.h > y); }, hoch: hebe, raeume: (x, y, z) => { const b = welt.roh(x, y, z); entferne(x, y, z, D.ART[b], !kreativ); } });
+  kreaturen.herz = (x, y, z) => splitter.herz(x, y, z, 240); kreaturen.beiEi = w => wirf(D.HUEHNEREI, 1, w.x, w.y + 0.2, w.z); kreaturen.beiNachwuchs = (art, da) => { if (da) { akte.statistik.nachwuchs++; geaendert = true; } else melde('Für ein Jungtier ist kein Platz'); }; kreaturen.platsch = (x, y, z, wucht) => { splitter.platsch(x, y, z, 220, wucht); if (wucht > 0.25) klang.bei('platsch', x, y, z, 0.25, 'tiere', 1.5); }; kreaturen.blase = (x, y, z) => splitter.blase(x, y, z, 200); kreaturen.staub = (x, y, z) => { const b = welt.roh(Math.floor(x), Math.floor(y - 0.3), Math.floor(z)); if (D.FEST[b]) splitter.neu(x, y + 0.05, z, (Math.random() - 0.5) * 2, 1.2 + Math.random(), (Math.random() - 0.5) * 2, 0.5, 0.06, splitter.kachel(D.ART[b]), welt.lichtBei(Math.floor(x), Math.floor(y), Math.floor(z))); }; fenster = new Fenster(lage, klang); fenster.beiHerstellung = (id, n) => zaehle('hergestellt', id, n); fenster.beiRest = (id, n) => wirf(id, n, spieler.x, spieler.y + 1, spieler.z);
   for (let i = 0; i < 9; i++) { const f = new Fach(lage); $('leiste').append(f.e); leiste.push(f); }
   eingaben(); await menue();
-  if (__TEST__) window.T = { spieler, get fern() { return fernsicht; }, get welt() { return welt; }, get zustand() { return zustand; }, get inv() { return inv; }, kreaturen, grafik, fenster, D, treffer, behaelter: () => behaelter, zeit(v) { if (v !== undefined) zeit = v; return zeit; }, frei, sichern, klang, chat, ARTEN, TUN, get kreativ() { return kreativ; }, get nacht() { return nacht; }, get gen() { return gen; }, taste, E, beute, figur, hautfenster, abbau, splitter, wetter, get mausL() { return mausL; }, benutzen, brich, melde, setzbar, haelt, get ansicht() { return ansicht; }, akte: () => akte, wahl(v) { wahl = v; }, maus(l, r) { mausL = l; mausNeu = r && !mausR; mausR = r; }, schritt };
+  if (__TEST__) window.T = { spieler, get fern() { return fernsicht; }, get welt() { return welt; }, get zustand() { return zustand; }, get inv() { return inv; }, kreaturen, grafik, fenster, D, treffer, behaelter: () => behaelter, zeit(v) { if (v !== undefined) zeit = v; return zeit; }, frei, sichern, klang, chat, ARTEN, TUN, get kreativ() { return kreativ; }, get nacht() { return nacht; }, get gen() { return gen; }, taste, E, beute, figur, hautfenster, abbau, splitter, wetter, get mausL() { return mausL; }, benutzen, brich, melde, setzbar, haelt, get ansicht() { return ansicht; }, akte: () => akte, wahl(v) { wahl = v; }, get natur() { return natur; }, get angel() { return angel; }, get boote() { return boote; }, einsteigen, maus(l, r) { mausL = l; mausNeu = r && !mausR; mausR = r; }, schritt };
 }
 anfang().catch(fehler);
