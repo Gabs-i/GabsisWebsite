@@ -73,7 +73,7 @@ const EU = [-1, 1, 1, -1], EV = [-1, -1, 1, 1];
 // Masken: je Richtung 16 Scheiben zu 16x16
 const maske = new Uint32Array(6 * 16 * 256), belegt = new Uint16Array(6 * 16);
 // Bauteile dieses Auftrags: Stelle in der Region -> Zusatz
-const bau = new Map(); let bauHier = 0;
+const bau = new Map(), bettfarben = new Map(); let bauHier = 0;
 const nachbarBau = (dx, dz, dy = 0) => { const j = bauHier + dx + dz * B + dy * SY, n = bau.get(j); return n !== undefined ? n : D.FORM[reg[j]] >= D.F_ZAUN ? -3 : D.HALT[reg[j]] ? -2 : -1; };
 const bauBei = j => { const n = bau.get(j); return n === undefined ? -1 : n; };
 // Dichte Bauteile sind für das Licht zu, ihre offene Hälfte braucht aber welches: das hellste der Nachbarfelder, an die sie offen grenzt
@@ -316,11 +316,12 @@ function fackel(x, y, z, i) {
 }
 
 // Bett: Richtungsbits 0..3 = Kopfende nach -z, -x, +z, +x; hier als Flächenrichtung
-const KOPFENDE = [5, 1, 4, 0];
+const KOPFENDE = [5, 1, 4, 0], BETTKACHELN = D.BETTTEILE.map(n => D.KACHEL[n]);
 function bett(x, y, z, i, b) {
   const kopf = KOPFENDE[b >> 6], innen = D.ART[b] === D.BETT ? kopf : kopf ^ 1;
   eH.fill(himmel[i]); eG.fill(glut[i]); eA.fill(3);
-  for (let dir = 0; dir < 6; dir++) if (dir !== innen && (dir === 2 || !D.DECKEND[reg[i + NACHBAR[dir]]])) rechteck(dir, x, y, z, 1, 1, KACHELTAB[b * 6 + dir], false, 9);
+  const f = bettfarben.get(i);
+  for (let dir = 0; dir < 6; dir++) if (dir !== innen && (dir === 2 || !D.DECKEND[reg[i + NACHBAR[dir]]])) { const k = KACHELTAB[b * 6 + dir], q = f === undefined ? -1 : BETTKACHELN.indexOf(k); rechteck(dir, x, y, z, 1, 1, q < 0 ? k : D.KACHEL['bett_fuss0_' + D.FARBEN[f][1]] + q, false, 9); }
 }
 
 function teppich(x, y, z, i, b) {
@@ -428,7 +429,7 @@ function abschnitt(s) {
           if (nass ? D.NASS[nb] === 1 : nb === b) continue;
           if (nass && D.NASS[reg[i + SY]] === 0 && reg[i + SY] !== D.EIS) spiegel = 1;
         }
-        const kachel = b === D.BAU_VOLL ? D.VOLLKACHEL[(bau.get(i) || 0) & 63] : dir === 3 || dir === 2 ? KACHELTAB[b * 6 + dir] : seite(b, i, dir), gleich = ecken(i, dir);
+        const kachel = b === D.BAU_VOLL ? D.vollkachel(bau.get(i) || 0) : dir === 3 || dir === 2 ? KACHELTAB[b * 6 + dir] : seite(b, i, dir), gleich = ecken(i, dir);
         if (!gleich) { rechteck(dir, x, s * 16 + y, z, 1, 1, kachel, !deckt, spiegel * 14); continue; }
         // Maskenachsen: x-Seiten (z,y), y-Seiten (x,z), z-Seiten (x,y)
         let sch, u, v;
@@ -493,10 +494,10 @@ export function vernetzen(puffer, bauteile = null) {
     reg.fill(D.KERNFELS, a, a + B); reg.fill(D.KERNFELS, a + SY - B, a + SY);
     for (let z = 1; z < B - 1; z++) { reg[a + z * B] = D.KERNFELS; reg[a + z * B + B - 1] = D.KERNFELS; }
   }
-  bau.clear();                                      // Bauteile: Paare aus (Chunk << 16 | Stelle) und Zusatz
+  bau.clear(); bettfarben.clear();                                      // Bauteile: Paare aus (Chunk << 16 | Stelle) und Zusatz
   if (bauteile) for (let n = 0; n < bauteile.length; n += 2) {
     const w = bauteile[n], c = w >> 16, x = (c % 3) * 16 + (w & 15), z = (c / 3 | 0) * 16 + (w >> 4 & 15);
-    if (x > 0 && z > 0 && x < B - 1 && z < B - 1) bau.set(((w >> 8 & 255) + 1) * SY + z * B + x, bauteile[n + 1]);
+    if (x > 0 && z > 0 && x < B - 1 && z < B - 1) { const i = ((w >> 8 & 255) + 1) * SY + z * B + x, s = bauteile[n + 1]; if ((s & 63) !== D.BETTSTOFF) bau.set(i, s); else if (s >> 9 !== D.TUERKIS) bettfarben.set(i, s >> 9); }
   }
   const oben = Math.min(max, D.CH - 1);
   licht(oben);

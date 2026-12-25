@@ -85,6 +85,9 @@ KACHELN.push(...HOELZER.flatMap(h => [`tuer_${h}_oben`, `tuer_${h}_unten`, `klap
 // zu jeder Laubkachel ein ausgefranstes Büschel gleicher Farbe
 export const BUESCHEL = KACHELN.filter(n => n.endsWith('_laub') || n.endsWith('_nadeln') || n === 'wacholder' || n === 'latsche');
 KACHELN.push(...BUESCHEL.map(n => n + '_b'));
+// Wolle in allen Farben, dazu je Farbe die neun Bettkacheln mit Decke; das Bett in Türkis hat die Kacheln ohne Zusatz
+export const TUERKIS = 10, BETTTEILE = ['bett_fuss0', 'bett_fuss1', 'bett_fuss2', 'bett_fuss3', 'bett_kopf0', 'bett_kopf1', 'bett_kopf2', 'bett_kopf3', 'bett_seite_fuss'];
+KACHELN.push(...FARBEN.map(f => 'wolle_' + f[1]), ...FARBEN.flatMap((f, i) => i === TUERKIS ? [] : BETTTEILE.map(n => n + '_' + f[1])));
 const K = {};
 KACHELN.forEach((n, i) => { K[n] = i; });
 export const KACHEL = K;
@@ -367,7 +370,6 @@ ding(EISENBARREN, 'Eisenbarren');
 ding(GOLDBARREN, 'Goldbarren');
 ding(FLEISCH_ROH, 'Rohes Fleisch', { nahrung: 3 });
 ding(FLEISCH_GEBRATEN, 'Gebratenes Fleisch', { nahrung: 8 });
-ding(WOLLE, 'Wolle');
 ding(HEIDELBEEREN, 'Heidelbeeren', { nahrung: 2 });
 ding(PREISELBEEREN, 'Preiselbeeren', { nahrung: 2 });
 ding(HIMBEEREN, 'Himbeeren', { nahrung: 2 });
@@ -405,8 +407,11 @@ export const TREPPE = 0, STUFE_ = 1, TUER = 2, KLAPPE = 3, GANZ = 4, MAUER = 5, 
 export const OBENHAELFTE = 4, AUF = 8, ANSCHLAG = 16;        // Lage: Bits 0-1 Richtung wie beim Bett, dazu obere Hälfte, offen, Anschlag rechts
 export const zusatz = (stoff, art, lage = 0) => stoff | art << 6 | lage << 9;
 export const stoffVon = z => z & 63, artVon = z => z >> 6 & 7, lageVon = z => z >> 9;
-export const bauDing = z => BAU_AB + (z & 511);             // Zusatz -> Gegenstand
-export const istGlas = stoff => stoff >= KLARGLAS;
+// Wollblock und Bett tragen ihre Farbe in der Lage. Ungefärbte Wolle ist die weiße, das Bett ohne Farbangabe das türkise
+export const WOLLSTOFF = 60, BETTSTOFF = 61, WOLLE_AB = 832, BETT_AB = 848, FARBMENGE = FARBEN.length;
+export const wolleVon = farbe => farbe ? WOLLE_AB + farbe : WOLLE, bettVon = farbe => farbe === TUERKIS ? BETT : BETT_AB + farbe;
+export const bauDing = z => (z & 63) === WOLLSTOFF ? wolleVon(z >> 9) : (z & 63) === BETTSTOFF ? bettVon(z >> 9) : BAU_AB + (z & 511);   // Zusatz -> Gegenstand
+export const istGlas = stoff => stoff >= KLARGLAS && stoff < WOLLSTOFF;
 export const bauByte = (art, stoff = 0) => art === GANZ ? istGlas(stoff) ? BAU_OFFEN : BAU_VOLL : art === TREPPE || art === STUFE_ ? BAU_DICHT : BAU_OFFEN;
 // [Wortstamm, Block aus diesem Stoff oder null, bei eigenen Ziegeln: Name, Kachel, Ausgangsblock]
 const holzStoff = [['Eichen', EICHENBRETTER], ['Birken', BIRKENBRETTER], ['Tannen', TANNENBRETTER], ['Fichten', FICHTENBRETTER], ['Buchen', BUCHEBRETTER], ['Lärchen', LAERCHEBRETTER], ['Zirben', ZIRBEBRETTER], ['Föhren', FOEHREBRETTER], ['Weiden', WEIDEBRETTER], ['Erlen', ERLEBRETTER], ['Ahorn', AHORNBRETTER]];
@@ -428,6 +433,15 @@ STOFFE.forEach((s, i) => {
   if (i < HOELZER.length) { bauteil(i, TUER, stamm + 'tür', k, vor); bauteil(i, KLAPPE, stamm + 'falltür', a('klappe_' + HOELZER[i]).map(n => K[n]), vor); bauteil(i, LEITER, stamm + 'leiter', k, { ...vor, haerte: 0.6 }); }
 });
 export const STOFFKACHEL = STOFFE.map((s, i) => !s ? null : istGlas(i) ? def[BAU_AB + (i | SCHEIBE << 6)].k : def[BAU_AB + i].k), VOLLKACHEL = STOFFKACHEL.map(k => k ? k[2] : 0);
+FARBEN.forEach((f, i) => {
+  const w = wolleVon(i), b = bettVon(i), k = K['wolle_' + f[1]]; def[w] = { id: w, name: i ? (f[3] + ' Wolle').replace('es Wolle', 'e Wolle') : 'Wolle', k: [k, k, k], haerte: 0.6, art: -1, stufe: 0, klang: 'wolle', beute: w };
+  ding(w, def[w].name, { bau: { stoff: WOLLSTOFF, art: GANZ, lage: i } });
+  if (i !== TUERKIS) def[b] = { ...def[BETT], id: b, beute: b, k: ['bett_fuss0_' + f[1], 'eiche_bretter', 'bett_seite_fuss_' + f[1]].map(n => K[n]) };
+  ding(b, f[3] + ' Bett', { bett: i });
+});
+export const vollkachel = z => (z & 63) === WOLLSTOFF ? K['wolle_weiss'] + (z >> 9) : VOLLKACHEL[z & 63];
+export const istWolle = id => id === WOLLE || (id > WOLLE_AB && id < WOLLE_AB + FARBMENGE);
+const WOLLEN = FARBEN.map((_, i) => wolleVon(i)), BETTEN = FARBEN.map((_, i) => bettVon(i));
 export const stoffblock = stoff => STOFFE[stoff][1] || BAU_AB + (stoff | GANZ << 6);   // Gegenstand des ganzen Blocks
 FARBEN.forEach((f, i) => ding(FARBE_AB + i, 'Farbstoff ' + f[0], { farbe: i }));
 const alleTeile = (art, von, bis) => STOFFE.flatMap((s, i) => s && i >= von && i < bis && def[BAU_AB + (i | art << 6)] ? [BAU_AB + (i | art << 6)] : []);
@@ -442,10 +456,10 @@ const FOLGE = [
   GRAS_NIEDRIG, GRAS_HOCH, FEDERGRAS, WOLLGRAS, SEGGE, FARN, ADLERFARN, PESTWURZ, BRENNNESSEL, HEIDELBEERE, PREISELBEERE, HIMBEERE, BROMBEERE, ALMRAUSCH, HEIDEKRAUT, SCHILF, ROHRKOLBEN, SEEGRAS_NIEDRIG, SEEGRAS_HOCH, SEEROSE, TEICHROSE, WASSERLINSEN,
   MARGERITE, KORNBLUME, KLATSCHMOHN, LOEWENZAHN, WIESENSALBEI, SCHLUESSELBLUME, KNABENKRAUT, TROLLBLUME, SUMPFDOTTERBLUME, HERBSTZEITLOSE, SCHNEEGLOECKCHEN, MAERZENBECHER, LEBERBLUEMCHEN, BUSCHWINDROESCHEN, ALPENVEILCHEN, BAERLAUCH, SAUERKLEE, GLOCKENBLUME_PFIRSICH, GLOCKENBLUME_RUND, KUHSCHELLE, EDELWEISS, ENZIAN, ARNIKA, SILBERDISTEL,
   STEINPILZ, EIERSCHWAMMERL, PARASOL, FLIEGENPILZ, BAUMPILZ, PILZ_BRAUN, PILZ_ROT, EFEU, LIANE, BARTFLECHTE, MOOSTEPPICH, LAUBDECKE, ZWEIGE, STEINCHEN, KUERBIS, MELONE,
-  FICHTENBRETTER, TANNENBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, BUCHEBRETTER, EICHENBRETTER, BIRKENBRETTER, AHORNBRETTER, ERLEBRETTER, WEIDEBRETTER, BRUCHSTEIN, MOOS_BRUCHSTEIN, STEINZIEGEL, ...alleTeile(GANZ, 0, KLARGLAS), LEHMZIEGEL, SANDSTEIN, KUPFERBLOCK, EISENBLOCK, GOLDBLOCK, GLAS, ...alleTeile(GANZ, KLARGLAS, 64), ...alleTeile(SCHEIBE, 0, 64), ...alleTeile(TREPPE, 0, 16), ...alleTeile(TREPPE, 16, 64), ...alleTeile(STUFE_, 0, 16), ...alleTeile(STUFE_, 16, 64), ...alleTeile(MAUER, 0, 64), ...alleTeile(TUER, 0, 16), ...alleTeile(KLAPPE, 0, 16), ...alleTeile(LEITER, 0, 16),
-  WERKBANK, OFEN, TRUHE, BETT, FACKEL, ZAUN, ZAUNTOR, BIENENSTOCK, BOOT,
+  FICHTENBRETTER, TANNENBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, BUCHEBRETTER, EICHENBRETTER, BIRKENBRETTER, AHORNBRETTER, ERLEBRETTER, WEIDEBRETTER, BRUCHSTEIN, MOOS_BRUCHSTEIN, STEINZIEGEL, ...alleTeile(GANZ, 0, KLARGLAS), LEHMZIEGEL, SANDSTEIN, KUPFERBLOCK, EISENBLOCK, GOLDBLOCK, GLAS, ...alleTeile(GANZ, KLARGLAS, 64), ...alleTeile(SCHEIBE, 0, 64), ...WOLLEN, ...alleTeile(TREPPE, 0, 16), ...alleTeile(TREPPE, 16, 64), ...alleTeile(STUFE_, 0, 16), ...alleTeile(STUFE_, 16, 64), ...alleTeile(MAUER, 0, 64), ...alleTeile(TUER, 0, 16), ...alleTeile(KLAPPE, 0, 16), ...alleTeile(LEITER, 0, 16),
+  WERKBANK, OFEN, TRUHE, ...BETTEN, FACKEL, ZAUN, ZAUNTOR, BIENENSTOCK, BOOT,
   ...[HACKE, AXT, SCHAUFEL, FELDHACKE, SCHWERT].flatMap(art => [1, 2, 3, 4].map(st => werkzeug(st, art))), ANGEL, SCHERE, EIMER, WASSEREIMER, MILCHEIMER,
-  STOCK, KOHLE, KUPFERBARREN, EISENBARREN, GOLDBARREN, WOLLE, ...FARBEN.map((_, i) => FARBE_AB + i), WEIZENSAMEN, WEIZEN, HUEHNEREI,
+  STOCK, KOHLE, KUPFERBARREN, EISENBARREN, GOLDBARREN, ...FARBEN.map((_, i) => FARBE_AB + i), WEIZENSAMEN, WEIZEN, HUEHNEREI,
   APFEL, HEIDELBEEREN, PREISELBEEREN, HIMBEEREN, BROMBEEREN, KAROTTE, ERDAPFEL, OFENERDAPFEL, BROT, HONIG, APFELSTRUDEL, KAISERSCHMARRN, FLEISCH_ROH, FLEISCH_GEBRATEN, FISCH_ROH, FISCH_GEBRATEN, FISCH_ROH + 1, FISCH_GEBRATEN + 1, FISCH_ROH + 2, FISCH_GEBRATEN + 2, FISCH_ROH + 3, FISCH_GEBRATEN + 3];
 export const PLATZ = []; FOLGE.forEach((id, i) => { PLATZ[id] = i; });
 const platzVon = id => PLATZ[id] ?? 10000 + id;
@@ -462,13 +476,14 @@ export const reiterVon = id => { const i = IM_REITER.findIndex(f => f(id)); retu
 const BRETTER = [EICHENBRETTER, BIRKENBRETTER, TANNENBRETTER, FICHTENBRETTER, BUCHEBRETTER, LAERCHEBRETTER, ZIRBEBRETTER, FOEHREBRETTER, WEIDEBRETTER, ERLEBRETTER, AHORNBRETTER];
 // Gestein, aus dem sich Werkzeug und Öfen bauen lassen
 const FELS = [BRUCHSTEIN, KALKSTEIN, GNEIS, GRANIT, DIORIT, ANDESIT, TIEFENSCHIEFER, TUFFSTEIN, BASALT, FLECHTENFELS];
-const SAMMELNAME = new Map([[EICHENBRETTER, 'Bretter'], [TOTHOLZ, 'Totholz'], [BRUCHSTEIN, 'Gestein aller Art'], [GLAS, 'Glas'], [BAU_AB + (KLARGLAS | SCHEIBE << 6), 'Glasscheiben']]);
+const SAMMELNAME = new Map([[EICHENBRETTER, 'Bretter'], [TOTHOLZ, 'Totholz'], [BRUCHSTEIN, 'Gestein aller Art'], [GLAS, 'Glas'], [BAU_AB + (KLARGLAS | SCHEIBE << 6), 'Glasscheiben'],
+  ...[WOLLEN[0], WOLLEN[1]].map(w => [w, 'Wolle']), ...[BETTEN[0], BETTEN[1]].map(b => [b, 'Bett'])]);
 // Blumen und Kräuter, aus denen die Farbstoffe kommen; alles Übrige wird gemischt
 const FARBQUELLE = [[MARGERITE, SCHNEEGLOECKCHEN, MAERZENBECHER, EDELWEISS, BUSCHWINDROESCHEN, BAERLAUCH, SAUERKLEE, SILBERDISTEL], null, null, [KOHLE], [ROHRKOLBEN], [KLATSCHMOHN], [ARNIKA], [LOEWENZAHN, SCHLUESSELBLUME, SUMPFDOTTERBLUME, TROLLBLUME], [FARN], [BRENNNESSEL], null,
   [LEBERBLUEMCHEN, GLOCKENBLUME_PFIRSICH, GLOCKENBLUME_RUND], [KORNBLUME, ENZIAN], [WIESENSALBEI, HERBSTZEITLOSE, KUHSCHELLE], [KNABENKRAUT, HEIDEKRAUT], [ALPENVEILCHEN, ALMRAUSCH]];
 const MISCHUNG = [[1, 0, 2], [1, 0, 0, 3], [2, 0, 3], [4, 3, 6], [6, 5, 7], [8, 0, 9], [9, 7, 12], [10, 9, 12], [11, 0, 12], [13, 5, 12], [14, 13, 15], [15, 0, 5]];   // Ergebnis, dann die Zutaten
 export const REZEPTE = [];
-export const GRUPPEN = ['Bauen', 'Einrichtung', 'Werkzeuge', 'Essen', 'Türen und Leitern', 'Treppen', 'Stufen', 'Mauern', 'Glas', 'Farbstoffe'];
+export const GRUPPEN = ['Bauen', 'Einrichtung', 'Werkzeuge', 'Essen', 'Türen und Leitern', 'Treppen', 'Stufen', 'Mauern', 'Glas', 'Farbstoffe', 'Wolle und Betten'];
 let gruppe = 0;
 function rezept(id, anzahl, muster, zeichen, formlos = false) {
   const b = Math.max(...muster.map(z => z.length)), h = muster.length, felder = [], zutaten = [];
@@ -501,12 +516,12 @@ rezept(WERKBANK, 1, ['AA', 'AA'], { A: BRETTER });
 rezept(FACKEL, 4, ['K', 'S'], { K: KOHLE, S: STOCK });
 rezept(OFEN, 1, ['AAA', 'A.A', 'AAA'], { A: FELS });
 rezept(TRUHE, 1, ['AAA', 'A.A', 'AAA'], { A: BRETTER });
-rezept(BETT, 1, ['WWW', 'AAA'], { W: WOLLE, A: BRETTER });
+rezept(BETTEN[0], 1, ['WWW', 'AAA'], { W: WOLLE, A: BRETTER });
 rezept(ZAUN, 4, ['ASA', 'ASA'], { A: BRETTER, S: STOCK });
 rezept(ZAUNTOR, 1, ['SAS', 'SAS'], { A: BRETTER, S: STOCK });
 rezept(BOOT, 1, ['A.A', 'AAA'], { A: BRETTER });
 gruppe = 2;
-rezept(ANGEL, 1, ['..S', '.SW', 'S.W'], { S: STOCK, W: WOLLE });
+rezept(ANGEL, 1, ['..S', '.SW', 'S.W'], { S: STOCK, W: WOLLEN });
 rezept(EIMER, 1, ['A.A', '.A.'], { A: EISENBARREN });
 rezept(SCHERE, 1, ['.A', 'A.'], { A: EISENBARREN });
 [BRETTER, FELS, EISENBARREN, KRISTALLERZ].forEach((stoff, i) => {
@@ -535,6 +550,11 @@ gruppe = 8; {
 gruppe = 9;
 FARBQUELLE.forEach((q, i) => { if (q) for (const b of q) rezept(FARBE_AB + i, 1, ['A'], { A: b }); });
 for (const [aus, ...teile] of MISCHUNG) { const z = {}; let m = ''; teile.forEach(t => { const b = 'ABCDEFGHIJKLMNOP'[t]; m += b; z[b] = FARBE_AB + t; }); rezept(FARBE_AB + aus, teile.length, m.length > 2 ? [m.slice(0, 2), m.slice(2)] : [m], z, true); }
+gruppe = 10;
+FARBEN.forEach((_, i) => rezept(WOLLEN[i], 1, ['WF'], { W: WOLLEN.filter((_, j) => j !== i), F: FARBE_AB + i }, true));
+FARBEN.forEach((_, i) => rezept(WOLLEN[i], 8, ['WWW', 'WFW', 'WWW'], { W: WOLLEN.filter((_, j) => j !== i), F: FARBE_AB + i }));
+FARBEN.forEach((_, i) => { if (i) rezept(BETTEN[i], 1, ['WWW', 'AAA'], { W: WOLLEN[i], A: BRETTER }); });
+FARBEN.forEach((_, i) => rezept(BETTEN[i], 1, ['BF'], { B: BETTEN.filter((_, j) => j !== i), F: FARBE_AB + i }, true));
 gruppe = 5; STOFFE.forEach((s, i) => { if (s && !istGlas(i)) rezept(BAU_AB + (i | TREPPE << 6), 4, ['A..', 'AA.', 'AAA'], { A: stoffblock(i) }); });
 gruppe = 6; STOFFE.forEach((s, i) => { if (s && !istGlas(i)) rezept(BAU_AB + (i | STUFE_ << 6), 6, ['AAA'], { A: stoffblock(i) }); });
 

@@ -1,6 +1,7 @@
 // Chunkverwaltung: Laden, Entladen, Meshing-Aufträge, Blockzugriff, Sichtbarkeitssuche.
 import * as D from './daten.js';
 import { AUFTRAG_BYTES, KOPF, LICHT, PAAR, TEILE, K_VERB, K_PFLANZ, K_LAUB } from './netz.js';
+import { bunteStellen } from './farblicht.js';
 
 const G = 64, GM = 63;                              // Ringgitter, größer als der größte Ladebereich
 export const schluessel = (cx, cz) => (cx + 1048576) * 2097152 + (cz + 1048576);
@@ -11,7 +12,7 @@ class Chunk {
     this.cx = 0; this.cz = 0; this.bloecke = null; this.licht = new Uint8Array(LICHT); this.hatLicht = false;
     this.zusatz = null;                              // Bauteile: Stelle -> Zusatz
     this.erzeugt = false; this.schmutzig = false; this.eilig = false; this.laeuft = false; this.hatNetz = false;
-    this.stoecke = null; this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0; this.nPflanz = 0; this.nLaub = 0;
+    this.stoecke = null; this.bunt = null; this.vao = null; this.vbo = null; this.nOpak = 0; this.nKlar = 0; this.nPflanz = 0; this.nLaub = 0;
     this.kopf = new Int32Array(KOPF / 4);
     this.sichtStempel = 0; this.sMin = 0; this.sMax = 0;
     this.kennung = 0;
@@ -20,7 +21,7 @@ class Chunk {
 
 export class Welt {
   constructor(grafik, arbeiterCode) {
-    this.grafik = grafik;
+    this.grafik = grafik; this.lichtStand = 0;         // zählt neue Netze, damit das farbige Licht nachzieht
     const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
     const url = URL.createObjectURL(new Blob([arbeiterCode], { type: 'text/javascript' }));
     this.arbeiter = []; this.last = new Int32Array(n);
@@ -77,8 +78,10 @@ export class Welt {
   // Zusatz eines Bauteils, -1 = hier steht keines
   zusatz(x, y, z) {
     if (y < 0 || y >= D.CH) return -1; const c = this.chunkBei(x >> 4, z >> 4); if (c === null || c.zusatz === null) return -1;
-    const s = c.zusatz.get(y << 8 | (z & 15) << 4 | x & 15); return s === undefined ? -1 : s;
+    const s = c.zusatz.get(y << 8 | (z & 15) << 4 | x & 15); return s === undefined || (s & 63) === D.BETTSTOFF ? -1 : s;
   }
+  // Farbe eines Bettes
+  bettfarbe(x, y, z) { const c = y < 0 || y >= D.CH ? null : this.chunkBei(x >> 4, z >> 4), s = c === null || c.zusatz === null ? undefined : c.zusatz.get(y << 8 | (z & 15) << 4 | x & 15); return s !== undefined && (s & 63) === D.BETTSTOFF ? s >> 9 : D.TUERKIS; }
   // Blocknummer, bei Bauteilen die Nummer des Gegenstands (ab D.BAU_AB)
   block(x, y, z) { const b = this.roh(x, y, z); if (b >= D.BAU_OFFEN && b <= D.BAU_DICHT) { const s = this.zusatz(x, y, z); if (s >= 0) return D.bauDing(s); } return D.ART[b]; }
   lichtBei(x, y, z) {                               // Himmelslicht << 4 | Fackellicht
@@ -159,6 +162,7 @@ export class Welt {
     if (m.s === this.sitzung && c.kennung === m.k) {
       c.kopf.set(new Int32Array(m.buf, 0, KOPF / 4));
       c.licht.set(new Uint8Array(m.buf, KOPF, LICHT)); c.hatLicht = true;
+      c.bunt = bunteStellen(c.zusatz); this.lichtStand++;
       this.grafik.netzLaden(c, m.buf, c.kopf[0], c.kopf[1], c.kopf[K_PFLANZ], c.kopf[K_LAUB]);
       c.laeuft = false; c.hatNetz = true; this.sichtNeu = true; this.grafik.deckt(c.cx, c.cz, true);
       if (c.schmutzig) this.offen = true;
@@ -170,7 +174,7 @@ export class Welt {
     this.gitter[i] = null; this.grafik.netzFrei(c); this.grafik.deckt(c.cx, c.cz, false);
     if (c.erzeugt) this.geladen--;
     if (c.bloecke) { this.blockVorrat.push(c.bloecke); c.bloecke = null; }
-    c.zusatz = null;
+    c.zusatz = null; c.bunt = null;
     c.erzeugt = c.schmutzig = c.eilig = c.laeuft = c.hatNetz = c.hatLicht = false; c.kennung = 0;
     this.chunkVorrat.push(c);
   }

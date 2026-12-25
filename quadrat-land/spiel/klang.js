@@ -51,7 +51,7 @@ const STOFFE = {
   laub: { tief: 5200, hoch: 1700, koerner: 8, abkling: 46 }, schnee: { tief: 1900, hoch: 600, koerner: 9, abkling: 60 }, glas: { tief: 7000, hoch: 2400, koerner: 4, abkling: 60, ton: 2100, tonAnteil: 0.1, tonAbkling: 28 },
   metall: { tief: 4000, hoch: 700, koerner: 2, abkling: 60, ton: 760, tonAnteil: 0.12, tonAbkling: 16 }, wasser: { tief: 900, hoch: 200, koerner: 9, abkling: 22 },
   kies: { tief: 5000, hoch: 900, koerner: 12, abkling: 85 }, schlamm: { tief: 620, hoch: 70, koerner: 6, abkling: 26 }, eis: { tief: 7800, hoch: 1900, koerner: 3, abkling: 75, ton: 1450, tonAnteil: 0.09, tonAbkling: 42 },
-  moos: { tief: 1200, hoch: 260, koerner: 6, abkling: 40 }, kuerbis: { tief: 850, hoch: 110, koerner: 2, abkling: 55, ton: 115, tonAnteil: 0.24, tonAbkling: 34 }, pilz: { tief: 1000, hoch: 130, koerner: 4, abkling: 50, ton: 95, tonAnteil: 0.1, tonAbkling: 40 },
+  wolle: { tief: 780, hoch: 150, koerner: 5, abkling: 34 }, moos: { tief: 1200, hoch: 260, koerner: 6, abkling: 40 }, kuerbis: { tief: 850, hoch: 110, koerner: 2, abkling: 55, ton: 115, tonAnteil: 0.24, tonAbkling: 34 }, pilz: { tief: 1000, hoch: 130, koerner: 4, abkling: 50, ton: 95, tonAnteil: 0.1, tonAbkling: 40 },
   ziegel: { tief: 3600, hoch: 520, koerner: 3, abkling: 80, ton: 460, tonAnteil: 0.08, tonAbkling: 52 }, erz: { tief: 4200, hoch: 520, koerner: 3, abkling: 70, ton: 880, tonAnteil: 0.08, tonAbkling: 36 },
   schiefer: { tief: 1900, hoch: 180, koerner: 3, abkling: 62, ton: 175, tonAnteil: 0.12, tonAbkling: 48 }, pflanze: { tief: 6200, hoch: 2300, koerner: 5, abkling: 80 },
 };

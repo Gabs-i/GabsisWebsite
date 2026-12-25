@@ -1,5 +1,5 @@
 // Alle Texturen entstehen hier per Code, 32x32 Pixel je Kachel.
-import { KACHELN, BUESCHEL } from './daten.js';
+import { KACHELN, BUESCHEL, FARBEN, BETTTEILE } from './daten.js';
 import { naturMaler, bueschel } from './naturtexturen.js';
 import { nutzMaler } from './nutztexturen.js';
 import { bauMaler } from './bautexturen.js';
@@ -258,7 +258,8 @@ function koerner(k, farben, anzahl) { for (let i = 0; i < anzahl; i++) { const x
 function rippen(k, farben, zahl) { k.alle((x, y) => { const v = Math.cos(Math.atan2(y - 15.5, x - 15.5) * zahl); k.px(x, y, farben[Math.min(2, (v * 0.5 + 0.5) * 3 | 0)]); k.hell(x, y, (v < -0.8 ? 0.8 : 1) * (0.94 + k.r() * 0.12)); }); }
 function laengs(k, farben, breite, furche) { k.alle((x, y) => { const q = x % breite, v = Math.sin((q + 0.5) / breite * Math.PI); k.px(x, y, farben[Math.min(2, v * 3 | 0)]); k.hell(x, y, (q === 0 ? furche : 1) * (y < 2 || y > 29 ? 0.88 : 1) * (0.94 + k.r() * 0.12)); }); }
 // Bett: Decke, Kissen und Holzrahmen; Oberseite in vier Richtungen, bei 0 liegt das Kopfende oben im Bild
-function decke(k, x, y, quer, laengs) { k.px(x, y, laengs % 10 < 2 ? [226, 214, 184] : [44, 112, 118]); k.hell(x, y, (quer % 6 === 0 ? 0.92 : 1) * (0.95 + k.r() * 0.08)); }
+let deckfarbe = [44, 112, 118], saum = [226, 214, 184];
+function decke(k, x, y, quer, laengs) { k.px(x, y, laengs % 10 < 2 ? saum : deckfarbe); k.hell(x, y, (quer % 6 === 0 ? 0.92 : 1) * (0.95 + k.r() * 0.08)); }
 function rahmen(k, x, y) { k.px(x, y, [134, 92, 54]); k.hell(x, y, 0.88 + k.r() * 0.18); }
 function laken(k, x, y) { k.px(x, y, [232, 228, 218]); k.hell(x, y, 0.96 + k.r() * 0.05); }
 function bettOben(k, kopf, r) {
@@ -273,6 +274,14 @@ function bettOben(k, kopf, r) {
 }
 for (let r = 0; r < 4; r++) { MALER['bett_fuss' + r] = k => bettOben(k, false, r); MALER['bett_kopf' + r] = k => bettOben(k, true, r); }
 MALER.bett_seite_fuss = k => k.alle((x, y) => { if (y < 24) decke(k, x, y, x, 5); else rahmen(k, x, y); if (y === 24) k.hell(x, y, 0.7); });
+// dieselben Betten in den übrigen Farben; auf hellen Decken sind die Streifen dunkler, damit man sie sieht
+for (const [, n, f] of FARBEN) if (KACHELN.includes('bett_fuss0_' + n)) for (const t of BETTTEILE) MALER[t + '_' + n] = k => {
+  const alt = [deckfarbe, saum], h = (f[0] * 0.3 + f[1] * 0.59 + f[2] * 0.11) / 255; deckfarbe = h > 0.85 ? [226, 224, 216] : f.map(c => c * 0.9 + 4); saum = h > 0.85 ? [168, 150, 122] : h > 0.62 ? f.map(c => c * 0.62) : alt[1]; MALER[t](k); [deckfarbe, saum] = alt;
+};
+// Wolle: gestrickte Maschen, leicht wolkig
+for (const [i, [, n, f]] of FARBEN.entries()) MALER['wolle_' + n] = k => {
+  const w = k.rausch(6), g = i ? f : [236, 231, 219]; k.alle((x, y) => { const s = x & 7, v = s < 4 ? s : 7 - s, m = (y + v) % 5; k.px(x, y, g); k.hell(x, y, (m === 0 ? 0.84 : m === 1 ? 1.05 : 1) * (s === 0 || s === 7 ? 0.9 : 1) * (0.93 + w(x, y) * 0.1 + k.r() * 0.05)); });
+};
 MALER.bett_seite_kopf = k => k.alle((x, y) => { if (y < 24) laken(k, x, y); else rahmen(k, x, y); if (y === 24) k.hell(x, y, 0.7); });
 MALER.bett_ende = k => k.alle((x, y) => { rahmen(k, x, y); if (x % 8 === 0 || y === 14 || y === 15) k.hell(x, y, 0.76); });
 // Abbau-Risse: ein einziges Netz aus feinen Brüchen wächst von der Mitte nach außen. Jede Stufe zeigt die Brüche
@@ -396,7 +405,7 @@ const BODENTON = ['erde', 'grobe_erde', 'torf', 'schlamm', 'podsol_oben', 'podso
 function helligkeit(n) {
   if (n.startsWith('ziegel_')) return helligkeit({ moos: 'steinziegel', basalt: 'basalt_oben' }[n.slice(7)] || n.slice(7));
   if (n.startsWith('riss') || ['wasser', 'fackel', 'herz', 'funke', 'weiss', 'rot'].includes(n)) return 1;
-  return DUNKLES.includes(n) ? 0.66 : GEMAUERT.includes(n) ? 0.8 : BODENTON.includes(n) ? 0.76 : /laub|nadeln/.test(n) ? 0.66 : /liane|_rinde|_bretter|_schnitt|truhe|werkbank|gras|bett_|^tuer_|^klappe_/.test(n) ? 0.78 : 0.9;
+  return DUNKLES.includes(n) ? 0.66 : GEMAUERT.includes(n) ? 0.8 : BODENTON.includes(n) ? 0.76 : /laub|nadeln/.test(n) ? 0.66 : /liane|_rinde|_bretter|_schnitt|truhe|werkbank|gras|bett_|wolle_|^tuer_|^klappe_/.test(n) ? 0.78 : 0.9;
 }
 
 // Felle, Federn und Einzelteile der Kreaturen

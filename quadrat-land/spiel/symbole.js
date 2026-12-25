@@ -93,9 +93,7 @@ const BILDER = {
   [D.STOCK]: b => b.stab(6, 27, 26, 5, 1.7, 1.3, HOLZ).stab(17, 15, 22, 15, 1, 0.7, HOLZ).misch((x, y) => (x * 2 + y) % 9 === 0 ? 0.8 : 0),
   [D.KOHLE]: b => { b.flaeche([[7, 12], [13, 6], [22, 7], [27, 14], [25, 23], [17, 27], [8, 24], [4, 18]], [56, 55, 62], 0.4); b.flaeche([[13, 7], [21, 8], [17, 14], [10, 13]], [96, 96, 108], 0.1).flaeche([[18, 15], [26, 14], [24, 22], [17, 21]], [40, 39, 44], 0.1).flaeche([[9, 15], [16, 16], [15, 24], [8, 22]], [66, 65, 73], 0.1).punkt(13, 9, [186, 188, 204]).punkt(14, 9, [160, 162, 178]); },
   [D.KUPFERBARREN]: barren([220, 132, 90]), [D.EISENBARREN]: barren([208, 213, 220]), [D.GOLDBARREN]: barren([246, 200, 70]),
-  [D.WOLLE]: b => { for (const [x, y, r] of [[10, 12, 6], [20, 10, 6.4], [25, 17, 5], [7, 19, 5], [14, 21, 7], [21, 22, 6], [16, 15, 7]]) b.kugel(x, y, r, r * 0.9, TOENE.wolle); b.misch((x, y) => (Math.sin(x * 0.9 + Math.sin(y * 0.8) * 2) > 0.8) ? 0.9 : 0); },
   [D.FLEISCH_ROH]: fleischstueck(TOENE.fleisch, TOENE.fett), [D.FLEISCH_GEBRATEN]: fleischstueck(TOENE.braten, [112, 62, 32]),
-  [D.BETT]: b => { const h = [146, 100, 58]; b.flaeche([[3, 20], [18, 28], [18, 30], [15.6, 30], [3, 23]], h).flaeche([[18, 28], [30, 14], [30, 21], [27.6, 23], [27.6, 19.6], [18, 30]], h, 0.2, 0.8).flaeche([[2.6, 17], [15, 6], [30, 11.6], [18, 25]], [44, 118, 126], 0.16, 1.04).flaeche([[2.6, 17], [18, 25], [18, 28], [2.6, 20]], [34, 92, 100], 0.1).flaeche([[18, 25], [30, 11.6], [30, 15], [18, 28]], [28, 78, 86], 0.1).flaeche([[14, 7.4], [18, 4.6], [29.6, 8.6], [27, 13]], [250, 248, 242], 0.14); b.misch((x, y) => { const q = x * 0.4 - y; return y > 9 && y < 24 && Math.abs(((x * 0.75 + y * 0.66) % 8) - 4) < 0.7 && this_blau(b, x, y) ? [226, 214, 184, 0.8] : 0; }); },
   [D.APFEL]: b => { b.kugel(12, 18, 8.6, 9.4, TOENE.apfel).kugel(20, 18, 8.6, 9.4, TOENE.apfel).kugel(16, 19, 8, 9, TOENE.apfel, 0, 0.3); b.misch((x, y) => { const d = Math.hypot(x - 23, y - 23); return d < 7 ? [232, 190, 74, (7 - d) / 9] : 0; }); b.kugel(16, 10.6, 3.6, 1.2, [120, 30, 24]).bogen([[16, 11], [16.4, 7], [18.4, 3]], 0.9, [104, 74, 48]).kugel(22, 5.6, 4.6, 2.2, [104, 156, 58], -0.4).kugel(9.4, 14, 1.6, 2.6, [255, 226, 214], 0.5, 0.1); },
   [D.HEIDELBEEREN]: beere([82, 96, 170]), [D.PREISELBEEREN]: beere([210, 42, 50]), [D.HIMBEEREN]: b => { beere([220, 72, 106])(b); b.misch((x, y) => y > 10 && (x * 2 + y) % 4 === 0 ? 0.84 : 0); }, [D.BROMBEEREN]: b => { beere([74, 48, 88])(b); b.misch((x, y) => y > 10 && (x * 2 + y) % 4 === 0 ? 0.76 : 0); },
   [D.FLIEGENPILZ]: b => { pilz([208, 44, 34], 12.4, [240, 230, 208], [240, 232, 214], 3)(b); b.kugel(16, 20, 4.6, 1.3, [250, 246, 234]); for (const [x, y, r] of [[10, 9, 1.8], [17, 6.6, 1.7], [22.6, 10, 2], [15, 11.6, 1.5], [6.6, 13, 1.2], [26, 13.6, 1.1]]) b.kugel(x, y, r, r * 0.86, [252, 248, 240], 0, 0.4); },
@@ -121,7 +119,13 @@ const BILDER = {
   [D.HONIG]: b => { b.flaeche([[8, 11], [24, 11], [26, 15], [26, 26], [23, 29], [9, 29], [6, 26], [6, 15]], [236, 164, 40], 0.24).flaeche([[8, 6], [24, 6], [24, 11], [8, 11]], [224, 212, 186], 0.2).flaeche([[9, 17], [23, 17], [23, 25], [9, 25]], [250, 240, 214], 0.1).kugel(16, 21, 3.4, 2.4, [236, 176, 52]).stab(15, 19.6, 15, 22.4, 0.5, 0.5, [58, 40, 28]).stab(17, 19.6, 17, 22.4, 0.5, 0.5, [58, 40, 28]).stab(8.4, 15, 8.4, 25, 0.6, 0.6, [255, 220, 130]); },
   [D.ZAUN]: zaunbild(false), [D.ZAUNTOR]: zaunbild(true),
 };
-function this_blau(b, x, y) { const i = (y * B + x) * 3; return b.c[i + 2] > b.c[i] * 1.6; }
+// Bett mit Decke in der gewünschten Farbe; Saum quer über die Decke, nicht über Kissen und Holz
+const bettbild = f => b => {
+  const h = [146, 100, 58], hell = (f[0] * 0.3 + f[1] * 0.59 + f[2] * 0.11) / 255, d = hell > 0.85 ? [226, 224, 216] : f, saum = hell > 0.85 ? [168, 150, 122, 0.8] : hell > 0.62 ? [...f.map(c => c * 0.62), 0.8] : [226, 214, 184, 0.8];
+  b.flaeche([[3, 20], [18, 28], [18, 30], [15.6, 30], [3, 23]], h).flaeche([[18, 28], [30, 14], [30, 21], [27.6, 23], [27.6, 19.6], [18, 30]], h, 0.2, 0.8).flaeche([[2.6, 17], [15, 6], [30, 11.6], [18, 25]], d, 0.16, 1.04).flaeche([[2.6, 17], [18, 25], [18, 28], [2.6, 20]], d.map(c => c * 0.78), 0.1).flaeche([[18, 25], [30, 11.6], [30, 15], [18, 28]], d.map(c => c * 0.65), 0.1).flaeche([[14, 7.4], [18, 4.6], [29.6, 8.6], [27, 13]], [250, 248, 242], 0.14);
+  b.misch((x, y) => y > 9 && Math.abs(((x * 0.75 + y * 0.66) % 8) - 4) < 0.7 && b.a[y * B + x] > 0 && y > 8 + (x - 14) * 0.44 && y < Math.min(19 + (x - 2.6) * 0.52, 27 - (x - 18) * 1.08) ? saum : 0);
+};
+D.FARBEN.forEach((f, i) => { BILDER[D.bettVon(i)] = bettbild(i === D.TUERKIS ? [44, 118, 126] : f[2]); });
 // Farbstoff: ein Häufchen Pulver in einer Holzschale
 function farbtopf(b, f) {
   b.kugel(16, 15, 9.6, 6.6, f).kugel(16, 10.4, 5.2, 4.4, f); b.kugel(16, 21.4, 12.4, 6.4, [146, 104, 66]); b.stab(4.4, 18.6, 27.6, 18.6, 1.6, 1.6, [176, 130, 86]);
@@ -191,7 +195,7 @@ export function baueSymbole(kacheln) {
     z.drawImage(klein, i % SPALTEN * G, Math.floor(i / SPALTEN) * G);
     lage[d.id] = `${i % SPALTEN / (SPALTEN - 1) * 100}% ${Math.floor(i / SPALTEN) / (c.height / G - 1) * 100}%`;
   });
-  document.documentElement.style.setProperty('--symbole', `url(${c.toDataURL()})`);
+  c.toBlob(b => document.documentElement.style.setProperty('--symbole', `url(${URL.createObjectURL(b)})`));   // als Adresse, denn CSS-Variablen fassen höchstens 2 MB Text
   document.documentElement.style.setProperty('--symbolmass', `${SPALTEN * 100}% ${c.height / G * 100}%`);
   return { lage, schicht, bilder, zahl: alle.length };
 }

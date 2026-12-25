@@ -92,7 +92,7 @@ export class Fenster {
         const k = neu('rezept'), f = new Fach(this.lage), t = neu('rtext'), z = neu('zutaten'); k.dataset.r = i; f.zeige(q.id, q.anzahl);
         t.append(neu('rname', D.DINGE[q.id].name), z);
         const zahlen = q.zutaten.map(w => { const zz = neu('zutat'), s = neu('symbol mini'), n = neu('anteil'); s.style.backgroundPosition = this.lage[w.was[0]]; zz.title = w.name; zz.append(s, n); z.append(zz); return n; });
-        k.append(f.e, t); r.append(k); const e = { r: q, k, zahlen, kopf }; this.rezepte.push(e); zeilen.push(e); e.name = [q.id, ...q.zutaten.flatMap(w => w.was)].map(d => D.DINGE[d].name).join('|').toLowerCase();
+        k.append(f.e, t); r.append(k); const e = { r: q, k, zahlen, kopf }; this.rezepte.push(e); zeilen.push(e); e.name = [D.DINGE[q.id].name, ...q.zutaten.flatMap(w => w.was.length > 12 ? [w.name] : w.was.map(d => D.DINGE[d].name))].join('|').toLowerCase();   // beim Färben zählt nur „Wolle“ oder „Glas“, sonst fände jede Farbe alle
       });
       if (!zeilen.length) kopf.remove();
     });
